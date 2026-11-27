@@ -1,6 +1,6 @@
 # 0001 -- The hoisted timed loop (Q-HOTLOOP)
 
-Status: accepted (C-23); the statistical re-proof is PENDING (see the last section).
+Status: accepted (C-23); the statistical re-proof PASSED, one local run of 5 holds (see the last section).
 
 ## Context
 
@@ -38,4 +38,10 @@ carries it (C-49).
 
 ## Re-proof
 
-REQUIRED before 1.0 (C-23); PENDING, not yet run on this build. Method: 5 local `quiet-lock run --strict` holds of bench/reproof.mjs, the hoisted timedRounds interleaved against frozen ab-proto 74f1a3d4; pre-registered PASS = median r in [0.98, 1.02] on every gated lane and every per-hold r in [0.95, 1.05]; must-fail mutant B x1.04 (C-35, C-36). Local holds are PRELIMINARY unless QUIET. No number is quoted without a run log.
+U9 PASS valid=5/5 attempts=5 (C-23; log: research/u9/judge.log). Method: 5 local `quiet-lock run --strict` holds of bench/reproof.mjs, one hold per call, the hoisted timedRounds (G, frozen b418c3a / ABGate.js 1d4d4255) interleaved against frozen ab-proto 74f1a3d4 (P). Statistic (C-36): r(B/A) = (G1+G2)/(P1+P2) per hold per gated lane, then the median over the 5 holds. Pre-registered PASS (C-36): the median inside its band on every gated lane and every per-hold r inside its band; the must-fail mutant M (B scaled up, C-36) must be flagged.
+
+Result, median r(B/A): bounds:1e5:1e3 0.9944, bounds:1e5:1e5 1.0044, null:1e5:1e3 0.9975, all inside the pre-registered bands. Per-hold r ranges over 0.9857 to 1.0167, inside the per-hold band. Twin t = P2/P1 ranges over 0.9903 to 1.0262, inside the C-44 twin band, and the judge reads every hold VALID. The must-fail mutant fires: median r' 1.0444 (bounds:1e5:1e3), 1.0378 (bounds:1e5:1e5), 1.0410 (null:1e5:1e3).
+
+Provenance: one run of 5 holds, 2026-11-27, local host darwin arm64 Apple M4 Pro (12 cores), Node 26, QUIET at every start, one `quiet-lock run --strict` per hold, all exit 0. STATISTICAL tier: gated once per release; the hosted both-OS result is separate and not yet run (C-24, U11).
+
+r(B/AB) (C-69 / A40): REPORTED, never a KILL. Medians 1.0014 (bounds:1e5:1e3) and 1.0795 (bounds:1e5:1e5), printed in research/u9/judge.log. The mechanism of the G-vs-P AB offset is open: U9F R3 CONFIRMED the C-48 performance hoist as its cause, the R3b repeat NOT REPRODUCED that, so the hoist attribution is UNCONFIRMED; the offset itself recurs in R2, R3 and R3b. Every B/A band is unchanged.

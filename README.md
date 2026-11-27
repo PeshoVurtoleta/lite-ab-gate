@@ -237,11 +237,11 @@ Retention: after 20 in-process oracle-only runGate runs (T2) and 5 timed ones (T
 - **The word band IS the A/A band.** A lane outside the band is VOID, not a verdict (C-5, C-8).
 - **The tool never calibrates the spin.** Each lane declares it; too small reads VOID SLOW-DEAD (C-6).
 - **Hosted by default.** The release verdict comes from the hosted workflow on both OS; a local run is PRELIMINARY unless the host is QUIET (C-7, C-3).
-- **A hoisted timed loop.** It changes the timing path relative to the proven prototype, so a statistical re-proof is required before 1.0. See `decisions/0001-hotloop.md` (C-23).
+- **A hoisted timed loop.** It changes the timing path relative to the proven prototype, so a statistical re-proof is required before 1.0; it passed on this build (see the re-proof line below and `decisions/0001-hotloop.md`, C-23).
 - **Live binding is optional and enforced.** No live path means frozen only; an absolute path is STOP HARNESS on a runner (`decisions/0002-live.md`, C-25, C-17).
 - **One named legacy dialect.** It exists so LiteBisect's ab-gate logs can be reproduced byte for byte; nothing in this package edits LiteBisect (`decisions/0003-dialect.md`, C-9, C-27).
 
-Hoisted-loop re-proof (C-23, STATISTICAL): REQUIRED before 1.0 (C-23); PENDING, not yet run on this build. Method: 5 local `quiet-lock run --strict` holds of bench/reproof.mjs, the hoisted timedRounds interleaved against frozen ab-proto 74f1a3d4; pre-registered PASS = median r in [0.98, 1.02] on every gated lane and every per-hold r in [0.95, 1.05]; must-fail mutant B x1.04 (C-35, C-36). Local holds are PRELIMINARY unless QUIET. No number is quoted without a run log.
+Hoisted-loop re-proof (C-23, STATISTICAL): PASS (research/u9/judge.log). 5 of 5 valid local `quiet-lock run --strict` holds of bench/reproof.mjs on ABGate.js 1d4d4255, the hoisted timedRounds interleaved against frozen ab-proto 74f1a3d4. Median r(B/A) per gated lane: bounds:1e5:1e3 0.9944, bounds:1e5:1e5 1.0044, null:1e5:1e3 0.9975, each inside the pre-registered C-36 bands; every per-hold r is inside its band (range 0.9857 to 1.0167). The must-fail mutant fires (median r' 1.0444 / 1.0378 / 1.0410). r(B/AB) is REPORTED only, not a band (C-69). Provenance: one run of 5 holds, 2026-11-27, local host darwin arm64 Apple M4 Pro, Node 26, QUIET at every start. STATISTICAL tier, gated once per release; the hosted both-OS result is separate and not yet run (C-24, U11).
 
 ## Testing
 
@@ -262,7 +262,7 @@ node ~/.claude/hooks/quiet-lock.mjs run --strict "lite-ab-gate selftest:timed" -
 node ~/.claude/hooks/quiet-lock.mjs run --strict "lite-ab-gate reproof" -- npm run reproof -- --hold <n> --tool <path> --tool-sha <64 hex> --out <dir>
 ```
 
-`selftest:timed` runs the timed `--selftest` children and re-checks the marker gate on real lines. `reproof` is the C-23 re-proof harness behind the PENDING line above; it takes its own arguments (`--hold <n> --tool <path> --tool-sha <64 hex> --out <dir>`, one hold per call, see the header of `bench/reproof.mjs`) and binds absolute local paths, so it never runs on a hosted runner (C-35, C-17). CI (`.github/workflows/ci.yml`) runs `npm test` on node 22 / 24 / 26 (and the 26.8.2 pin) on both OS, and `npm run torture` on the node 26 legs only (C-31).
+`selftest:timed` runs the timed `--selftest` children and re-checks the marker gate on real lines. `reproof` is the C-23 re-proof harness behind the re-proof line above; it takes its own arguments (`--hold <n> --tool <path> --tool-sha <64 hex> --out <dir>`, one hold per call, see the header of `bench/reproof.mjs`) and binds absolute local paths, so it never runs on a hosted runner (C-35, C-17). CI (`.github/workflows/ci.yml`) runs `npm test` on node 22 / 24 / 26 (and the 26.8.2 pin) on both OS, and `npm run torture` on the node 26 legs only (C-31).
 
 ## What this is not
 

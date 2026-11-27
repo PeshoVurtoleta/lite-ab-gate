@@ -161,7 +161,7 @@ LitePerfGate path (`LitePerfGate/.handoff/research/timing-ab/<same relative path
 - **Reopens with:** a lane where B/A and B/AB disagree on a quiet host (REPS-DRIFT with no other cause); a reps policy
   that equalizes reps without making the slow side's window impractically long.
 
-### X3. The ab-gate method survives a non-LiteBisect lane: R1 strict hold 5 / 5 PASS with every control live *(MEASURED 2026-11-24, timing-ab R1; PRELIMINARY, local QUIET host, one quiet-lock run --strict hold, 5 runs)*
+### X3. The ab-gate method survives a non-LiteBisect lane: R1 strict hold 5 / 5 PASS with every control live *(MEASURED 2026-11-24, timing-ab R1; PRELIMINARY, local QUIET host, one quiet-lock run --strict hold, 5 runs; the hoisted-loop re-measure on ABGate.js is C1)*
 - **What happened:** the extracted prototype (ab-proto 74f1a3d4, zero package names) gated LiteOhlc boundsInto (a class
   method, frozen copies, no edit to LiteOhlc) on 3 lanes after a law-11 review (r1 REJECTED, r2 REJECTED, r3
   APPROVED). The hold read VERDICT PASS gated=3/3 in 5 / 5 runs; kill rule clauses all clear: A/A VOID 0 / 5, SLOW-DEAD
@@ -588,7 +588,7 @@ LitePerfGate path (`LitePerfGate/.handoff/research/timing-ab/<same relative path
 Placement: the U9D numbers below were measured on ABGate.js d4991c39 (frozen copy of HEAD 224bf19), so they are section C,
 not X.
 
-### C1. U9D: the C-43 `tool-bytes=4320` on `bounds:1e5:1e5` is lane-kernel JIT bytes, and AB copies tier `boundsInto` up at their 4th call *(FOUND 2026-11-25 burst 6, U9D probe; RULED C-48 / C-49; status: FIXED by U9E B1 fc90801 + B2 / B3 gates, burst 9; the new frozen-G calibration re-run is still open)*
+### C1. U9D: the C-43 `tool-bytes=4320` on `bounds:1e5:1e5` is lane-kernel JIT bytes, and AB copies tier `boundsInto` up at their 4th call *(FOUND 2026-11-25 burst 6, U9D probe; RULED C-48 / C-49; status: FIXED by U9E B1 fc90801 + B2 / B3 gates, burst 9; the frozen-G calibration re-run was done; U9 PASS 2026-11-27, see Re-proof result)*
 - **What happened:** G (ABGate.js d4991c39) printed `WINDOW lane=bounds:1e5:1e5 tool-bytes=4320` in the calibration run
   (toy lanes 0). The probe split it: 4320 B = 8 synchronous TurboFan compiles of 8 distinct `boundsInto` SFIs (LiteOhlc
   Ohlc.js, the lane's non-inlined callee; 8 of the 12 A-family copies) inside the window, mean 540 B each; tool 0 B. The
@@ -620,8 +620,9 @@ not X.
   and T2b (burst9-U9EB2-torture-r3.log; node >= 26, C-31); test/settle.test.mjs; 5 C-48 mutants in test/mutants.json (127
   total, burst9-U9EB3-mutants-r2.log); judge.extra TIER-SETTLE rows; test/hotbody.parity.test.mjs (DETERMINISTIC, npm test;
   burst9-U9EB3-npmtest-r2.log).
-- **Reopens with:** a new frozen G calibration re-run (after U9E review APPROVED) closes the U9E part; a callee tier-up inside the window on a settled lane reopens it.
-### C2. Calibration hold 0 on G b418c3a reads r(B/AB) 1.075-1.093 on bounds:1e5:1e5 in 3 of 3 runs: a per-hold band KILL *(FOUND 2026-11-26 burst 14, U9A3 calibration hold 0 -3; RULED Q-U9-ABBAND (a) diagnose first, SPEC C-68 / A38; DIAGNOSED 2026-11-26 burst 15, research unit U9F; RULED Q-U9F-BAND (a), SPEC C-69 / A39; R3 repeat NOT REPRODUCED 2026-11-27 burst 16, hoist attribution UNCONFIRMED; RE-RULED Q-U9A4-R3B REPORTED, mechanism open, SPEC C-69 / A40; fix unit U9A4 in progress)*
+- **Re-proof result (2026-11-27 burst 16; STATISTICAL, local, one run of 5 holds):** U9 PASS valid=5/5 attempts=5 on the frozen G b418c3a / ABGate.js 1d4d4255 vs frozen ab-proto 74f1a3d4 (harness bench/reproof.mjs 1d8173fd), one `quiet-lock run --strict` per hold, 07:34-07:50Z, QUIET at every start, darwin arm64 Apple M4 Pro 12 cores, Node 26 (.handoff/COMMIT_MSG-U9B2.txt). Median r(B/A): bounds:1e5:1e3 0.9944, bounds:1e5:1e5 1.0044, null:1e5:1e3 0.9975, inside the pre-registered C-36 bands; per-hold r 0.9857 to 1.0167; twin t 0.9903 to 1.0262; must-fail mutant median r' 1.0444 / 1.0378 / 1.0410. Log: research/u9/judge.log. The U9E part of this entry is closed.
+- **Reopens with:** a callee tier-up inside the window on a settled lane reopens it (the frozen-G calibration re-run condition is met by the U9 PASS above).
+### C2. Calibration hold 0 on G b418c3a reads r(B/AB) 1.075-1.093 on bounds:1e5:1e5 in 3 of 3 runs: a per-hold band KILL *(FOUND 2026-11-26 burst 14, U9A3 calibration hold 0 -3; RULED Q-U9-ABBAND (a) diagnose first, SPEC C-68 / A38; DIAGNOSED 2026-11-26 burst 15, research unit U9F; RULED Q-U9F-BAND (a), SPEC C-69 / A39; R3 repeat NOT REPRODUCED 2026-11-27 burst 16, hoist attribution UNCONFIRMED; RE-RULED Q-U9A4-R3B REPORTED, mechanism open, SPEC C-69 / A40; status: FIXED by U9A4 (cbece6d))*
 - **What happened:** calibration hold 0 -3 (G = frozen b418c3a / ABGate.js 1d4d4255, harness 88699a64, 2026-11-26
   16:28-16:31Z, QUIET load1 2.71, baseline 2.34, Node v26.8.2, darwin arm64 Apple M4 Pro 12 cores, V8 14.6.202.34-node.28, 1 run, not counted) exited 3: `JUDGE kill
   bounds:1e5:1e5 r(B/AB)=1.0927 outside [0.95, 1.05]`. Same lane, same G, earlier calibrations: 1.0752 (-1) and
@@ -636,7 +637,7 @@ not X.
   .handoff/evidence/U9-cal-b418c3a-3/hold-0/ (5 logs + outer.log); -2 and -1 outer.log JUDGE lines; U9-cal/hold-0.
 - **Law:** law 5 (the per-hold B/AB band was pre-registered by plan-U9-v1 SPEC :13-14 (the statistic "same for B/AB") and its ASSERTION 1 "B/AB the same on both bounds lanes";
   it is not changed after seeing data without the mechanism); law 6.
-- **Gate:** none yet. Ruled 2026-11-26 burst 14 (maintainer, AskUserQuestion): Q-U9-ABBAND = "(a) Diagnose first
+- **Gate:** test/reproof.judge.test.mjs C-69 rows (C-69, N1, N2, N3 and the `boundary: one hold r(B/AB) = ...` rows) + the cal -3 fixture (test/fixtures/reproof/b418c3a-3, row 'cal -3 (real, G b418c3a)'). (Gate: none yet at burst 14.) Ruled 2026-11-26 burst 14 (maintainer, AskUserQuestion): Q-U9-ABBAND = "(a) Diagnose first
   (Recommended)": "No counted hold. A research unit U9F (like U9D)
   probes the mechanism: G vs P AB column with and without the C-48 settle (AB_GATE_INJECT=no-settle), untimed byte
   counts plus a few quiet-lock runs, a FINDING + LEDGER entry, then the maintainer rules the band. U9 B2 and U10b stay
@@ -695,3 +696,11 @@ not X.
 - **Law:** none new (law 4: the oracle is read, not assumed).
 - **Gate:** none (process): a spec change that tightens an input names the oracle rows that build that input, by grep.
 - **Reopens with:** a second spec change found to break an oracle row it said it left alone.
+
+### D2. A wait wrapper waited for the lock only, so a `--strict` call was refused NOISY *(FOUND 2026-11-27 burst 16, U9F R3b attempt 1; process)*
+- **What happened:** R3b attempt 1 exited 76 (NOISY, refused before running, nothing ran) because waitrun.sh waited for the quiet-lock to be free but not for the host to be QUIET; attempt 2 ran after the fix.
+- **Root cause:** a `--strict` call needs lock free AND host QUIET; the wrapper checked the lock alone.
+- **Evidence:** .handoff/research/U9F/waitrun.sh (fixed; v1 kept as waitrun.sh.v1), R3b attempt 1 exit 76 (.handoff/research/U9F/logs/r3b/outer-attempt1-exit76.log).
+- **Law:** none new (the quiet-host rule: BUSY = 75, NOISY = 76 under `--strict`).
+- **Gate:** none yet (process).
+- **Reopens with:** another wait wrapper or a burst script that calls `--strict` after waiting on the lock alone, or a `--strict` exit 76 caused by a wrapper that did not wait for QUIET.

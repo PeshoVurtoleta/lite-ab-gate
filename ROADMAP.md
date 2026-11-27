@@ -16,7 +16,7 @@
   hosted path).
 - Local statistical runs are PRELIMINARY unless QUIET, and go through quiet-lock
   (`node ~/.claude/hooks/quiet-lock.mjs run "<what>" -- <cmd>`; `--strict` for a release-gating timing).
-- U9 statistical re-proof of the hoisted timed loop vs frozen ab-proto 74f1a3d4 is REQUIRED before 1.0 (C-23).
+- U9 statistical re-proof of the hoisted timed loop vs frozen ab-proto 74f1a3d4 (REQUIRED before 1.0, C-23): PASS 2026-11-27, research/u9/judge.log, 5/5 valid holds. The hosted both-OS result is separate (C-24, U11).
 
 ## 2. SETTLED (binding for every agent; C-1..C-62)
 
@@ -70,7 +70,7 @@ reconciliations, C-46 records E1 behaviour (U3 review r1, A3), and C-60 records 
   ABGate.js, repo PeshoVurtoleta/lite-ab-gate. Supersedes C-2.
 - C-23 HOTLOOP (Q-HOTLOOP (a) "Hoist + re-prove"): the timed loop is a TF-forced `timedRounds` with a
   Float64Array(2) time slot; not TF after a window -> VOID NOT-TF tool; torture gates zero tool bytes in
-  the window; the U9 statistical re-proof is REQUIRED before 1.0.
+  the window; the U9 statistical re-proof is REQUIRED before 1.0 (PASSED 2026-11-27 on ABGate.js 1d4d4255, research/u9/judge.log, 5/5).
 - C-24 DOGFOOD (Q-DOGFOOD (a) "Own ab.yml"): `.github/workflows/ab.yml` = templates/ab.yml byte for byte
   except AB_TOOL: ABGate.js and AB_GATE: examples/ab.gate.mjs (lanes null gated WITHIN, double gated
   SLOWER); dispatched by the maintainer once per release candidate; it is the STATISTICAL host.
@@ -111,7 +111,7 @@ reconciliations, C-46 records E1 behaviour (U3 review r1, A3), and C-60 records 
   (RESULT B/A medians, ABGate RC vs frozen ab-proto 74f1a3d4) in [0.98, 1.02] on every gated lane AND every per-hold r
   in [0.95, 1.05]; the must-fail mutant scales B by 1.04 and must be flagged; INVALID twin band: t = P2/P1 outside
   [0.95, 1.05] (C-44); every other INVALID condition as plan-U9-v1.md SPEC and C-45; KILL / STOP rules and the hold
-  budget (<= 8 attempts, never 2 in one burst) as plan-U9-v1.md SPEC.
+  budget (<= 8 attempts, never 2 in one burst) as plan-U9-v1.md SPEC, as amended by C-69 (r(B/AB) is REPORTED, never a KILL).
 - C-37 CLASH (Q-CLASH (a) "Tool checks clash"): the tool's own --selftest fails a row when one real child line matches
   >= 2 INJECTIONS markers (pure markerClash in ABGate.js selftest; extends C-21 to real output).
 - C-38 REALLINES (Q-REALLINES (a) "Commit real lines"): captured real timed-child lines are an npm test fixture
@@ -220,7 +220,7 @@ Main-file rungs E1 -> E2 -> J1 -> J2 are sequential; each unit = coder batch + r
 - U6: G-B B2 = rung J2 selftest, untimed (coder).
 - U7: G-B B4 mutants + full npm test (coder; torture row).
 - U8: planner G-B2: timed --selftest children + workflow STOP-gate wiring.
-- U9: planner G-P: STATISTICAL re-proof of the hoisted loop vs ab-proto 74f1a3d4 (REQUIRED by C-23).
+- U9: planner G-P: STATISTICAL re-proof of the hoisted loop vs ab-proto 74f1a3d4 (REQUIRED by C-23). PASS 2026-11-27, research/u9/judge.log, 5/5.
 - U10: G-C B3 docs batch (README / llms / CHANGELOG / d.ts prose / decisions / docs test; helper).
 - U11: qa; then the hosted dogfood dispatch (maintainer, C-24); then /release.
 

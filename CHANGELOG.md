@@ -29,6 +29,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `test/reproof.cold.test.mjs` (10 rows) + 20 judge rows in `test/reproof.judge.test.mjs` (C-67).
 - `test/docs.template.test.mjs` pins ci.yml's top-level key set (name, on, permissions, concurrency, defaults, jobs; quoted keys normalized, no top-level `env`) and its `defaults:` block byte-exact; 96 docs.template mutants after FILL9 (M87..M96, each caught by the citop row alone), 125 tests in the file (C-64).
 - `test/docs.test.mjs` D14 matches verdict words case-insensitively by stem (`/\b(?:pass|fail|kill|invalid|verdict)/i`); only the exact `pre-registered PASS = median r` and `must-fail` are exempt; mutants N6-N11 (Passed, Verdict, PASS =, Fail, Killed, Invalidated); docs.test 45 -> 51 tests (FILL-D14b).
+- U9A4: the re-proof harness reports r(B/AB) as REPORTED and never KILLs on it; every B/A band and STOP / INVALID rule is unchanged (C-69 / A40).
+- Hoisted-loop re-proof PASS: 5 of 5 valid local `--strict` holds, median r(B/A) 0.9944 / 1.0044 / 0.9975 on the three gated lanes, each inside the pre-registered C-36 bands, every per-hold r inside its band (range 0.9857 to 1.0167); the must-fail mutant fires (median r' 1.0444 / 1.0378 / 1.0410); one run, 2026-11-27, darwin arm64 Apple M4 Pro, Node 26, QUIET at every start; STATISTICAL tier, gated once per release, hosted both-OS result separate and not yet run (C-24, U11); log `research/u9/judge.log` (C-23, C-35, C-36).
 
 ### Changed
 
