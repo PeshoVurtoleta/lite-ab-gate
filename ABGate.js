@@ -983,8 +983,11 @@ async function runLane(ctx, L, cols, K, inject) {
 //     C-41; RESULT ab / B/AB finite where not n/a, wordAB = the word its B/AB reads, one bop field of known keys and numeric
 //     values, on every lane, else run shape: C-51; the rest of the RESULT line (A, B, B/A, B-A, aa, slow grammar with NaN only
 //     beside its VOID NAN item, word = its B/A word, win / spin integers, the tag as the spec gates the lane): C-54; a negative
-//     bop value: C-55; exactly the producer's RESULT fields in its order, C-54 numbers finite: C-56)
-//     and the provenance grammar (HEADER arch, PROV start / end as provenance() prints them).
+//     bop value: C-55; exactly the producer's RESULT fields in its order, C-54 numbers finite: C-56; FX-3 (C-83): every
+//     RESULT field read from the text before ' VOID=[' (M12), win / spin / reps A, B canonical integers >= 1 with reps compared
+//     as strings (M10), every VOID tail item and VOID line well formed on a spec lane (M11))
+//     and the provenance grammar (HEADER arch, PROV start / end as provenance() prints them; FX-3 M14-light: no K= /
+//     inject= inside the HEADER cpu, PROV end not before PROV start and after every judged line, no CR in any line).
 //   'ab-gate@7e0f9262' (API only): ab-gate 7e0f9262's verdictOf byte for byte (C-9): it skips exactly those four.
 // The judge recomputes every word with its OWN wordG and its own band comparisons (never the producer's word / aaOk /
 // slowOk), so a producer bug in those cannot agree with itself (LEDGER law 4).
@@ -1009,6 +1012,12 @@ const STAT_RE = /^-?\d+(\.\d+)?\[-?\d+(\.\d+)?\.\.-?\d+(\.\d+)?\]$/;
 // runLane's RESULT print and checked against the real logs; never derived from that print); then optionally ' VOID=[..]' last
 const RESULT_FIELDS = Object.freeze(['A', 'B', 'ns/op', 'B/A', 'word', 'B-A', 'aa', 'slow', 'ab', 'B/AB', 'wordAB', 'bop', 'win', 'reps', 'spin', 'warm']);
 const RESULT_NUMS = Object.freeze([['A', '', ['A']], ['B', '', ['B']], ['B/A', '', ['A', 'B']], ['B-A', 'ns', ['A', 'B']], ['aa', '', ['A', 'AA']], ['slow', '', ['A', 'SLOW']]]);
+// FX-3 (C-83, M11): a RESULT VOID tail item and a VOID line, as runLane / oracleLane print them (the kind grammar is
+// floorCheck's C-59 one, repeated here so the judge never shares the producer's code); M14-light: the line families that
+// must print before PROV end (STOP / CRASH / REPORTED / VERDICT may follow it: harnessControls STOPs after PROV end)
+const VOID_ITEM_RE = /^[A-Z][A-Z0-9-]* \S/;
+const VOID_LINE_RE = /^VOID [A-Z][A-Z0-9-]* lane=(\S+): \S/;
+const JUDGED_HEADS = Object.freeze(['HEADER rung=', 'HEADER spec ', 'PROV start ', 'RESULT ', 'WARM ', 'RAW ', 'VOID ']);
 function judgeFail(msg) { throw new Error('judgeSpec: ' + msg); }
 const isPlain = (o) => o !== null && typeof o === 'object' && !Array.isArray(o) && (Object.getPrototypeOf(o) === Object.prototype || Object.getPrototypeOf(o) === null) && Object.getOwnPropertySymbols(o).length === 0;
 /** judgeSpec({ laneIds, gated, shape?, K?, C?, run?, laneSha, dialect? }) -> a frozen judging spec. Throws an Error naming
@@ -1061,7 +1070,8 @@ export function judgeSpec(o) {
     }
     return Object.freeze({ laneIds: Object.freeze(ids), gated: Object.freeze(gated), shape: Object.freeze(shape), K, C, run, laneSha, dialect });
 }
-/** The belt (C-14 / C-33): a spec object built WITHOUT judgeSpec is checked for the fail-open states; -> reason | null. */
+/** The belt (C-14 / C-33): a spec object built WITHOUT judgeSpec is checked for the fail-open states, then (M15) its own
+ *  JUDGE_KEYS go through judgeSpec itself; -> a reason string | the judgeSpec result verdictOf judges with. */
 const ownDialect = (sp) => (Object.hasOwn(sp, 'dialect') ? sp.dialect : undefined);   // r2: own keys only (never the prototype chain)
 const ownLaneSha = (sp) => (Object.hasOwn(sp, 'laneSha') ? sp.laneSha : undefined);
 function judgeBelt(sp) {
@@ -1070,7 +1080,12 @@ function judgeBelt(sp) {
     if (!Array.isArray(sp.laneIds) || !Array.isArray(sp.shape)) return 'laneIds / shape not arrays';
     if (sp.gated === null || typeof sp.gated !== 'object' || Object.keys(sp.gated).length === 0) return 'gated is empty (C-14: never a PASS)';
     if (dialect === undefined && (typeof laneSha !== 'string' || !HEX64_RE.test(laneSha))) return 'laneSha is not 64 lowercase hex in the tool dialect (C-33)';
-    return null;
+    // M15: every other refusal is judgeSpec's own, on sp's OWN JUDGE_KEYS (an inherited or a non-judge key is never read)
+    try {
+        const o = {};
+        for (const k of JUDGE_KEYS) if (Object.hasOwn(sp, k)) o[k] = sp[k];
+        return judgeSpec(o);
+    } catch (e) { return 'judgeSpec refused it: ' + String(e && e.message); }
 }
 const escRe = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const headReOf = (shape) => new RegExp('^HEADER rung=(\\S+) (TIMED|ORACLE-ONLY \\(no clock\\)) node (\\S+)(?: arch (\\S+))? v8 (\\S+) cpu (.+) K=(\\S+) C=(\\S+)' +
@@ -1091,6 +1106,8 @@ function field(line, key) {
     const rest = line.slice(i + k.length), sp = rest.indexOf(' ');
     return sp < 0 ? rest : rest.slice(0, sp);
 }
+// FX-3 M12 (TOOL only): a RESULT line's field text, before its ' VOID=[' tail (a tail item never shadows a field)
+const preVoid = (l) => { const i = l.indexOf(' VOID=['); return i < 0 ? l : l.slice(0, i); };
 function stat3(t) {
     const m = t === null ? null : /^([^[\]]*)\[([^[\]]*)\.\.([^[\]]*)\]$/.exec(t);
     return m === null ? { med: NaN, q1: NaN, q3: NaN } : { med: num(m[1]), q1: num(m[2]), q3: num(m[3]) };
@@ -1107,6 +1124,7 @@ function laneStateG(tool, id, line, voidKinds) {
     const vt = line.indexOf(' VOID=[');
     if (vt >= 0) why.push('VOID(' + line.slice(vt + 7).split('; ').map((v) => v.split(/[\s\]]/)[0]).join(',') + ')');
     if (voidKinds.has(id)) why.push('VOID-line(' + voidKinds.get(id).join(',') + ')');
+    if (tool) line = preVoid(line);   // M12: every field below reads the text before the VOID tail (the legacy dialect: the whole line)
     const ratio = stat3(field(line, 'B/A'));
     const printed = field(line, 'word');
     const aa = stat3(field(line, 'aa')), slow = stat3(field(line, 'slow'));
@@ -1121,13 +1139,15 @@ function laneStateG(tool, id, line, voidKinds) {
         // TOOL only (C-11, Q-REPS-2 "judge both ratios"): reps A != B needs a finite B/AB (B against A at B's reps) whose
         // word, recomputed here by the same wordG, equals the printed wordAB and the B/A word (else REPS-DRIFT), plus an
         // AB B/op entry. ab (AB / A) is REPORTED only (no band). Equal reps print ab, B/AB and wordAB as n/a. An unparsed
-        // reps field is not clean (fail closed).
+        // reps field is not clean (fail closed). M10: A and B canonical integers >= 1, every reps compare on the text (two
+        // canonical integers are equal exactly when their text is: no 2^53 / 1e309 collapse through Number); the AB part
+        // must equal the canonical B text, so a non-canonical AB part can never pass that compare.
         const repsTxt = field(line, 'reps'), babTxt = field(line, 'B/AB'), pAB = field(line, 'wordAB');
-        const rm = repsTxt === null ? null : /^A:(\d+),B:(\d+)(?:,AB:(\d+))?$/.exec(repsTxt);
+        const rm = repsTxt === null ? null : /^A:([1-9]\d*),B:([1-9]\d*)(?:,AB:(\d+))?$/.exec(repsTxt);
         if (rm === null) why.push('reps ' + repsTxt + ' unparsed (want A:<n>,B:<n>[,AB:<n>])');
-        else if (Number(rm[1]) !== Number(rm[2])) {
+        else if (rm[1] !== rm[2]) {
             cols = [...BOP_COLS, 'AB'];
-            if (rm[3] === undefined || Number(rm[3]) !== Number(rm[2])) why.push('AB reps ' + rm[3] + ' (want B:' + rm[2] + ')');
+            if (rm[3] === undefined || rm[3] !== rm[2]) why.push('AB reps ' + rm[3] + ' (want B:' + rm[2] + ')');
             const bab = stat3(babTxt);
             if (!fin3(bab)) why.push('B/AB ' + babTxt + ' not finite with reps A:' + rm[1] + ' != B:' + rm[2]);
             else {
@@ -1136,7 +1156,7 @@ function laneStateG(tool, id, line, voidKinds) {
                 else if (wab !== w) why.push('REPS-DRIFT B/AB ' + fmtS(bab, 3) + ' reads ' + wab + ' but B/A ' + fmtS(ratio, 3) + ' reads ' + w);
             }
         } else if (rm[3] !== undefined) why.push('AB reps ' + rm[3] + ' with equal reps (want no AB)');
-        if (rm !== null && Number(rm[1]) === Number(rm[2])) for (const k of ['ab', 'B/AB', 'wordAB']) if (field(line, k) !== 'n/a') why.push(k + '=' + field(line, k) + ' with equal reps (want n/a)');
+        if (rm !== null && rm[1] === rm[2]) for (const k of ['ab', 'B/AB', 'wordAB']) if (field(line, k) !== 'n/a') why.push(k + '=' + field(line, k) + ' with equal reps (want n/a)');
     }
     const bopTxt = field(line, 'bop');
     const bops = bopTxt === null ? [] : bopTxt.split(',');
@@ -1160,14 +1180,17 @@ function laneStateG(tool, id, line, voidKinds) {
  *  printed twice on any lane (C-42); RESULT ab / B/AB / wordAB and the bop AB entry against that lane's reps (C-47); the
  *  RESULT reps AB part against that lane's reps (C-50); the WARM column grammar and finite values (C-40); the RAW column
  *  set (C-41); the RESULT ab / B/AB / wordAB / bop grammar on every lane (C-51); the rest of the RESULT line (C-54); a
- *  negative bop value (C-55); the RESULT field set / order and finite C-54 numbers (C-56).
+ *  negative bop value (C-55); the RESULT field set / order and finite C-54 numbers (C-56). FX-3 (C-83): every RESULT
+ *  field, the ' reps=' count, the bop AB-entry count and the bop field are read from the text before ' VOID=[' (M12);
+ *  win / spin and the reps A / B parts canonical integers >= 1, reps compared as text (M10); a parsed VOID tail is not empty
+ *  and every '; ' item reads <KIND> <text> (M11, Q-FX3-TAILKIND (a)).
  *  Appends run-shape reasons to `shape`. */
 function warmShape(sp, lines, res, shape) {
     const ids = sp.laneIds;
     const warmBad = [];
     for (const id of ids) {
         if (!res.has(id) || res.get(id).length !== 1) continue;
-        const wv = field(res.get(id)[0], 'warm');
+        const wv = field(preVoid(res.get(id)[0]), 'warm');
         if (wv !== '1') warmBad.push(id + (wv === null ? ' (no warm field)' : ' (warm=' + wv + ')'));
     }
     if (warmBad.length > 0) shape.push('RESULT warm=1 missing for ' + warmBad.length + ' lane(s) ' + warmBad.join(','));
@@ -1192,13 +1215,15 @@ function warmShape(sp, lines, res, shape) {
         // that grammar leaves the AB rule unverifiable -> run shape on ANY lane, gated or reported (a reported lane's
         // NOT-CLEAN label never reaches the verdict; C-14, null is not zero). No / several RESULT lines are run shape
         // above, so rl === null adds no reason here. differ === null skips the AB checks below (already NO VERDICT).
-        const rl = res.has(id) && res.get(id).length === 1 ? res.get(id)[0] : null, rt = rl === null ? null : field(rl, 'reps');
-        const rr = rt === null ? null : /^A:(\d+),B:(\d+)(?:,AB:(\d+))?$/.exec(rt);
+        // M12: rL is the whole RESULT line (its VOID tail is read from it), rl the text before ' VOID=[' (every field is read
+        // from it). M10: A and B canonical integers >= 1, compared as text (the AB part is compared to B's text, C-50).
+        const rL = res.has(id) && res.get(id).length === 1 ? res.get(id)[0] : null, rl = rL === null ? null : preVoid(rL), rt = rl === null ? null : field(rl, 'reps');
+        const rr = rt === null ? null : /^A:([1-9]\d*),B:([1-9]\d*)(?:,AB:(\d+))?$/.exec(rt);
         if (rl !== null && rr === null) {
             const nReps = rl.split(' reps=').length - 1;
             shape.push('RESULT lane=' + id + ' reps ' + (nReps >= 2 ? 'printed ' + nReps + ' times' : rt + ' unparsed (want A:<n>,B:<n>[,AB:<n>])') + ' (C-42: the C-34 AB rule is unverifiable)');
         }
-        const differ = rr === null ? null : Number(rr[1]) !== Number(rr[2]);
+        const differ = rr === null ? null : rr[1] !== rr[2];
         // C-47: the same AB rule on the RESULT line of ANY lane, gated or reported (a reported lane's NOT-CLEAN label never
         // reaches the verdict): reps differ -> ab, B/AB and wordAB each present once (field() null = absent or printed
         // twice) and not n/a, and exactly one AB: entry over the line's bop fields; equal reps -> all three exactly n/a and
@@ -1216,7 +1241,7 @@ function warmShape(sp, lines, res, shape) {
         // C-50: the RESULT reps AB part follows C-11 on ANY lane, gated or reported: reps differ -> AB:<n> present with
         // n = B reps; equal reps -> no AB part. Run shape (same reasoning as C-42 / C-47); laneStateG keeps its C-11 label.
         if (rr !== null) {
-            if (differ === true && (rr[3] === undefined || Number(rr[3]) !== Number(rr[2]))) shape.push('RESULT lane=' + id + ' reps ' + rt + ' AB part ' + (rr[3] === undefined ? 'missing' : rr[3] + ' != B reps ' + rr[2]) + ' (C-50: reps differ -> AB:<B reps>)');
+            if (differ === true && (rr[3] === undefined || rr[3] !== rr[2])) shape.push('RESULT lane=' + id + ' reps ' + rt + ' AB part ' + (rr[3] === undefined ? 'missing' : rr[3] + ' != B reps ' + rr[2]) + ' (C-50: reps differ -> AB:<B reps>)');
             if (differ === false && rr[3] !== undefined) shape.push('RESULT lane=' + id + ' reps ' + rt + ' AB part with equal reps (C-50: want none)');
         }
         // C-51: the RESULT values' grammar on ANY lane, gated or reported: ab and B/AB finite where not n/a (when n/a is right
@@ -1249,7 +1274,7 @@ function warmShape(sp, lines, res, shape) {
             // C-54: the rest of the RESULT line, any lane: A, B, B/A, B-A, aa, slow in fmtS grammar (NUM_RE[NUM_RE..NUM_RE] + unit),
             // NaN[NaN..NaN] only beside the VOID NAN item of a column that field is computed from; the printed word = the word its
             // B/A reads (wordG; NaN reads NONE, as runLane's word() prints); win and spin integers; the tag as the spec gates the lane.
-            const vt = rl.indexOf(' VOID=['), nanV = vt < 0 ? [] : rl.slice(vt + 7).replace(/\]$/, '').split('; ').filter((v) => /^NAN [A-Z]+$/.test(v)).map((v) => v.slice(4));
+            const vt = rL.indexOf(' VOID=['), nanV = vt < 0 ? [] : rL.slice(vt + 7).replace(/\]$/, '').split('; ').filter((v) => /^NAN [A-Z]+$/.test(v)).map((v) => v.slice(4));
             for (const [k, sfx, deps] of RESULT_NUMS) {
                 const t = field(rl, k), x = t !== null && t.endsWith(sfx) ? t.slice(0, t.length - sfx.length) : null;
                 const ok = x !== null && ((STAT_RE.test(x) && fin3(stat3(x))) || (x === 'NaN[NaN..NaN]' && deps.some((c) => nanV.includes(c))));
@@ -1259,14 +1284,21 @@ function warmShape(sp, lines, res, shape) {
             if (pw !== ww) shape.push('RESULT lane=' + id + ' printed word=' + pw + ' but B/A reads ' + ww + ' (C-54)');
             for (const k of ['win', 'spin']) {
                 const t = field(rl, k);
-                if (t === null || !/^\d+$/.test(t)) shape.push('RESULT lane=' + id + ' ' + k + '=' + t + ' not an integer (C-54)');
+                if (t === null || !/^[1-9]\d*$/.test(t)) shape.push('RESULT lane=' + id + ' ' + k + '=' + t + ' not an integer (C-54)');   // M10: canonical, >= 1
             }
             // C-56: exactly the producer's fields, each once, in its order; a VOID=[..] tail only once and at the end
-            const tk = (vt < 0 ? rl : rl.slice(0, vt)).split(' ').slice(3).map((t) => (t.includes('=') ? t.slice(0, t.indexOf('=')) : t));
+            const tk = rl.split(' ').slice(3).map((t) => (t.includes('=') ? t.slice(0, t.indexOf('=')) : t));   // rl: already before the tail
             if (tk.join(' ') !== RESULT_FIELDS.join(' ')) shape.push('RESULT lane=' + id + ' fields ' + tk.join(',') + ' (C-56: want exactly ' + RESULT_FIELDS.join(',') + ', each once, in that order)');
-            const t5 = (vt < 0 ? rl : rl.slice(0, vt)).split(' ')[5];   // review r1: ns/op is a bare token, never a keyed field
+            const t5 = rl.split(' ')[5];   // review r1: ns/op is a bare token, never a keyed field
             if (tk.join(' ') === RESULT_FIELDS.join(' ') && t5 !== 'ns/op') shape.push('RESULT lane=' + id + ' ns/op token ' + t5 + ' (C-56: the bare unit token ns/op)');
-            if (vt >= 0 && !(rl.endsWith(']') && rl.indexOf(' VOID=[', vt + 1) < 0)) shape.push('RESULT lane=' + id + ' VOID tail unparsed (C-56: one VOID=[..] at the end of the line)');
+            if (vt >= 0 && !(rL.endsWith(']') && rL.indexOf(' VOID=[', vt + 1) < 0)) shape.push('RESULT lane=' + id + ' VOID tail unparsed (C-56: one VOID=[..] at the end of the line)');
+            // M11 (C-83, Q-FX3-TAILKIND (a)): a parsed tail is not empty and every '; ' item reads <KIND> <text> (the C-59 grammar)
+            const tail = vt >= 0 && rL.endsWith(']') && rL.indexOf(' VOID=[', vt + 1) < 0 ? rL.slice(vt + 7, -1) : null;
+            if (tail === '') shape.push('RESULT lane=' + id + ' VOID=[] tail empty (C-83: a VOID tail holds >= 1 <KIND> <text> item)');
+            else if (tail !== null) {
+                const badItem = tail.split('; ').filter((v) => !VOID_ITEM_RE.test(v));
+                if (badItem.length > 0) shape.push('RESULT lane=' + id + ' VOID tail item ' + badItem.map((v) => JSON.stringify(v)).join(',') + ' not <KIND> <text> (C-83 / C-59)');
+            }
             const tag = Object.hasOwn(sp.gated, id) ? ' (gated) ' : ' (reported) ';
             if (!rl.startsWith('RESULT lane=' + id + tag)) shape.push('RESULT lane=' + id + ' tag is not' + tag.slice(0, -1) + ' (C-54: the tag matches the spec)');
         }
@@ -1308,12 +1340,17 @@ function warmShape(sp, lines, res, shape) {
 const laneTxt = (s) => s.id + ' ' + s.word + ' ' + fmtS(s.ratio, 3);
 /** verdictOf(spec, lines) -> { code: 0 PASS | 2 NO VERDICT | 3 FINDING, reported, text } (pure). spec: a judgeSpec
  *  result; a spec object that is not (empty gated, a tool-dialect laneSha that is not 64 hex, an unknown dialect) reads
- *  code 2 (the belt, C-14 / C-33). A non-object spec or a non-array lines throws a TypeError. */
+ *  code 2 (the belt, C-14 / C-33), and so does any spec judgeSpec refuses on its own JUDGE_KEYS (M15: 'judgeSpec refused
+ *  it: <msg>'); the log is then judged with that judgeSpec result only, never the caller's object. TOOL dialect (FX-3,
+ *  C-83): a VOID line off 'VOID <KIND> lane=<id>: <text>' or on a lane not in the spec, a HEADER cpu holding K= / inject=,
+ *  PROV end before PROV start, a HEADER rung= / HEADER spec / PROV start / RESULT / WARM / RAW / VOID line after PROV end,
+ *  and a line holding a CR are run shape. A non-object spec or a non-array lines throws a TypeError. */
 export function verdictOf(sp, lines) {
     if (sp === null || typeof sp !== 'object') throw new TypeError('verdictOf: spec must be a judgeSpec() result');
     if (!Array.isArray(lines)) throw new TypeError('verdictOf: lines must be an array of strings');
     const belt = judgeBelt(sp);
-    if (belt !== null) return { code: 2, reported: 'REPORTED (never read by the verdict) none: the judging spec was refused', text: 'VERDICT NO VERDICT (judge spec) ' + belt };
+    if (typeof belt === 'string') return { code: 2, reported: 'REPORTED (never read by the verdict) none: the judging spec was refused', text: 'VERDICT NO VERDICT (judge spec) ' + belt };
+    sp = belt;   // M15: from here on the judge reads only the judgeSpec result, never the caller's object
     const tool = ownDialect(sp) === undefined, laneSha = ownLaneSha(sp);
     const ids = sp.laneIds;
     const shape = [];
@@ -1333,6 +1370,8 @@ export function verdictOf(sp, lines) {
             const inj = m[9 + sp.shape.length];
             if (inj !== 'null') shape.push('inject=' + inj + ' (want null)');
             if (tool && m[4] === undefined) shape.push('HEADER arch missing (the tool prints arch <process.arch>)');
+            // M14-light (TOOL only): cpu is the greedy text before the last K=; a K= / inject= inside it is a second field set
+            if (tool && ((' ' + cpu).includes(' K=') || (' ' + cpu).includes(' inject='))) shape.push('HEADER cpu ' + JSON.stringify(cpu) + ' holds a K= or inject= field (want one HEADER field set)');
         }
     }
     if (tool) {
@@ -1373,6 +1412,30 @@ export function verdictOf(sp, lines) {
     if (missing.length > 0) shape.push('no RESULT for ' + missing.length + ' lane(s) ' + missing.join(','));
     if (dup.length > 0) shape.push('several RESULT lines for ' + dup.join(','));
     if (tool) warmShape(sp, lines, res, shape);
+    if (tool) {
+        // M11 (C-83): every VOID line reads VOID <KIND> lane=<id>: <text> on a spec lane (the RESULT tail vs VOID line
+        // cross-check is FX-4's, Q-FX3-VOIDXCHK (a))
+        const vBad = [], vGhost = [];
+        for (const l of lines) {
+            if (!l.startsWith('VOID ')) continue;
+            const m = VOID_LINE_RE.exec(l);
+            if (m === null) vBad.push(JSON.stringify(l.slice(0, 120)));
+            else if (!ids.includes(m[1])) vGhost.push(m[1]);
+        }
+        if (vBad.length > 0) shape.push(vBad.length + ' VOID line(s) off grammar ' + vBad.join(',') + ' (C-83: want VOID <KIND> lane=<id>: <text>)');
+        if (vGhost.length > 0) shape.push('VOID line(s) for unknown lane(s) ' + vGhost.join(','));
+        // M14-light: PROV end not before PROV start (both parsed above), and printed after every judged line family
+        const ps = lines.filter((l) => l.startsWith('PROV start ')), pe = lines.filter((l) => l.startsWith('PROV end '));
+        const pms = ps.length === 1 ? PROV_RE.exec(ps[0]) : null, pme = pe.length === 1 ? PROV_RE.exec(pe[0]) : null;
+        const ts = pms === null ? NaN : Date.parse(pms[2]), te = pme === null ? NaN : Date.parse(pme[2]);
+        if (Number.isFinite(ts) && Number.isFinite(te) && !(te >= ts)) shape.push('PROV end ' + pme[2] + ' before PROV start ' + pms[2] + ' (want end >= start)');
+        if (pe.length === 1) {
+            const late = lines.slice(lines.indexOf(pe[0]) + 1).filter((l) => JUDGED_HEADS.some((h) => l.startsWith(h)));
+            if (late.length > 0) shape.push(late.length + ' line(s) after PROV end (first ' + JSON.stringify(late[0].slice(0, 60)) + '; want every ' + JUDGED_HEADS.map((h) => h.trim()).join(' / ') + ' line before it)');
+        }
+        const nCR = lines.filter((l) => l.includes('\r')).length;
+        if (nCR > 0) shape.push(nCR + ' line(s) hold a CR (the tool prints LF)');
+    }
     const st = new Map();
     for (const id of ids) if (res.has(id) && res.get(id).length === 1) st.set(id, laneStateG(tool, id, res.get(id)[0], voidKinds));
     const gatedIds = Object.keys(sp.gated);

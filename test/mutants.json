@@ -125,7 +125,7 @@
       "id": "C11a-ABrepsAtB",
       "group": "C-11",
       "why": "C-11: AB reps must equal B reps when reps differ (label). U5b retry 2: C-50 makes the rows A:4,B:1,AB:4 / AB reps not printed run shape either way; the killer is now the judge.extra test \"a REPORTED lane with reps A:4,B:1,AB:4 is NOT-CLEAN\"",
-      "find": "if (rm[3] === undefined || Number(rm[3]) !== Number(rm[2])) why.push(",
+      "find": "if (rm[3] === undefined || rm[3] !== rm[2]) why.push(",
       "replace": "if (false) why.push(",
       "files": [
         "test/parity.abgate.test.mjs",
@@ -209,8 +209,8 @@
       "id": "C11h-repsAnchor",
       "group": "C-11",
       "why": "C-11: the reps field is exactly A:n,B:n[,AB:n] (row: forged AB:1/4; green on E1, see note). U5b retry: C-42 makes an off-grammar reps run shape in warmShape, so the forged row reads NO VERDICT (run shape) either way; the killer is now the judge.extra test \"a REPORTED lane with forged reps ... is NOT-CLEAN in the REPORTED line\"",
-      "find": "/^A:(\\d+),B:(\\d+)(?:,AB:(\\d+))?$/.exec(repsTxt)",
-      "replace": "/^A:(\\d+),B:(\\d+)(?:,AB:(\\d+))?/.exec(repsTxt)",
+      "find": "/^A:([1-9]\\d*),B:([1-9]\\d*)(?:,AB:(\\d+))?$/.exec(repsTxt)",
+      "replace": "/^A:([1-9]\\d*),B:([1-9]\\d*)(?:,AB:(\\d+))?/.exec(repsTxt)",
       "files": [
         "test/parity.abgate.test.mjs",
         "test/judge.rows.test.mjs",
@@ -334,7 +334,8 @@
       "files": [
         "test/parity.abgate.test.mjs",
         "test/judge.rows.test.mjs",
-        "test/judge.extra.test.mjs"
+        "test/judge.extra.test.mjs",
+        "test/judge.fx3.test.mjs"
       ]
     },
     {
@@ -418,7 +419,8 @@
       "files": [
         "test/parity.abgate.test.mjs",
         "test/judge.rows.test.mjs",
-        "test/judge.extra.test.mjs"
+        "test/judge.extra.test.mjs",
+        "test/judge.fx3.test.mjs"
       ]
     },
     {
@@ -747,7 +749,7 @@
       "id": "C50c-ABneBOff",
       "group": "C-50",
       "why": "C-50: reps differ -> AB n = B reps; the compare removed, presence only (extra rows: C-50 AB:4, AB = B + 1, AB = B - 1)",
-      "find": " || Number(rr[3]) !== Number(rr[2]))) shape.push(",
+      "find": " || rr[3] !== rr[2])) shape.push(",
       "replace": ")) shape.push(",
       "files": [
         "test/parity.abgate.test.mjs",
@@ -1035,8 +1037,8 @@
       "id": "M13-ABrepsUndefLabel",
       "group": "u5b3-review",
       "why": "U5b3 reviewer M13: the C-11 label misses an absent AB reps part; killer: the REPORTED-label test on reps A:4,B:1",
-      "find": "if (rm[3] === undefined || Number(rm[3]) !== Number(rm[2])) why.push(",
-      "replace": "if (rm[3] !== undefined && Number(rm[3]) !== Number(rm[2])) why.push(",
+      "find": "if (rm[3] === undefined || rm[3] !== rm[2]) why.push(",
+      "replace": "if (rm[3] !== undefined && rm[3] !== rm[2]) why.push(",
       "files": [
         "test/parity.abgate.test.mjs",
         "test/judge.rows.test.mjs",
@@ -1215,8 +1217,8 @@
       "id": "C54n-intSigned",
       "group": "C-54",
       "why": "C-54: a minus sign accepted on win / spin; killer: spin=-8",
-      "find": "if (t === null || !/^\\d+$/.test(t)) shape.push(",
-      "replace": "if (t === null || !/^-?\\d+$/.test(t)) shape.push(",
+      "find": "if (t === null || !/^[1-9]\\d*$/.test(t)) shape.push(",
+      "replace": "if (t === null || !/^-?[1-9]\\d*$/.test(t)) shape.push(",
       "files": [
         "test/parity.abgate.test.mjs",
         "test/judge.rows.test.mjs",
@@ -1359,7 +1361,7 @@
       "id": "C56f-voidTailOff",
       "group": "C-56",
       "why": "C-56: the VOID tail grammar unchecked; killer: VOID tail missing its ]",
-      "find": "if (vt >= 0 && !(rl.endsWith(']') && rl.indexOf(' VOID=[', vt + 1) < 0)) shape.push(",
+      "find": "if (vt >= 0 && !(rL.endsWith(']') && rL.indexOf(' VOID=[', vt + 1) < 0)) shape.push(",
       "replace": "if (false) shape.push(",
       "files": [
         "test/parity.abgate.test.mjs",
@@ -1431,8 +1433,8 @@
       "id": "R4-voidTwice",
       "group": "u5c-review",
       "why": "U5c reviewer R4: a second VOID tail passes; killer: two VOID tails",
-      "find": "if (vt >= 0 && !(rl.endsWith(']') && rl.indexOf(' VOID=[', vt + 1) < 0)) shape.push(",
-      "replace": "if (vt >= 0 && !(rl.endsWith(']'))) shape.push(",
+      "find": "if (vt >= 0 && !(rL.endsWith(']') && rL.indexOf(' VOID=[', vt + 1) < 0)) shape.push(",
+      "replace": "if (vt >= 0 && !(rL.endsWith(']'))) shape.push(",
       "files": [
         "test/parity.abgate.test.mjs",
         "test/judge.rows.test.mjs",
@@ -1971,6 +1973,186 @@
       "replace": "for (let op = 1; op < 2; op++) {\n        for (let j = 0;",
       "files": [
         "test/producer.contract.test.mjs"
+      ]
+    },
+    {
+      "id": "X3a-preVoidLane",
+      "group": "fx3-judge",
+      "why": "FX-3 M12 laneStateG: the TOOL fields read from the whole RESULT line, so a VOID tail item that holds key=value shadows a field in the lane label (killer: judge.fx3 a field-shadowing tail on a lane whose label text is asserted)",
+      "find": "    if (tool) line = preVoid(line);",
+      "replace": "    if (tool) line = line;",
+      "files": [
+        "test/judge.fx3.test.mjs"
+      ]
+    },
+    {
+      "id": "X3b-preVoidWarm",
+      "group": "fx3-judge",
+      "why": "FX-3 M12 warmShape: every RESULT field read from the whole line again, so the x:r tail LOW-WORK win=8 prints win twice -> run shape (killer: judge.fx3 A1 N5a / N5b)",
+      "find": "rl = rL === null ? null : preVoid(rL),",
+      "replace": "rl = rL,",
+      "files": [
+        "test/judge.fx3.test.mjs"
+      ]
+    },
+    {
+      "id": "X3c-intRegex",
+      "group": "fx3-judge",
+      "why": "FX-3 M10: win / spin back to /^\\d+$/, so win=0 / win=01 read clean (killer: judge.fx3 A3 win=0, win=01, A1 N4d)",
+      "find": "if (t === null || !/^[1-9]\\d*$/.test(t)) shape.push(",
+      "replace": "if (t === null || !/^\\d+$/.test(t)) shape.push(",
+      "files": [
+        "test/judge.fx3.test.mjs"
+      ]
+    },
+    {
+      "id": "X3d-stringReps",
+      "group": "fx3-judge",
+      "why": "FX-3 M10: warmShape compares reps through Number again, so A:2^53,B:2^53+1 (or 1e309 / 2e309) reads equal reps (killer: judge.fx3 a reps row whose C-47 / C-50 reason text is asserted)",
+      "find": "const differ = rr === null ? null : rr[1] !== rr[2];",
+      "replace": "const differ = rr === null ? null : Number(rr[1]) !== Number(rr[2]);",
+      "files": [
+        "test/judge.fx3.test.mjs"
+      ]
+    },
+    {
+      "id": "X3e-tailEmpty",
+      "group": "fx3-judge",
+      "why": "FX-3 M11 (Q-FX3-TAILKIND (a)): an empty VOID=[] tail is no longer run shape (the item check is skipped too) (killer: judge.fx3 A1 N1d)",
+      "find": "if (tail === '') shape.push(",
+      "replace": "if (tail === '') void (",
+      "files": [
+        "test/judge.fx3.test.mjs"
+      ]
+    },
+    {
+      "id": "X3f-tailKind",
+      "group": "fx3-judge",
+      "why": "FX-3 M11: no VOID tail item is checked against <KIND> <text> (killer: judge.fx3 A1 N1e)",
+      "find": "const badItem = tail.split('; ').filter((v) => !VOID_ITEM_RE.test(v));",
+      "replace": "const badItem = [];",
+      "files": [
+        "test/judge.fx3.test.mjs"
+      ]
+    },
+    {
+      "id": "X3g-voidLineGrammar",
+      "group": "fx3-judge",
+      "why": "FX-3 M11: a VOID line off VOID <KIND> lane=<id>: <text> is ignored again (killer: judge.fx3 a malformed VOID line before PROV end)",
+      "find": "if (m === null) vBad.push(",
+      "replace": "if (m === null) void (",
+      "files": [
+        "test/judge.fx3.test.mjs"
+      ]
+    },
+    {
+      "id": "X3h-voidLineLane",
+      "group": "fx3-judge",
+      "why": "FX-3 M11 (separate branch): a well-formed VOID line naming a lane not in laneIds is ignored again (killer: judge.fx3 a ghost-lane VOID line before PROV end)",
+      "find": "else if (!ids.includes(m[1])) vGhost.push(",
+      "replace": "else if (false) vGhost.push(",
+      "files": [
+        "test/judge.fx3.test.mjs"
+      ]
+    },
+    {
+      "id": "X3i-cpu",
+      "group": "fx3-judge",
+      "why": "FX-3 M14-light: a HEADER cpu holding K= / inject= (a forged second field set) reads clean (killer: judge.fx3 A1 N7a)",
+      "find": "if (tool && ((' ' + cpu).includes(' K=') || (' ' + cpu).includes(' inject='))) shape.push(",
+      "replace": "if (false) shape.push(",
+      "files": [
+        "test/judge.fx3.test.mjs"
+      ]
+    },
+    {
+      "id": "X3j-provOrder",
+      "group": "fx3-judge",
+      "why": "FX-3 M14-light: judged lines after PROV end read clean (killer: judge.fx3 A1 N7c-2, A3 the VOID line after PROV end)",
+      "find": "if (late.length > 0) shape.push(",
+      "replace": "if (false) shape.push(",
+      "files": [
+        "test/judge.fx3.test.mjs"
+      ]
+    },
+    {
+      "id": "X3k-provTime",
+      "group": "fx3-judge",
+      "why": "FX-3 M14-light: PROV end before PROV start reads clean (killer: judge.fx3 A1 N7c-1, A3 end == start - 1 ms)",
+      "find": "&& !(te >= ts)) shape.push(",
+      "replace": "&& false) shape.push(",
+      "files": [
+        "test/judge.fx3.test.mjs"
+      ]
+    },
+    {
+      "id": "X3l-cr",
+      "group": "fx3-judge",
+      "why": "FX-3: a line holding a CR is no longer named (killer: judge.fx3 A1 CR, its hold a CR text)",
+      "find": "if (nCR > 0) shape.push(",
+      "replace": "if (false) shape.push(",
+      "files": [
+        "test/judge.fx3.test.mjs"
+      ]
+    },
+    {
+      "id": "X3m-beltDelegate",
+      "group": "fx3-judge",
+      "why": "FX-3 M15: the belt returns the caller object instead of the judgeSpec result, so a K=1 spec or a prototype-chain spec is judged (killer: judge.fx3 A1 N8a, N8b)",
+      "find": "        return judgeSpec(o);\n",
+      "replace": "        return sp;\n",
+      "files": [
+        "test/judge.fx3.test.mjs"
+      ]
+    },
+    {
+      "id": "X3n-repsRrCanonical",
+      "group": "fx3-judge",
+      "why": "FX-3 M10 review r1: the RESULT reps regex (rr, per-lane run shape) accepts A:0,B:0 on a lane whose RESULT carries nothing else wrong (killer: judge.fx3 N4g x:r reps A:0,B:0 alone, text 'reps A:0,B:0 unparsed')",
+      "find": "const rr = rt === null ? null : /^A:([1-9]\\d*),B:([1-9]\\d*)(?:,AB:(\\d+))?$/.exec(rt);",
+      "replace": "const rr = rt === null ? null : /^A:(\\d+),B:(\\d+)(?:,AB:(\\d+))?$/.exec(rt);",
+      "files": [
+        "test/judge.fx3.test.mjs"
+      ]
+    },
+    {
+      "id": "X3o-voidItemKind",
+      "group": "fx3-judge",
+      "why": "FX-3 M11 review r1: VOID_ITEM_RE loses its mandatory text part, so a tail item that is a bare KIND passes (killer: judge.fx3 N1g x:r tail VOID=[LOW-WORK], text 'not <KIND> <text>')",
+      "find": "const VOID_ITEM_RE = /^[A-Z][A-Z0-9-]* \\S/;",
+      "replace": "const VOID_ITEM_RE = /^[A-Z][A-Z0-9-]*/;",
+      "files": [
+        "test/judge.fx3.test.mjs"
+      ]
+    },
+    {
+      "id": "X3p-cpuInject",
+      "group": "fx3-judge",
+      "why": "FX-3 M14-light review r1: the cpu check keeps the ' K=' half but drops the ' inject=' half (killer: judge.fx3 N7b cpu holding inject= alone)",
+      "find": " || (' ' + cpu).includes(' inject=')",
+      "replace": "",
+      "files": [
+        "test/judge.fx3.test.mjs"
+      ]
+    },
+    {
+      "id": "X3q-judgedHeadsResult",
+      "group": "fx3-judge",
+      "why": "FX-3 M14-light review r1: JUDGED_HEADS loses 'RESULT ', so a RESULT line after PROV end passes the order check (killer: judge.fx3 N7d RESULT lane=x:r moved after PROV end)",
+      "find": "'PROV start ', 'RESULT ', 'WARM '",
+      "replace": "'PROV start ', 'WARM '",
+      "files": [
+        "test/judge.fx3.test.mjs"
+      ]
+    },
+    {
+      "id": "X3r-specCopy",
+      "group": "fx3-judge",
+      "why": "FX-3 M15 review r1: verdictOf keeps judging the caller's object, not the judgeSpec copy (killer: judge.fx3 N8c spec inheriting K)",
+      "find": "    sp = belt;",
+      "replace": "    void belt;",
+      "files": [
+        "test/judge.fx3.test.mjs"
       ]
     }
   ]
