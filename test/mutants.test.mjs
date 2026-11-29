@@ -22,7 +22,7 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const SRC = readFileSync(join(ROOT, 'ABGate.js'), 'utf8');
 const DOC = JSON.parse(readFileSync(join(ROOT, 'test', 'mutants.json'), 'utf8'));
 const M = DOC.mutants;
-const ALLOWED = ['test/parity.abgate.test.mjs', 'test/judge.rows.test.mjs', 'test/judge.extra.test.mjs', 'test/selftest.untimed.test.mjs', 'test/settle.test.mjs', 'test/hotbody.parity.test.mjs', 'test/workfloor.test.mjs'];
+const ALLOWED = ['test/parity.abgate.test.mjs', 'test/judge.rows.test.mjs', 'test/judge.extra.test.mjs', 'test/selftest.untimed.test.mjs', 'test/settle.test.mjs', 'test/hotbody.parity.test.mjs', 'test/workfloor.test.mjs', 'test/teeth.test.mjs'];
 const FIXTURES = ['ab-gate-7e0f9262', 'judge-lane', 'reproof', 'hotbody', 'timed-real', 'toy', 'workfloor'];   // reproof: judge.extra's real-log row (U5c review r1); hotbody: the A1 golden (U9E); timed-real: selftest.untimed's C-38 lines.json + surface.mjs (U8 B2); toy + workfloor: workfloor.test's toy gate variants + clock trap (WF1 B3)
 // plan-GB A3: 29 = 10 r0 FLIPS + 8 C-11 + 3 C-12 + 6 HEADER/PROV + the belt + a dialect leak; then the U5 reviewer
 // survivors (M14, M16, M17 x2, R2 x2) and the U6 runner check M2 (killer: selftest.untimed); C-34 (U5b, + the 2
@@ -33,8 +33,10 @@ const FIXTURES = ['ab-gate-7e0f9262', 'judge-lane', 'reproof', 'hotbody', 'timed
 // (a negative bop value); SPEC A19: + 8 C-56 (the RESULT field set / order, the VOID tail, finite C-54 numbers); U5c review r1: + 6 (reviewer R1 / R2 / R3 / R4 / R11 +
 // the blocker-1 bare ns/op check); U9E B3: + 4 C-48 (tierSettle; killer test/settle.test.mjs) + 1 C-48 PERF hoist
 // (killer test/hotbody.parity.test.mjs); WF1 B3: + 3 C-59 (floorSweep call, reserved-kind check, TIER-SETTLE kind; killer
-// test/workfloor.test.mjs); WF1 review r1: + 3 C-59 (uncapped ladder, sweep skips a non-string, no format regex; killers R2b / R8b / R8c)
-const GROUPS = { 'r0-flip': 10, 'C-11': 8, 'C-12': 3, 'header-prov': 6, belt: 1, dialect: 1, 'u5-survivor': 6, 'u6-runner': 1, 'C-34': 8, 'C-42': 5, 'C-47': 11, 'C-50': 3, 'C-40': 7, 'C-41': 3, 'C-51': 12, 'u5b3-review': 3, 'C-54': 17, 'C-55': 3, 'C-56': 8, 'u5c-review': 6, 'C-48': 4, 'C-48-hoist': 1, 'C-59': 6 };
+// test/workfloor.test.mjs); WF1 review r1: + 3 C-59 (uncapped ladder, sweep skips a non-string, no format regex; killers R2b / R8b / R8c);
+// FX-1 TEETH: + 11 fx1-teeth (the cross-audit survivors OM15 / D4g, D6a / OM16, D4f, D4k, D4l, D2n, OM7, OM5, D2k, OM18, OM19; killer
+// test/teeth.test.mjs, whose children are --oracle-only under the clock trap, or source slices, or verdictOf on a synthetic log)
+const GROUPS = { 'r0-flip': 10, 'C-11': 8, 'C-12': 3, 'header-prov': 6, belt: 1, dialect: 1, 'u5-survivor': 6, 'u6-runner': 1, 'C-34': 8, 'C-42': 5, 'C-47': 11, 'C-50': 3, 'C-40': 7, 'C-41': 3, 'C-51': 12, 'u5b3-review': 3, 'C-54': 17, 'C-55': 3, 'C-56': 8, 'u5c-review': 6, 'C-48': 4, 'C-48-hoist': 1, 'C-59': 6, 'fx1-teeth': 11 };
 const CONCURRENCY = 4;
 
 const tmps = [];
@@ -99,7 +101,7 @@ function judgeKill(r, control) {
 }
 const mutate = (find, replace) => { const at = onceAt(SRC, find); return at < 0 ? null : SRC.slice(0, at) + replace + SRC.slice(at + find.length); };
 
-test('mutants.json: schema, unique ids, group counts (A3 29 + 6 U5 survivors + 1 U6 runner + 8 C-34 + 5 C-42 + 11 C-47 + 3 C-50 + 7 C-40 + 3 C-41 + 12 C-51 + 3 U5b3 review + 17 C-54 + 3 C-55 + 8 C-56 + 6 U5c review + 4 C-48 + 1 C-48 hoist + 6 C-59), every site exactly once', () => {
+test('mutants.json: schema, unique ids, group counts (A3 29 + 6 U5 survivors + 1 U6 runner + 8 C-34 + 5 C-42 + 11 C-47 + 3 C-50 + 7 C-40 + 3 C-41 + 12 C-51 + 3 U5b3 review + 17 C-54 + 3 C-55 + 8 C-56 + 6 U5c review + 4 C-48 + 1 C-48 hoist + 6 C-59 + 11 fx1-teeth), every site exactly once', () => {
     assert.ok(Array.isArray(M), 'mutants must be an array');
     const ids = new Set();
     const groups = {};
@@ -121,7 +123,7 @@ test('mutants.json: schema, unique ids, group counts (A3 29 + 6 U5 survivors + 1
     assert.deepEqual(groups, GROUPS);
     const a3 = ['r0-flip', 'C-11', 'C-12', 'header-prov', 'belt', 'dialect'].reduce((s, g) => s + groups[g], 0);
     assert.equal(a3, 29, 'plan-GB A3 names 29 mutants');
-    assert.equal(M.length, 133);
+    assert.equal(M.length, 144);
 });
 
 describe('A3 mutants: each turns >= 1 row red (an assertion, same test count as the control); the control turns 0 red', { concurrency: CONCURRENCY }, () => {

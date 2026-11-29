@@ -26,6 +26,7 @@ const MANIFEST = [   // C-29 test floor: the test/*.test.mjs files that exist at
     'docs.template.test.mjs', 'hotbody.parity.test.mjs', 'import.test.mjs', 'judge.extra.test.mjs', 'judge.rows.test.mjs',
     'mutants.test.mjs', 'parity.abgate.test.mjs', 'parity.proto.test.mjs', 'reproof.judge.test.mjs', 'selftest.untimed.test.mjs',
     'settle.test.mjs', 'spec.test.mjs', 'types.exports.test.mjs', 'workfloor.test.mjs', 'docs.test.mjs',
+    'reproof.cold.test.mjs', 'teeth.test.mjs', 'reproof.record.test.mjs',   // FX-1: added (reproof.cold was missing from the floor)
 ];
 const BANNED_NUMBERS = ['44.36', '5661', '1.81', '1.19', '0.0028'];   // D10 (plus the literal '63 / 63')
 const PRE_REG = ['0.98', '1.02', '0.95', '1.05', '1.04'];   // C-36 pre-registered decimals: the only ones a PENDING text may hold
@@ -487,6 +488,8 @@ const MUTANTS = [
     }],
     ['D10', '1.81x quoted', (W) => ({ ...W, readme: W.readme + 'Median 1.81x faster.\n' })],
     ['D11', 'import.test removed', (W) => ({ ...W, listing: W.listing.filter((n) => n !== 'import.test.mjs') })],
+    ['D11', 'reproof.cold.test removed (FX-1)', (W) => ({ ...W, listing: W.listing.filter((n) => n !== 'reproof.cold.test.mjs') })],
+    ['D11', 'teeth.test removed (FX-1)', (W) => ({ ...W, listing: W.listing.filter((n) => n !== 'teeth.test.mjs') })],
     ['D12', 'markers 13', (W) => ({ ...W, readme: sub(W.readme, 'markers: ' + Object.keys(injectionsOf(W.src)).length + ' (', 'markers: 13 (') })],
     ['D12', 'llms markers 13', (W) => ({ ...W, llms: sub(W.llms, 'markers: ' + Object.keys(injectionsOf(W.src)).length + ' (', 'markers: 13 (') })],
     ['D13', 'TIER-SETTLE dropped from the README workFloor section only (still named under Verdicts)', (W) => ({ ...W,
@@ -513,9 +516,9 @@ const MUTANTS = [
 ];
 
 // ---------------------------------------------------------------- rows
-test('self: 15 checks, 32 mutants, each check has a mutant', () => {
+test('self: 15 checks, 34 mutants, each check has a mutant', () => {
     assert.equal(IDS.length, 15);
-    assert.equal(MUTANTS.length, 32);
+    assert.equal(MUTANTS.length, 34);
     for (const id of IDS) assert.ok(MUTANTS.some((m) => m[0] === id), id + ' has no mutant');
 });
 
