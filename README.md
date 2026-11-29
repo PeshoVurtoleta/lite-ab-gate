@@ -246,7 +246,7 @@ Hoisted-loop re-proof (C-23, STATISTICAL): PASS (research/u9/judge.log). 5 of 5 
 ## Testing
 
 ```bash
-npm test            # DETERMINISTIC only: spec validation, the judge on fixture lines, parity, untimed selftest rows, docs
+npm test            # DETERMINISTIC assertions only: spec validation, the judge on fixture lines, parity, untimed selftest rows, docs (a few spec tests run short K=3 timed children, e.g. toy:clean at K=3; they read the clock but assert no timing number)
 npm run torture     # zero tool bytes in the window + retention; node >= 26 only
 npm run verify      # npm test && npm run torture
 ```

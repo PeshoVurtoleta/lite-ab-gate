@@ -55,7 +55,7 @@ export interface Lane {
     /** `[from, to]`, two different strings: the bent-oracle selftest edit of B's text. */
     readonly bend: readonly [string, string];
     readonly make: () => LaneMade;
-    /** Optional: a reason text when the window [start, start + n) holds too little work, else null. Format "<KIND> <text>" (C-59). A reason starting with one of the 8 reserved tool VOID kinds (SLOW-DEAD, AA-DRIFT, REPS-DRIFT, NOT-TF, ALLOC, GC-WINDOW, NAN, TIER-SETTLE) is STOP HARNESS 'spec: ...'; the prefix rule reserves them as a prefix ("NANO x" is reserved too). Checked pre-clock only for a workFloor pure in (start, n); otherwise the backstop after timing catches it. */
+    /** Optional: a reason text when the window [start, start + n) holds too little work, else null. Format "<KIND> <text>" (C-59). A reason starting with one of the 8 reserved tool VOID kinds (SLOW-DEAD, AA-DRIFT, REPS-DRIFT, NOT-TF, ALLOC, GC-WINDOW, NAN, TIER-SETTLE) is STOP HARNESS 'spec: ...'; the prefix rule reserves them as a prefix ("NANO x" is reserved too). Pre-clock, for every lane and every (start, n) pair a run can ask, only the reason FORMAT and the reserved kinds are checked (a non-null reason there is a STOP only if malformed or reserved; it is not a VOID). The VOID itself is raised by the backstop: floorReason runs once per lane after the window is sized and before it is timed (at the shortest window under --oracle-only). Keep it pure in (start, n). */
     readonly workFloor?: (start: number, n: number) => string | null;
 }
 

@@ -8,7 +8,7 @@ runtime dependencies, Node >= 22.
 
 ## Exports (13)
 
-4 functions and 9 constants. No classes, no module state; importing the module does nothing.
+4 functions and 9 constants. No exported classes; the only module state is a compile counter (NONCE), the natives-probe handles (optStatus, forceOpt) and fixed scratch typed arrays, plus the globalThis.__lab* arrays armNatives creates on first use; none read by verdictOf; importing the module does nothing.
 
 - `defineGate` (spec) -> deep-frozen spec; throws on an unknown key, an empty `gated` map, K < 11, C < 3
 - `judgeSpec` (input) -> frozen judging spec; throws on a bad input; tool dialect requires `laneSha` (64 lowercase hex)
@@ -67,7 +67,7 @@ const code = await runGate("bench/ab.gate.mjs", { run: "ALL" });   // 0 PASS | 1
 
 ## Gates (deterministic unless stated)
 
-npm test (deterministic only): spec validation, the judge on fixture lines, parity against the prototype and ab-gate 7e0f9262 logs, untimed selftest rows, workFloor rows, mutants, hot-body parity, docs tests (markers: 14 (10 timed)), types. npm run torture (node >= 26): zero tool bytes in the window and retention. STATISTICAL, outside npm test and never in verify: the timed selftest (`npm run selftest:timed`) and the hoisted-loop re-proof (`npm run reproof`), both under `quiet-lock run --strict`; and the hosted both-OS verdict from the workflow.
+npm test (deterministic assertions only; a few spec tests run short K=3 timed children that assert no timing number): spec validation, the judge on fixture lines, parity against the prototype and ab-gate 7e0f9262 logs, untimed selftest rows, workFloor rows, mutants, hot-body parity, docs tests (markers: 14 (10 timed)), types. npm run torture (node >= 26): zero tool bytes in the window and retention. STATISTICAL, outside npm test and never in verify: the timed selftest (`npm run selftest:timed`) and the hoisted-loop re-proof (`npm run reproof`), both under `quiet-lock run --strict`; and the hosted both-OS verdict from the workflow.
 
 ## What this is not
 
