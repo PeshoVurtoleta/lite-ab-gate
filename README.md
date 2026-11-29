@@ -94,6 +94,9 @@ col  = { source, anchor, setup: 'function setup(d) {...}', run: 'function run(st
 - `bend` is two different strings: the bent-oracle selftest edits B's text with it, to prove the oracle catches a wrong kernel.
 - When B's reps differ from A's, a fifth column AB (A compiled fresh, timed at B's reps) is added. The word is computed on B/A and on B/AB and the two must agree, else VOID REPS-DRIFT; `ab = AB/A` is REPORTED only (C-11).
 - A gate may raise K (11..51) and C (3..9), never lower them; HEADER prints the K and C used and the judge checks them (C-4, C-19).
+- **Data copy rules (C-83).** `make().data` holds typed arrays and scalars only. Per copy, a Buffer is copied into a fresh Buffer outside the allocation pool (`Buffer#slice` is a view), a DataView into a new DataView over a fresh copy of its bytes, every other typed array by its `slice()`. A copy that still shares the source's ArrayBuffer is STOP HARNESS. The oracle compares every view byte for byte (a DataView counts its bytes in `data-elements-compared`) and every scalar by `Object.is`, so a NaN scalar equals NaN.
+- **A blind `foldOf` is refused (C-83).** A `foldOf` that returns the same int32 for every op while the ref records are not all identical across ops is STOP HARNESS `<id>: foldOf is constant (<c>) over <ops> ops but its ref records differ`, pre-clock. A constant fold over records that are identical for every op is legal (the r1 lane `bounds:1e5:1e5` is one). `make()` runs twice per `--oracle-only` or timed run: once in the pre-clock fold probe (result discarded), once for the run.
+- **Spec names, checked by `defineGate` before any frozen or live file is read (C-83).** A frozen `name` is non-empty, unique, not `__proto__`, and holds no `:`, `,` or whitespace. A lane id is not `__proto__`. A `shape` entry is `[key, value]`, both strings (never coerced): the key starts with a letter, then letters / digits, unique and not a HEADER token (rung, node, arch, v8, cpu, K, C, inject, ops, minWindow); the value is non-empty with no whitespace. Optional keys (`shape`, `harnessControls`, `K`, `C`, `Lane.workFloor`, `Frozen.live`) are read as OWN keys only; a value inherited through a prototype is never read.
 
 </details>
 
@@ -102,8 +105,9 @@ col  = { source, anchor, setup: 'function setup(d) {...}', run: 'function run(st
 `workFloor(start, n)` is optional. It returns a reason text when the window `[start, start + n)` holds too little work to time, else `null`. The reason is `"<KIND> <text>"`, and it becomes that lane's VOID item.
 
 - **Reserved kinds.** The 8 tool VOID kinds are SLOW-DEAD, AA-DRIFT, REPS-DRIFT, NOT-TF, ALLOC, GC-WINDOW, NAN, TIER-SETTLE. A `workFloor` reason may not START WITH one of them. The check is a prefix match, so `NANO x` is refused too, and a malformed reason (not `"<KIND> <text>"`) is refused (C-59). A malformed reason prints `STOP HARNESS: <lane>: workFloor reason must be "<KIND> <text>", got ...`.
+- **Charset.** A reason holding a control character (0x00-0x1f, 0x7f), `; ` or `]` is STOP HARNESS `spec: ...`, pre-clock: a reason is one VOID line and one `VOID=[...]` item (C-83).
 - **A refusal is a STOP.** The run prints `STOP HARNESS: spec: <lane>.workFloor(<start>, <n>) reason "..." starts with the tool VOID kind <K> (reserved, C-59)`, the verdict is NO VERDICT (STOP HARNESS), and the exit code is 1.
-- **Pre-clock, when it can be.** Before the sources load and before any clock read, the tool calls `workFloor` at every `(start, n)` pair a timed run with this K can ask (also on `--oracle-only`) and applies both checks. That STOP is pre-clock only for a `workFloor` whose answer depends on `(start, n)` alone. For any other `workFloor`, the per-lane check stays as a backstop, and in a timed run it runs after sizing, so its STOP can come after clock reads (C-59).
+- **Pre-clock, when it can be.** Before the sources load and before any clock read, the tool calls `workFloor` at every `(start, n)` pair a timed run with this K can ask (also on `--oracle-only`) and applies all three checks (format, charset, reserved kind). That STOP is pre-clock only for a `workFloor` whose answer depends on `(start, n)` alone. For any other `workFloor`, the per-lane check stays as a backstop, and in a timed run it runs after sizing, so its STOP can come after clock reads (C-59).
 
 ## Verdicts, words and VOID kinds
 
@@ -168,11 +172,14 @@ REQUIRED_FLAGS, joined with spaces (the CLI and `runGate` STOP FLAGS when one is
 ```
 node $FLAGS ABGate.js <gate-file.mjs> --run ALL          the gate run: every lane, the declared K and C
 node $FLAGS ABGate.js <gate-file.mjs> --run <ids>        a subset / research run (always NO VERDICT: wrong shape)
+                                                         HEADER rung=ALL only for a literal `--run ALL` (or no --run under --oracle-only); `--run <ids>`, even a list naming every lane, prints rung=<ids> (spec order, duplicates removed) and is NO VERDICT (C-83)
 node $FLAGS ABGate.js <gate-file.mjs> --oracle-only      oracle + fold + TF + workFloor, no clock
 node $FLAGS ABGate.js <gate-file.mjs> --selftest         `SELFTEST all ok` (0) or FAIL (1); timed, run under the lock
 node $FLAGS ABGate.js <gate-file.mjs> --selftest-untimed the untimed rows only (no clock; run by npm test)
 node        ABGate.js <gate-file.mjs> --verdict-file <log|->  the verdict of a saved log (untimed, no flags)
 ```
+
+Host fields are checked before any HEADER or PROV line (C-83): a `QUIET_LOCK_HOST` that is set, non-empty and not one token with no whitespace is STOP CLI; an empty `os.cpus()` or a first entry with no cpu model is STOP HARNESS.
 
 ## Composability
 

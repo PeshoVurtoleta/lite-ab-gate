@@ -27,13 +27,16 @@ runtime dependencies, Node >= 22.
 ## Contract
 
 - Gate file: default export = the spec. `{ name, frozen: [{ name, frozen, sha256, live? }], transform(name, text), gated: { laneId: word }, shape?, lanes, harnessControls?, K?, C? }`. Unknown keys fail closed.
+- Lane id: letters, digits, `: . _ -`; unique; not `__proto__`. Frozen name: non-empty, unique, not `__proto__`, no `:` `,` or whitespace (defineGate checks it before any frozen or live file is read). shape entry `[key, value]`: both strings, key a letter then letters / digits, unique, not a HEADER token (rung node arch v8 cpu K C inject ops minWindow), value non-empty, no whitespace. Optional keys (shape, harnessControls, K, C, workFloor, live) are read as own keys only (C-83).
+- Data copy (C-83): Buffer -> fresh non-pool Buffer, DataView -> new DataView over a copy of its bytes, other typed arrays by slice(); a copy sharing the source ArrayBuffer is STOP HARNESS; scalars compared by Object.is (NaN equals NaN). A foldOf that is constant over every op while the ref records differ is STOP HARNESS (pre-clock); a constant fold over identical records is legal. make() runs twice per --oracle-only or timed run (fold probe + the run).
 - Lane: `{ id, ops (power of two >= 4), minWindow (1..ops/2), spin, recLen, A, B, bend: [from, to], make() -> { data, ref(op, out, off), foldOf(rec, off) }, workFloor?(start, n) -> reason | null }`.
 - Column: `{ source, anchor (unique text ending in '{'), setup, run, one }`, all SOURCE TEXT, compiled fresh per copy.
 - `gated` is declared before any run and is never derived from one. A gate may raise K (11..51) and C (3..9), never lower them; the band, SLOW and ALLOC limits are tool constants.
 - Words: SLOWER = median > 1.05 and q1 > 1; FASTER = median < 0.95 and q3 < 1; else WITHIN. A lane whose A/A twin leaves [0.95, 1.05] is VOID AA-DRIFT.
 - VOID kinds (reserved, a workFloor reason may not START WITH one; prefix match, so `NANO x` is refused): SLOW-DEAD, AA-DRIFT, REPS-DRIFT, NOT-TF, ALLOC, GC-WINDOW, NAN, TIER-SETTLE. A workFloor reason is `"<KIND> <text>"`; a reserved-kind refusal prints `STOP HARNESS: spec: ...`, a malformed reason prints `STOP HARNESS: <lane>: workFloor reason must be "<KIND> <text>", got ...`; both exit 1.
+- A workFloor reason with a control character (0x00-0x1f, 0x7f), '; ' or ']' is STOP HARNESS pre-clock (C-83).
 - workFloor is checked pre-clock only when its answer depends on (start, n) alone; otherwise the per-lane check is a backstop and can STOP after clock reads.
-- FINDING wins over VOID in a complete run; a missing lane or a `--run <ids>` subset is NO VERDICT. A NO VERDICT run gets ONE re-dispatch; a FINDING is never re-run. No in-job re-run exists.
+- FINDING wins over VOID in a complete run; a missing lane or a `--run <ids>` subset is NO VERDICT (HEADER rung=ALL only for a literal `--run ALL`; a list naming every lane prints the ids and is NO VERDICT too, C-83). A NO VERDICT run gets ONE re-dispatch; a FINDING is never re-run. No in-job re-run exists.
 - Frozen / live paths: relative = against the gate file's directory; absolute = local only (STOP HARNESS when GITHUB_ACTIONS=true).
 - Legacy dialect `'ab-gate@7e0f9262'` (judgeSpec only, never from a gate file or the CLI) skips exactly 4 tool-only checks.
 
