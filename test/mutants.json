@@ -1576,8 +1576,8 @@
     {
       "id": "OM15-copydata-shares",
       "group": "fx1-teeth",
-      "why": "FX-1 (M5 / M25): copyData shares every typed array across copies (= M-D4-COPYDATA-ALIAS / D4g); killer: T2 B-writes-its-data rows (STOP ORACLE data.k)",
-      "find": "if (ArrayBuffer.isView(v)) out[k] = v.slice();",
+      "why": "FX-1 (M5 / M25): copyData shares every typed array across copies (= M-D4-COPYDATA-ALIAS / D4g); re-anchored for FX-2 (C-83): copyData hands the source view itself to the copy and so never reaches copyView or its shared-buffer belt, so only a row can kill it; killer: T2 B-writes-its-data rows (STOP ORACLE data.k)",
+      "find": "if (ArrayBuffer.isView(v)) out[k] = copyView(v, k);",
       "replace": "if (ArrayBuffer.isView(v)) out[k] = v;",
       "files": [
         "test/teeth.test.mjs"
@@ -1681,6 +1681,296 @@
       "replace": "    if (s.med < 0.90 && s.q3 < 1) return 'FASTER';\n    return 'WITHIN';\n}\nfunction laneStateG",
       "files": [
         "test/teeth.test.mjs"
+      ]
+    },
+    {
+      "id": "X1-bufferPoolCopy",
+      "group": "fx2-contract",
+      "why": "FX-2 (C-83) M5 copyView: a Buffer copied by Buffer.from (the allocation pool) instead of Buffer.alloc + set; the copy can share the pool ArrayBuffer with the lane Buffer, so the belt STOPs HARNESS where the row wants the STOP ORACLE of the written byte (killer: producer A1 Buffer row)",
+      "find": "if (Buffer.isBuffer(v)) { c = Buffer.alloc(v.length); c.set(v); }",
+      "replace": "if (Buffer.isBuffer(v)) c = Buffer.from(v);",
+      "files": [
+        "test/producer.contract.test.mjs"
+      ]
+    },
+    {
+      "id": "X2-dataViewShared",
+      "group": "fx2-contract",
+      "why": "FX-2 (C-83) M5 copyView: a DataView copied as a new view over the SAME buffer (no byte copy); the belt STOPs HARNESS where the row wants exit 0 (killer: producer A1 DataView row)",
+      "find": "else if (v instanceof DataView) c = new DataView(v.buffer.slice(v.byteOffset, v.byteOffset + v.byteLength));",
+      "replace": "else if (v instanceof DataView) c = new DataView(v.buffer, v.byteOffset, v.byteLength);",
+      "files": [
+        "test/producer.contract.test.mjs"
+      ]
+    },
+    {
+      "id": "X3-dataViewCount",
+      "group": "fx2-contract",
+      "why": "FX-2 (C-83) M5 checkArr: a DataView counted by .length (undefined) instead of its bytes; data-elements-compared prints NaN (killer: producer A1 DataView row, integer data-elements-compared)",
+      "find": "n += want instanceof DataView ? want.byteLength : want.length;",
+      "replace": "n += want.length;",
+      "files": [
+        "test/producer.contract.test.mjs"
+      ]
+    },
+    {
+      "id": "X4-beltNoShareCheck",
+      "group": "fx2-contract",
+      "why": "FX-2 (C-83) M5 belt: copyView no longer STOPs a copy that shares the source ArrayBuffer (killer: T7 own-slice() rows, STOP HARNESS data.y shares the buffer)",
+      "find": "if (!ArrayBuffer.isView(c) || c.buffer === v.buffer) stop(",
+      "replace": "if (!ArrayBuffer.isView(c)) stop(",
+      "files": [
+        "test/teeth.test.mjs"
+      ]
+    },
+    {
+      "id": "X5-scalarStrictEq",
+      "group": "fx2-contract",
+      "why": "FX-2 (C-83) M5 checkArr: scalars compared by !== again (NaN never equals NaN); a NaN scalar is STOP ORACLE (killer: producer A1 NaN row)",
+      "find": "if (!Object.is(got, want)) stop('ORACLE', at + ' (scalar '",
+      "replace": "if (got !== want) stop('ORACLE', at + ' (scalar '",
+      "files": [
+        "test/producer.contract.test.mjs"
+      ]
+    },
+    {
+      "id": "X6-frozenNameCharset",
+      "group": "fx2-contract",
+      "why": "FX-2 (C-83) M16 checkSpec: the frozen-name \":\" / \",\" / whitespace check dropped (it moved here from loadSources, so nothing else refuses it in defineGate) (killer: producer A2 frozen name \"a b\")",
+      "find": "if (/[:,\\s]/.test(f.name)) stop('HARNESS', 'spec: frozen name '",
+      "replace": "if (false) stop('HARNESS', 'spec: frozen name '",
+      "files": [
+        "test/producer.contract.test.mjs"
+      ]
+    },
+    {
+      "id": "X7-frozenNameEmpty",
+      "group": "fx2-contract",
+      "why": "FX-2 (C-83) M16 checkSpec: the empty frozen name accepted (killer: producer A2 frozen name \"\")",
+      "find": "if (f.name === '' || f.name === '__proto__' || fnames.includes(f.name)) stop(",
+      "replace": "if (f.name === '__proto__' || fnames.includes(f.name)) stop(",
+      "files": [
+        "test/producer.contract.test.mjs"
+      ]
+    },
+    {
+      "id": "X8-frozenNameProto",
+      "group": "fx2-contract",
+      "why": "FX-2 (C-83) M16 checkSpec: the frozen name __proto__ accepted (killer: producer A2 frozen name \"__proto__\")",
+      "find": "if (f.name === '' || f.name === '__proto__' || fnames.includes(f.name)) stop(",
+      "replace": "if (f.name === '' || fnames.includes(f.name)) stop(",
+      "files": [
+        "test/producer.contract.test.mjs"
+      ]
+    },
+    {
+      "id": "X9-frozenNameDup",
+      "group": "fx2-contract",
+      "why": "FX-2 (C-83) M16 checkSpec: a repeated frozen name accepted (killer: producer A2 repeated frozen name, in-process and child)",
+      "find": "if (f.name === '' || f.name === '__proto__' || fnames.includes(f.name)) stop(",
+      "replace": "if (f.name === '' || f.name === '__proto__') stop(",
+      "files": [
+        "test/producer.contract.test.mjs"
+      ]
+    },
+    {
+      "id": "X10-shapeValueType",
+      "group": "fx2-contract",
+      "why": "FX-2 (C-83) M16 checkSpec: a non-string shape value coerced by the \\S+ regex again (5 -> \"5\") (killer: producer A2 shape [[\"x\", 5]])",
+      "find": "typeof kv[1] !== 'string' || !/^[A-Za-z][A-Za-z0-9]*$/.test(kv[0])",
+      "replace": "!/^[A-Za-z][A-Za-z0-9]*$/.test(kv[0])",
+      "files": [
+        "test/producer.contract.test.mjs"
+      ]
+    },
+    {
+      "id": "X11-shapeKeyUnique",
+      "group": "fx2-contract",
+      "why": "FX-2 (C-83) M16 checkSpec: repeated shape keys accepted (killer: producer A2 shape [[\"x\",\"1\"],[\"x\",\"2\"]])",
+      "find": " || skeys.includes(kv[0])) stop('HARNESS', 'spec: bad shape entry '",
+      "replace": ") stop('HARNESS', 'spec: bad shape entry '",
+      "files": [
+        "test/producer.contract.test.mjs"
+      ]
+    },
+    {
+      "id": "X12-shapeReservedOld",
+      "group": "fx2-contract",
+      "why": "FX-2 (C-83) M16 checkSpec: the reserved shape keys back to the pre-FX-2 five (ops minWindow K C inject), so a HEADER rung= token (cpu) is accepted (killer: producer A2 shape cpu rows, in-process and child)",
+      "find": "SHAPE_RESERVED.includes(kv[0])",
+      "replace": "['ops', 'minWindow', 'K', 'C', 'inject'].includes(kv[0])",
+      "files": [
+        "test/producer.contract.test.mjs"
+      ]
+    },
+    {
+      "id": "X13-laneIdProtoSpec",
+      "group": "fx2-contract",
+      "why": "FX-2 (C-83) M15 checkSpec: the lane id __proto__ accepted by defineGate (killer: producer A2 M15 lane id __proto__)",
+      "find": "!LANE_ID_RE.test(l.id) || l.id === '__proto__' ||",
+      "replace": "!LANE_ID_RE.test(l.id) ||",
+      "files": [
+        "test/producer.contract.test.mjs"
+      ]
+    },
+    {
+      "id": "X14-laneIdProtoJudge",
+      "group": "fx2-contract",
+      "why": "FX-2 (C-83) M15 judgeSpec: the lane id __proto__ accepted (killer: T7 judgeSpec __proto__ row)",
+      "find": "!LANE_ID_RE.test(id) || id === '__proto__' ||",
+      "replace": "!LANE_ID_RE.test(id) ||",
+      "files": [
+        "test/teeth.test.mjs"
+      ]
+    },
+    {
+      "id": "X15-workFloorPlainRead",
+      "group": "fx2-contract",
+      "why": "FX-2 (C-83) M15 ownOpt: floorReason reads workFloor plainly, so an inherited Object.prototype.workFloor raises VOID LOW-WORK (killer: producer A2 M15 inherited workFloor, exit 0)",
+      "find": "if (ownOpt(L.spec, 'workFloor') === undefined) return null;",
+      "replace": "if (L.spec.workFloor === undefined) return null;",
+      "files": [
+        "test/producer.contract.test.mjs"
+      ]
+    },
+    {
+      "id": "X16-rungAllBySize",
+      "group": "fx2-contract",
+      "why": "FX-2 (C-83) M18 main: rung=ALL again whenever every lane is selected (pre-FX-2), not only for a literal --run ALL (killer: producer A3 M18 1-lane and all-ids rows)",
+      "find": "const runName = o.run === 'ALL' ? 'ALL' : sel.join(',');",
+      "replace": "const runName = sel.length === ctx.spec.lanes.length ? 'ALL' : sel.join(',');",
+      "files": [
+        "test/producer.contract.test.mjs"
+      ]
+    },
+    {
+      "id": "X17-floorCtrlChar",
+      "group": "fx2-contract",
+      "why": "FX-2 (C-83) M8 / M12 floorCheck: control characters accepted in a workFloor reason (killer: producer A4 newline / CR / tab rows)",
+      "find": "/[\\x00-\\x1f\\x7f]/.test(r) || ",
+      "replace": "",
+      "files": [
+        "test/producer.contract.test.mjs"
+      ]
+    },
+    {
+      "id": "X18-floorSemicolon",
+      "group": "fx2-contract",
+      "why": "FX-2 (C-83) M8 floorCheck: '; ' accepted in a workFloor reason (killer: producer A4 '; ' row)",
+      "find": "|| r.includes('; ') || r.includes(']')) stop(",
+      "replace": "|| r.includes(']')) stop(",
+      "files": [
+        "test/producer.contract.test.mjs"
+      ]
+    },
+    {
+      "id": "X19-floorBracket",
+      "group": "fx2-contract",
+      "why": "FX-2 (C-83) Q-FX2-BRACKET floorCheck: ']' accepted in a workFloor reason (killer: producer A4 ']' row)",
+      "find": " || r.includes(']')) stop(",
+      "replace": ") stop(",
+      "files": [
+        "test/producer.contract.test.mjs"
+      ]
+    },
+    {
+      "id": "X20-quietHostUnanchored",
+      "group": "fx2-contract",
+      "why": "FX-2 (C-83) M31 main: the QUIET_LOCK_HOST one-token regex unanchored (/\\S+/), so \"a b\" passes (killer: producer A3 M31 oracle-only and timed-under-trap rows)",
+      "find": "!/^\\S+$/.test(qh)",
+      "replace": "!/\\S+/.test(qh)",
+      "files": [
+        "test/producer.contract.test.mjs"
+      ]
+    },
+    {
+      "id": "X21-cpusUnchecked",
+      "group": "fx2-contract",
+      "why": "FX-2 (C-83) M31 main: the os.cpus() model check dropped; os.cpus() = [] crashes on [0].model at the HEADER (the cpus.length === 0 conjunct alone is an equivalent mutant: typeof undefined !== \"object\" also refuses []) (killer: producer A3 os.cpus() = [] row)",
+      "find": "if (!Array.isArray(cpus) || cpus.length === 0 || cpus[0] === null || typeof cpus[0] !== 'object' || typeof cpus[0].model !== 'string' || cpus[0].model === '') stop(",
+      "replace": "if (false) stop(",
+      "files": [
+        "test/producer.contract.test.mjs"
+      ]
+    },
+    {
+      "id": "X22-foldBlindOff",
+      "group": "fx2-contract",
+      "why": "FX-2 (C-83) M21 buildLane: foldBlind never runs; a constant foldOf over differing records is accepted (killer: producer A4 M21 foldOf 0 / 7 rows)",
+      "find": "    foldBlind(L);\n    return L;",
+      "replace": "    return L;",
+      "files": [
+        "test/producer.contract.test.mjs"
+      ]
+    },
+    {
+      "id": "X23-foldBlindNoExemption",
+      "group": "fx2-contract",
+      "why": "FX-2 (C-83) Q-FX2-BLIND foldBlind: the identical-records exemption dropped, so a constant fold STOPs even when every op record is identical (killer: producer A4 M21 Q-FX2-BLIND control, exit 0)",
+      "find": "for (let j = 0; j < R; j++) if (!Object.is(ex[op * R + j], ex[j])) stop(",
+      "replace": "for (let j = 0; j < R; j++) stop(",
+      "files": [
+        "test/producer.contract.test.mjs"
+      ]
+    },
+    {
+      "id": "X24-noPreClockProbe",
+      "group": "fx2-contract",
+      "why": "FX-2 (C-83) Q-FX2-FOLD (a) main: the pre-clock fold probe removed; a timed run reaches buildLane only after armTimed reads the clock (killer: producer A4 M21 timed-under-trap part, preClock)",
+      "find": "    for (const l of ctx.spec.lanes) if (sel.includes(l.id)) buildLane(l);\n",
+      "replace": "",
+      "files": [
+        "test/producer.contract.test.mjs"
+      ]
+    },
+    {
+      "id": "X25-loadSpecKPlain",
+      "group": "fx2-contract",
+      "why": "FX-2 (C-83) M15 loadSpec: the declared K read plainly, so an inherited Object.prototype.K = 13 becomes the judged K (review r1 B2; killer: producer A2 M15 inherited live / K / C --oracle-only row, HEADER K=11)",
+      "find": "K: ownOpt(s, 'K') === undefined ? K_ROUNDS : s.K",
+      "replace": "K: s.K === undefined ? K_ROUNDS : s.K",
+      "files": [
+        "test/producer.contract.test.mjs"
+      ]
+    },
+    {
+      "id": "X26-loadSpecCPlain",
+      "group": "fx2-contract",
+      "why": "FX-2 (C-83) M15 loadSpec: the declared C read plainly, so an inherited Object.prototype.C = 4 becomes the judged C (review r1 B2; killer: producer A2 M15 inherited live / K / C --oracle-only row, HEADER C=3)",
+      "find": "C: ownOpt(s, 'C') === undefined ? C_COPIES : s.C",
+      "replace": "C: s.C === undefined ? C_COPIES : s.C",
+      "files": [
+        "test/producer.contract.test.mjs"
+      ]
+    },
+    {
+      "id": "X27-selftestLivePlain",
+      "group": "fx2-contract",
+      "why": "FX-2 (C-83) M15 selftest (4) live-drift: Frozen.live read plainly again, so an inherited Object.prototype.live makes a frozen-only gate run the live-drift child (review r1 B1; killer: producer A2 M15 inherited live / K / C --selftest-untimed row)",
+      "find": "if (ctx.spec.frozen.some((f) => ownOpt(f, 'live') !== undefined)) {",
+      "replace": "if (ctx.spec.frozen.some((f) => f.live !== undefined)) {",
+      "files": [
+        "test/producer.contract.test.mjs"
+      ]
+    },
+    {
+      "id": "X28-foldBlindField0Only",
+      "group": "fx2-contract",
+      "why": "FX-2 (C-83) Q-FX2-BLIND foldBlind: the records compared on field 0 only (j < 1), so records that differ in field 1 read identical (review r1 B3; killer: producer A4 M21 last-op field-1 row)",
+      "find": "for (let j = 0; j < R; j++) if (!Object.is(",
+      "replace": "for (let j = 0; j < 1; j++) if (!Object.is(",
+      "files": [
+        "test/producer.contract.test.mjs"
+      ]
+    },
+    {
+      "id": "X29-foldBlindOp1Only",
+      "group": "fx2-contract",
+      "why": "FX-2 (C-83) Q-FX2-BLIND foldBlind: the records compared for op 1 only (op < 2), so records that differ at a later op read identical (review r1 B3; killer: producer A4 M21 last-op field-1 row)",
+      "find": "for (let op = 1; op < L.ops; op++) {\n        for (let j = 0;",
+      "replace": "for (let op = 1; op < 2; op++) {\n        for (let j = 0;",
+      "files": [
+        "test/producer.contract.test.mjs"
       ]
     }
   ]

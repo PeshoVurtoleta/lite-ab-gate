@@ -3,7 +3,8 @@
 // is --oracle-only (no clock) and also runs under test/fixtures/workfloor/clock-trap.mjs (performance.now throws), or reads
 // ABGate.js source text only (the C-60 G1 slice technique, as test/settle.test.mjs), or calls verdictOf on a synthetic log.
 // Expected values come from the SPEC (C-4 / C-5 / C-13 / C-14, ABGate.js header contract) and from independent arithmetic
-// written in the comments, never from a run of the implementation. Today's behaviour only: every row is green on 9863cc6.
+// written in the comments, never from a run of the implementation. Today's behaviour only: every T0-T6 row is green on 9863cc6
+// (the T3 int32-boundary rows vary foldOf past op 0 since FX-2, C-83 M21); T7 pins FX-2 checks and is red on 9863cc6.
 // Gate variants are generated in a temp dir from the TEXT below (the kernel is pinned by a sha256 computed here).
 //   T1 flags       each of the 6 REQUIRED_FLAGS omitted -> STOP FLAGS (kills D6a / OM16)
 //   T2 isolation   a B that writes its copied typed-array / scalar data -> STOP ORACLE (kills D4g / OM15)
@@ -11,6 +12,7 @@
 //   T4 stats       summarize quartiles (OM5 / D2k) and the word() edges, by source slice
 //   T5 allocBop    on windows that are not 65536 (OM7), by source slice in a flagged child
 //   T6 judge edges verdictOf rows just inside / just outside each word edge, both sides (OM18 / OM19)
+//   T7 FX-2        the copyView shared-buffer belt reached from a gate (own slice() override); judgeSpec lane id __proto__ (C-83)
 // MIT (c) Zahary Shinikchiev <shinikchiev@yahoo.com>. ASCII only.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -188,9 +190,11 @@ for (const [name, expr] of [['a fraction (1.5)', '1.5'], ['2^31 (one above int32
         assert.match(stopLine(r.out), NOT_INT32);
     });
 }
+// op 0 folds to the boundary value, every other op to its own field 0 (= op): the fold is not constant over ops, so the C-83
+// M21 blind-foldOf STOP (a constant fold while the ref records differ) is not what stops the run.
 for (const [name, expr] of [['2^31 - 1 (the largest int32)', '2147483647'], ['-2^31 (the smallest int32)', '-2147483648']]) {
-    test('T3 D4l: foldOf returning ' + name + ' is NOT refused as a non-int32 (it is a legal int32)', () => {
-        const r = oracle(miniGate({ foldOf: expr }));
+    test('T3 D4l: foldOf returning ' + name + ' at op 0 (op k > 0 folds to k) is NOT refused as a non-int32 (it is a legal int32)', () => {
+        const r = oracle(miniGate({ foldOf: '(rec[off] === 0 ? ' + expr + ' : rec[off] | 0)' }));
         assert.match(stopLine(r.out), /^STOP ORACLE: mini:a AA#\d+ fold \(oracle-only fold\): got -?\d+ want -?\d+$/, r.out.slice(-800));   // positive proof: past the int32 check, stopped at the later fold check
     });
 }
@@ -365,3 +369,31 @@ for (const [id, ba, word, code, pre] of EDGE_ROWS) {
         assert.ok(v.text.startsWith(pre), v.text);
     });
 }
+
+// ---------------------------------------------------------------- T7 FX-2 (C-83): checks a mutant must reach through a row
+// M5 belt: copyView copies every view and STOPs a copy that still shares the lane data's ArrayBuffer. A correct copy never
+// shares, so the belt is reached from a gate whose data member's OWN slice() returns the source itself (or a view of it): the
+// tool's v.slice() then hands back shared memory. Expected (SPEC C-83 / ABGate.js copyView comment): STOP HARNESS naming the
+// member, before any clock read. On 9863cc6 (no belt) the shared copy is used silently: exit 0 (red there, an FX-2 row).
+const BELT = /^STOP HARNESS: lane data\.y: the per-copy copy shares the lane data's buffer \(no copy made\)$/;
+for (const [name, slice] of [['returns the source itself', 'function () { return this; }'], ['returns a subarray (a view of the same buffer)', 'function () { return this.subarray(0); }']]) {
+    test('T7 M5 belt: a Float64Array data member whose own slice() ' + name + ' -> exit 1 STOP HARNESS data.y shares the buffer', () => {
+        const r = oracle(miniGate({ dataExtra: 'y: Object.defineProperty(new Float64Array(4), \'slice\', { value: ' + slice + ' })' }));
+        assert.equal(r.status, 1, r.out.slice(-800));
+        assert.match(stopLine(r.out), BELT);
+        assert.ok(!/CLOCK-TRAP/.test(r.out), 'no clock read');
+    });
+}
+test('T7 M5 belt control: a Float64Array data member with the built-in slice() is clean (the belt does not fire on a real copy)', () => {
+    const r = oracle(miniGate({ dataExtra: 'y: new Float64Array(4)' }));
+    assert.equal(r.status, 0, r.out.slice(-800));
+});
+// M15: judgeSpec refuses the lane id __proto__ (a gated / per-lane map keyed by it would write the prototype slot).
+const JSPEC = (ids, gated) => ({ laneIds: ids, gated, shape: [['ops', ids.map(() => 1024).join(',')], ['minWindow', ids.map(() => 64).join(',')]], K: 11, C: 3, laneSha: SHA });
+test('T7 M15: judgeSpec throws for the lane id __proto__ (own gated key, JSON-parsed), naming the id', () => {
+    assert.throws(() => judgeSpec(JSPEC(['__proto__'], JSON.parse('{"__proto__":"WITHIN"}'))), /lane id "__proto__" bad or duplicated/);
+    assert.throws(() => judgeSpec(JSPEC(['x:a', '__proto__'], { 'x:a': 'WITHIN' })), /lane id "__proto__" bad or duplicated/);
+});
+test('T7 M15 control: judgeSpec accepts a lane id that merely contains proto (x:__proto__x)', () => {
+    assert.doesNotThrow(() => judgeSpec(JSPEC(['x:__proto__x'], { 'x:__proto__x': 'WITHIN' })));
+});

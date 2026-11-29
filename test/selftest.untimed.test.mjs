@@ -472,8 +472,8 @@ function untimedFold(src, table) {
     const preClock = new Function(between(src, 'const preClock = ', '\nconst JUDGE_ROWS') + '\nreturn preClock;')();
     const tail = new Function(between(src, 'const FROZEN_ONLY_TAIL = ', '\n') + '\nreturn FROZEN_ONLY_TAIL;')();
     const ctx = { spec: { frozen: [{ name: 'k.js', frozen: 'frozen/k.js', sha256: '2a83d841' + '0'.repeat(56), live: 'live/k.js' }] }, log: [] }, rows = [];
-    new Function('ctx', 'INJECTIONS', 'child', 'envWith', 'runId', 'preClock', 'markerClash', 'row', 'FROZEN_ONLY_TAIL', body)(
-        ctx, table, stubChild(UNTIMED_OUTS), (n) => ({ inject: n }), 'x', preClock, clashOf(src, table), (ok, txt) => { rows.push({ ok, txt }); }, tail);
+    new Function('ctx', 'INJECTIONS', 'child', 'envWith', 'runId', 'preClock', 'markerClash', 'row', 'FROZEN_ONLY_TAIL', 'ownOpt', body)(
+        ctx, table, stubChild(UNTIMED_OUTS), (n) => ({ inject: n }), 'x', preClock, clashOf(src, table), (ok, txt) => { rows.push({ ok, txt }); }, tail, (o, k) => (Object.hasOwn(o, k) ? o[k] : undefined));
     return rows;
 }
 const LOOSE_U = (table) => ({ ...table, 'live-drift': { ...table['live-drift'], marker: /^STOP ANCHOR: /m }, 'frozen-drift': { ...table['frozen-drift'], marker: /^STOP ANCHOR: /m } });

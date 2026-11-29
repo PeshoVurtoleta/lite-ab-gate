@@ -1,7 +1,8 @@
 // test/mutants.test.mjs -- G-B B4 (U7): plan-GB TASK 8, ASSERTION A3 (teeth). DETERMINISTIC (C-3): no clock; every
 // child is a `node --test` run of row suites, or (M2 only) of selftest.untimed, whose children stop before the clock, or
 // (U9E C-48) of settle.test / hotbody.parity, which read source text only, or (WF1 C-59) of workfloor.test, whose children run
-// --oracle-only or under its clock trap (performance.now throws), so no timed number is read.
+// --oracle-only or under its clock trap (performance.now throws), so no timed number is read; (FX-2 C-83) of producer.contract,
+// whose children are --oracle-only, under the same clock trap, or --verdict-file, and whose other rows call defineGate in-process.
 // Each mutant in test/mutants.json is an EXACT-ONCE replacement in a temp copy of ABGate.js (a site that does not match
 // exactly once is a FAIL, never a skip). The temp layout is <tmp>/ABGate.js + <tmp>/test/<the real test files, copied
 // byte for byte> + <tmp>/test/fixtures/<copies>, so the SAME rows (the 55 golden parity rows, the 59 judge.rows rows,
@@ -22,8 +23,8 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const SRC = readFileSync(join(ROOT, 'ABGate.js'), 'utf8');
 const DOC = JSON.parse(readFileSync(join(ROOT, 'test', 'mutants.json'), 'utf8'));
 const M = DOC.mutants;
-const ALLOWED = ['test/parity.abgate.test.mjs', 'test/judge.rows.test.mjs', 'test/judge.extra.test.mjs', 'test/selftest.untimed.test.mjs', 'test/settle.test.mjs', 'test/hotbody.parity.test.mjs', 'test/workfloor.test.mjs', 'test/teeth.test.mjs'];
-const FIXTURES = ['ab-gate-7e0f9262', 'judge-lane', 'reproof', 'hotbody', 'timed-real', 'toy', 'workfloor'];   // reproof: judge.extra's real-log row (U5c review r1); hotbody: the A1 golden (U9E); timed-real: selftest.untimed's C-38 lines.json + surface.mjs (U8 B2); toy + workfloor: workfloor.test's toy gate variants + clock trap (WF1 B3)
+const ALLOWED = ['test/parity.abgate.test.mjs', 'test/judge.rows.test.mjs', 'test/judge.extra.test.mjs', 'test/selftest.untimed.test.mjs', 'test/settle.test.mjs', 'test/hotbody.parity.test.mjs', 'test/workfloor.test.mjs', 'test/teeth.test.mjs', 'test/producer.contract.test.mjs'];
+const FIXTURES = ['ab-gate-7e0f9262', 'judge-lane', 'reproof', 'hotbody', 'timed-real', 'toy', 'workfloor', 'contract', 'golden'];   // reproof: judge.extra's real-log row (U5c review r1); hotbody: the A1 golden (U9E); timed-real: selftest.untimed's C-38 lines.json + surface.mjs (U8 B2); toy + workfloor: workfloor.test's toy gate variants + clock trap (WF1 B3); contract + golden: producer.contract's preload fixtures and its --verdict-file cli.log (FX-2)
 // plan-GB A3: 29 = 10 r0 FLIPS + 8 C-11 + 3 C-12 + 6 HEADER/PROV + the belt + a dialect leak; then the U5 reviewer
 // survivors (M14, M16, M17 x2, R2 x2) and the U6 runner check M2 (killer: selftest.untimed); C-34 (U5b, + the 2
 // twice-printed AB mutants of review r1 blocker 2) and C-42 (U5b retry: RESULT reps unparsed / printed twice, any lane);
@@ -35,8 +36,12 @@ const FIXTURES = ['ab-gate-7e0f9262', 'judge-lane', 'reproof', 'hotbody', 'timed
 // (killer test/hotbody.parity.test.mjs); WF1 B3: + 3 C-59 (floorSweep call, reserved-kind check, TIER-SETTLE kind; killer
 // test/workfloor.test.mjs); WF1 review r1: + 3 C-59 (uncapped ladder, sweep skips a non-string, no format regex; killers R2b / R8b / R8c);
 // FX-1 TEETH: + 11 fx1-teeth (the cross-audit survivors OM15 / D4g, D6a / OM16, D4f, D4k, D4l, D2n, OM7, OM5, D2k, OM18, OM19; killer
-// test/teeth.test.mjs, whose children are --oracle-only under the clock trap, or source slices, or verdictOf on a synthetic log)
-const GROUPS = { 'r0-flip': 10, 'C-11': 8, 'C-12': 3, 'header-prov': 6, belt: 1, dialect: 1, 'u5-survivor': 6, 'u6-runner': 1, 'C-34': 8, 'C-42': 5, 'C-47': 11, 'C-50': 3, 'C-40': 7, 'C-41': 3, 'C-51': 12, 'u5b3-review': 3, 'C-54': 17, 'C-55': 3, 'C-56': 8, 'u5c-review': 6, 'C-48': 4, 'C-48-hoist': 1, 'C-59': 6, 'fx1-teeth': 11 };
+// test/teeth.test.mjs, whose children are --oracle-only under the clock trap, or source slices, or verdictOf on a synthetic log);
+// FX-2 B2 (C-83): OM15 re-anchored on copyData's copyView call + 24 fx2-contract (copyView / checkArr M5, checkSpec M16 / M15, judgeSpec M15,
+// ownOpt, rung=ALL M18, floorCheck M8 / M12 / BRACKET, main M31, foldBlind M21 / BLIND, the pre-clock fold probe; killers
+// test/producer.contract.test.mjs, and test/teeth.test.mjs T7 for the copyView belt and judgeSpec __proto__); FX-2 review r1: + 5
+// fx2-contract (loadSpec K / C plain reads, the selftest live read, foldBlind narrowed to field 0 / op 1; killer producer.contract)
+const GROUPS = { 'r0-flip': 10, 'C-11': 8, 'C-12': 3, 'header-prov': 6, belt: 1, dialect: 1, 'u5-survivor': 6, 'u6-runner': 1, 'C-34': 8, 'C-42': 5, 'C-47': 11, 'C-50': 3, 'C-40': 7, 'C-41': 3, 'C-51': 12, 'u5b3-review': 3, 'C-54': 17, 'C-55': 3, 'C-56': 8, 'u5c-review': 6, 'C-48': 4, 'C-48-hoist': 1, 'C-59': 6, 'fx1-teeth': 11, 'fx2-contract': 29 };
 const CONCURRENCY = 4;
 
 const tmps = [];
@@ -61,7 +66,7 @@ function layout(tool, tag) {
  *  runner's NODE_TEST_CONTEXT (it would report to us in the v8 wire format instead of TAP). */
 function runTests(dir, files) {
     const env = { ...process.env };
-    for (const k of ['NODE_TEST_CONTEXT', 'NODE_OPTIONS', 'AB_GATE_INJECT', 'GITHUB_ACTIONS', 'AB_TORTURE_TOOL']) delete env[k];
+    for (const k of ['NODE_TEST_CONTEXT', 'NODE_OPTIONS', 'AB_GATE_INJECT', 'GITHUB_ACTIONS', 'AB_TORTURE_TOOL', 'AB_GATE_TOOL']) delete env[k];
     return new Promise((res) => {
         const ch = spawn(process.execPath, ['--test', '--test-reporter=tap', ...files], { cwd: dir, env });
         let out = '';
@@ -101,7 +106,7 @@ function judgeKill(r, control) {
 }
 const mutate = (find, replace) => { const at = onceAt(SRC, find); return at < 0 ? null : SRC.slice(0, at) + replace + SRC.slice(at + find.length); };
 
-test('mutants.json: schema, unique ids, group counts (A3 29 + 6 U5 survivors + 1 U6 runner + 8 C-34 + 5 C-42 + 11 C-47 + 3 C-50 + 7 C-40 + 3 C-41 + 12 C-51 + 3 U5b3 review + 17 C-54 + 3 C-55 + 8 C-56 + 6 U5c review + 4 C-48 + 1 C-48 hoist + 6 C-59 + 11 fx1-teeth), every site exactly once', () => {
+test('mutants.json: schema, unique ids, group counts (A3 29 + 6 U5 survivors + 1 U6 runner + 8 C-34 + 5 C-42 + 11 C-47 + 3 C-50 + 7 C-40 + 3 C-41 + 12 C-51 + 3 U5b3 review + 17 C-54 + 3 C-55 + 8 C-56 + 6 U5c review + 4 C-48 + 1 C-48 hoist + 6 C-59 + 11 fx1-teeth + 29 fx2-contract), every site exactly once', () => {
     assert.ok(Array.isArray(M), 'mutants must be an array');
     const ids = new Set();
     const groups = {};
@@ -123,7 +128,7 @@ test('mutants.json: schema, unique ids, group counts (A3 29 + 6 U5 survivors + 1
     assert.deepEqual(groups, GROUPS);
     const a3 = ['r0-flip', 'C-11', 'C-12', 'header-prov', 'belt', 'dialect'].reduce((s, g) => s + groups[g], 0);
     assert.equal(a3, 29, 'plan-GB A3 names 29 mutants');
-    assert.equal(M.length, 144);
+    assert.equal(M.length, 173);
 });
 
 describe('A3 mutants: each turns >= 1 row red (an assertion, same test count as the control); the control turns 0 red', { concurrency: CONCURRENCY }, () => {

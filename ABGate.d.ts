@@ -30,17 +30,17 @@ export interface Col {
 
 /** What `lane.make()` returns: the lane data, the independent oracle and the per-op int32 fold. */
 export interface LaneMade {
-    /** Typed arrays (copied per copy) and scalars only; anything else is a HARNESS stop. */
+    /** Typed arrays (copied per copy) and scalars only; anything else is a HARNESS stop. Copy rules (C-83): a Buffer is copied into a fresh Buffer outside the allocation pool (Buffer#slice is a view), a DataView into a new DataView over a fresh copy of its bytes, every other typed array by its slice(); a copy that still shares the source's ArrayBuffer is STOP HARNESS. The oracle compares every view byte for byte (a DataView counts its bytes in data-elements-compared) and every scalar by Object.is (a NaN scalar equals NaN). */
     readonly data: { readonly [key: string]: ArrayBufferView | number | string | boolean };
     /** The reference: writes op's record into out[off .. off + recLen). */
     readonly ref: (op: number, out: Float64Array, off: number) => void;
-    /** The in-clock fold of one op's record, an int32. */
+    /** The in-clock fold of one op's record, an int32. It must read the record (C-83): the same int32 for every op while the ref records are not all identical across ops is STOP HARNESS '<id>: foldOf is constant (<c>) over <ops> ops but its ref records differ' (pre-clock); a constant fold over records identical for every op is legal. make() runs twice per --oracle-only or timed run: once in the pre-clock fold probe (result discarded), once for the run. */
     readonly foldOf: (rec: Float64Array, off: number) => number;
 }
 
 /** One lane: an A column against a B column over `ops` operations. */
 export interface Lane {
-    /** Letters, digits and `: . _ -` only. Unique. */
+    /** Letters, digits and `: . _ -` only. Unique. Not `__proto__` (STOP HARNESS). */
     readonly id: string;
     /** Power of two, 4 .. 2^24. */
     readonly ops: number;
@@ -55,13 +55,13 @@ export interface Lane {
     /** `[from, to]`, two different strings: the bent-oracle selftest edit of B's text. */
     readonly bend: readonly [string, string];
     readonly make: () => LaneMade;
-    /** Optional: a reason text when the window [start, start + n) holds too little work, else null. Format "<KIND> <text>" (C-59). A reason starting with one of the 8 reserved tool VOID kinds (SLOW-DEAD, AA-DRIFT, REPS-DRIFT, NOT-TF, ALLOC, GC-WINDOW, NAN, TIER-SETTLE) is STOP HARNESS 'spec: ...'; the prefix rule reserves them as a prefix ("NANO x" is reserved too). Pre-clock, for every lane and every (start, n) pair a run can ask, only the reason FORMAT and the reserved kinds are checked (a non-null reason there is a STOP only if malformed or reserved; it is not a VOID). The VOID itself is raised by the backstop: floorReason runs once per lane after the window is sized and before it is timed (at the shortest window under --oracle-only). Keep it pure in (start, n). */
+    /** Optional: a reason text when the window [start, start + n) holds too little work, else null. Format "<KIND> <text>" (C-59). A reason starting with one of the 8 reserved tool VOID kinds (SLOW-DEAD, AA-DRIFT, REPS-DRIFT, NOT-TF, ALLOC, GC-WINDOW, NAN, TIER-SETTLE) is STOP HARNESS 'spec: ...'; the prefix rule reserves them as a prefix ("NANO x" is reserved too). Pre-clock, for every lane and every (start, n) pair a run can ask, only the reason FORMAT and the reserved kinds are checked (a non-null reason there is a STOP only if malformed or reserved; it is not a VOID). The VOID itself is raised by the backstop: floorReason runs once per lane after the window is sized and before it is timed (at the shortest window under --oracle-only). A reason holding a control character (0x00-0x1f, 0x7f), '; ' or ']' is STOP HARNESS 'spec: ...' pre-clock too (C-83: a reason is one VOID line and one VOID=[...] item). Keep it pure in (start, n). */
     readonly workFloor?: (start: number, n: number) => string | null;
 }
 
 /** A frozen kernel file, pinned by sha256 (whole-file identity), optionally bound to its live twin. */
 export interface Frozen {
-    /** No `:`, `,` or whitespace (it is printed in the HEADER transform= field). */
+    /** Non-empty, unique across `frozen`, not `__proto__`, and no `:`, `,` or whitespace (it is printed in the HEADER transform= field). Checked by defineGate, before any file is read. */
     readonly name: string;
     /** Path to the frozen file. Relative = against the gate file's directory; absolute = local only (STOP HARNESS when GITHUB_ACTIONS=true). */
     readonly frozen: string;
@@ -104,7 +104,7 @@ export interface LaneRow {
     readonly word: Word | 'NONE';
 }
 
-/** The gate spec: the default export of a gate file, or the argument of `defineGate`. Plain objects only. Unknown keys fail closed. */
+/** The gate spec: the default export of a gate file, or the argument of `defineGate`. Plain objects only. Unknown keys fail closed. Optional keys (shape, harnessControls, K, C, Lane.workFloor, Frozen.live) are read as OWN keys only: a value inherited through a prototype is never read. */
 export interface GateSpec {
     /** Letters, digits and `: . _ -` only. */
     readonly name: string;
@@ -114,7 +114,7 @@ export interface GateSpec {
     readonly transform: (name: string, text: string) => string;
     /** Lane id -> expected word. Non-empty (C-14: an empty map throws). Every key must be a lane id. */
     readonly gated: { readonly [laneId: string]: Word };
-    /** Extra HEADER shape fields, `[key, value]` (key letters / digits; value no whitespace; not ops, minWindow, K, C, inject). */
+    /** Extra HEADER shape fields, `[key, value]`, both strings (never coerced): key letters / digits, unique, not a HEADER rung= token (rung, node, arch, v8, cpu, K, C, inject, ops, minWindow); value non-empty with no whitespace. */
     readonly shape?: ReadonlyArray<readonly [string, string]>;
     /** Non-empty. */
     readonly lanes: readonly Lane[];
@@ -128,7 +128,7 @@ export interface GateSpec {
 
 /** judgeSpec input (C-27): a PLAIN object; an unknown key throws (C-13). Band, SLOW and ALLOC limits are constants (AA_LO ...), not keys. */
 export interface JudgeSpecInput {
-    /** Every lane id of the gate (non-empty, unique, [A-Za-z0-9:._-]+). */
+    /** Every lane id of the gate (non-empty, unique, [A-Za-z0-9:._-]+, not __proto__). */
     readonly laneIds: readonly string[];
     /** Lane id -> expected word; at least one entry (C-14), every key in laneIds, every word FASTER / SLOWER / WITHIN. */
     readonly gated: { readonly [laneId: string]: Word };
@@ -210,7 +210,9 @@ export declare const REQUIRED_FLAGS: readonly [
 /**
  * Validate a gate spec and return a deep-frozen copy (plain objects and arrays copied and frozen; functions kept by
  * reference). Throws an Error whose `.reason === 'HARNESS'` on the first violation: an unknown key, an empty `gated`
- * map ("spec: gated must name at least one lane"), a K below 11 or a C below 3 (cites C-4), a non-plain object.
+ * map ("spec: gated must name at least one lane"), a K below 11 or a C below 3 (cites C-4), a non-plain object, and (C-83) a
+ * frozen name that is empty, repeated, `__proto__` or holds `:`, `,` or whitespace; a lane id `__proto__`; a shape entry whose
+ * key or value is not a string, whose key repeats or is a HEADER rung= token, or whose value holds whitespace.
  */
 export declare function defineGate(spec: GateSpec): Readonly<GateSpec>;
 

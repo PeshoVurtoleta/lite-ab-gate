@@ -306,6 +306,10 @@ function keysOk(o, keys, what) {
     for (const k of Object.keys(o)) if (!keys.includes(k)) stop('HARNESS', 'spec: unknown key ' + what + '.' + k + didYouMean(k, keys));
 }
 const isInt = (x) => typeof x === 'number' && Number.isInteger(x);
+/** M15: an optional spec key read as an OWN key only (a key inherited through a polluted prototype is never read). */
+const ownOpt = (o, k) => (Object.hasOwn(o, k) ? o[k] : undefined);
+/** The HEADER rung= line's own tokens: a spec shape key may not reuse one (M16). */
+const SHAPE_RESERVED = Object.freeze(['rung', 'node', 'arch', 'v8', 'cpu', 'K', 'C', 'inject', 'ops', 'minWindow']);
 function checkCol(c, what, frozenNames) {
     keysOk(c, COL_KEYS, what);
     if (!frozenNames.includes(c.source)) stop('HARNESS', 'spec: ' + what + '.source ' + c.source + ' is not a frozen name (' + frozenNames.join(', ') + ')');
@@ -345,24 +349,28 @@ function checkSpec(s) {
     keysOk(s, SPEC_KEYS, 'spec');
     if (typeof s.name !== 'string' || !LANE_ID_RE.test(s.name)) stop('HARNESS', 'spec: name');
     if (!Array.isArray(s.frozen) || s.frozen.length === 0) stop('HARNESS', 'spec: frozen must be a non-empty array (the frozen-vs-live binding)');
+    const fnames = [];
     for (const f of s.frozen) {
         keysOk(f, ['name', 'frozen', 'sha256', 'live'], 'frozen[]');
-        if (typeof f.name !== 'string' || typeof f.frozen !== 'string' || (f.live !== undefined && typeof f.live !== 'string') || !/^[0-9a-f]{64}$/.test(f.sha256)) stop('HARNESS', 'spec: frozen ' + f.name + ' needs name, frozen, live paths and a full sha256');
+        if (typeof f.name !== 'string' || typeof f.frozen !== 'string' || (ownOpt(f, 'live') !== undefined && typeof ownOpt(f, 'live') !== 'string') || !/^[0-9a-f]{64}$/.test(f.sha256)) stop('HARNESS', 'spec: frozen ' + f.name + ' needs name, frozen, live paths and a full sha256');
+        // M16: the name keys the per-name source map and the HEADER transform= field
+        if (/[:,\s]/.test(f.name)) stop('HARNESS', 'spec: frozen name ' + JSON.stringify(f.name) + ' must have no ":", "," or space (HEADER transform= field)');
+        if (f.name === '' || f.name === '__proto__' || fnames.includes(f.name)) stop('HARNESS', 'spec: frozen name ' + JSON.stringify(f.name) + ' must be non-empty, unique and not __proto__');
+        fnames.push(f.name);
     }
-    const fnames = s.frozen.map((f) => f.name);
     if (typeof s.transform !== 'function') stop('HARNESS', 'spec: transform(name, text) is required');
     if (!Array.isArray(s.lanes) || s.lanes.length === 0) stop('HARNESS', 'spec: lanes must be a non-empty array');
     const ids = [];
     for (const l of s.lanes) {
         keysOk(l, LANE_KEYS, 'lane');
-        if (typeof l.id !== 'string' || !LANE_ID_RE.test(l.id) || ids.includes(l.id)) stop('HARNESS', 'spec: lane id ' + l.id + ' bad or duplicated');
+        if (typeof l.id !== 'string' || !LANE_ID_RE.test(l.id) || l.id === '__proto__' || ids.includes(l.id)) stop('HARNESS', 'spec: lane id ' + l.id + ' bad or duplicated');
         ids.push(l.id);
         if (!isInt(l.ops) || l.ops < 4 || (l.ops & (l.ops - 1)) !== 0 || l.ops > (1 << 24)) stop('HARNESS', 'spec: ' + l.id + '.ops must be a power of two in [4, 2^24]');
         if (!isInt(l.minWindow) || l.minWindow < 1 || l.minWindow > (l.ops >>> 1)) stop('HARNESS', 'spec: ' + l.id + '.minWindow must be an integer in [1, ops / 2]');
         if (!isInt(l.spin) || l.spin < 1) stop('HARNESS', 'spec: ' + l.id + '.spin must be a positive integer');
         if (!isInt(l.recLen) || l.recLen < 1) stop('HARNESS', 'spec: ' + l.id + '.recLen must be a positive integer');
         if (typeof l.make !== 'function') stop('HARNESS', 'spec: ' + l.id + '.make is required');
-        if (l.workFloor !== undefined && typeof l.workFloor !== 'function') stop('HARNESS', 'spec: ' + l.id + '.workFloor must be a function');
+        if (ownOpt(l, 'workFloor') !== undefined && typeof l.workFloor !== 'function') stop('HARNESS', 'spec: ' + l.id + '.workFloor must be a function');
         if (!Array.isArray(l.bend) || l.bend.length !== 2 || typeof l.bend[0] !== 'string' || typeof l.bend[1] !== 'string' || l.bend[0] === l.bend[1]) stop('HARNESS', 'spec: ' + l.id + '.bend must be [from, to], two different strings (fail closed: every B entry declares a bend)');
         checkCol(l.A, l.id + '.A', fnames);
         checkCol(l.B, l.id + '.B', fnames);
@@ -370,12 +378,18 @@ function checkSpec(s) {
     keysOk(s.gated, ids, 'gated');
     for (const id of Object.keys(s.gated)) if (!WORDS.includes(s.gated[id])) stop('HARNESS', 'spec: gated ' + id + ' word ' + s.gated[id]);
     if (Object.keys(s.gated).length === 0) stop('HARNESS', 'spec: gated must name at least one lane');
-    const extra = s.shape === undefined ? [] : s.shape;
+    const shapeIn = ownOpt(s, 'shape'), extra = shapeIn === undefined ? [] : shapeIn;
     if (!Array.isArray(extra)) stop('HARNESS', 'spec: shape must be an array of [key, value]');
-    for (const kv of extra) if (!Array.isArray(kv) || kv.length !== 2 || !/^[A-Za-z][A-Za-z0-9]*$/.test(kv[0]) || !/^\S+$/.test(kv[1]) || ['ops', 'minWindow', 'K', 'C', 'inject'].includes(kv[0])) stop('HARNESS', 'spec: bad shape entry ' + JSON.stringify(kv));
-    if (s.harnessControls !== undefined && typeof s.harnessControls !== 'function') stop('HARNESS', 'spec: harnessControls must be a function');
-    if (s.K !== undefined && (!isInt(s.K) || s.K < K_ROUNDS || s.K > K_MAX)) stop('HARNESS', 'spec: K must be an integer in [' + K_ROUNDS + ', ' + K_MAX + '] (C-4: a gate may raise K, never lower it)');
-    if (s.C !== undefined && (!isInt(s.C) || s.C < C_COPIES || s.C > C_MAX)) stop('HARNESS', 'spec: C must be an integer in [' + C_COPIES + ', ' + C_MAX + '] (C-4: a gate may raise C, never lower it)');
+    const skeys = [];
+    for (const kv of extra) {
+        // M16: string key and value (no coercion), keys unique, no HEADER rung= token as a key
+        if (!Array.isArray(kv) || kv.length !== 2 || typeof kv[0] !== 'string' || typeof kv[1] !== 'string' || !/^[A-Za-z][A-Za-z0-9]*$/.test(kv[0]) || !/^\S+$/.test(kv[1]) || SHAPE_RESERVED.includes(kv[0]) || skeys.includes(kv[0])) stop('HARNESS', 'spec: bad shape entry ' + JSON.stringify(kv));
+        skeys.push(kv[0]);
+    }
+    const hc = ownOpt(s, 'harnessControls'), sK = ownOpt(s, 'K'), sC = ownOpt(s, 'C');
+    if (hc !== undefined && typeof hc !== 'function') stop('HARNESS', 'spec: harnessControls must be a function');
+    if (sK !== undefined && (!isInt(sK) || sK < K_ROUNDS || sK > K_MAX)) stop('HARNESS', 'spec: K must be an integer in [' + K_ROUNDS + ', ' + K_MAX + '] (C-4: a gate may raise K, never lower it)');
+    if (sC !== undefined && (!isInt(sC) || sC < C_COPIES || sC > C_MAX)) stop('HARNESS', 'spec: C must be an integer in [' + C_COPIES + ', ' + C_MAX + '] (C-4: a gate may raise C, never lower it)');
 }
 /** defineGate(spec) -> a validated, deep-frozen copy of the gate spec (plain objects / arrays copied and frozen, functions
  *  kept by reference). Invalid -> throws an Error whose .reason === 'HARNESS'. */
@@ -393,12 +407,12 @@ async function loadSpec(ctx, file, inject) {
     const mod = await import(pathToFileURL(ctx.laneFile).href + '?sha256=' + ctx.laneSha);
     const s = defineGate(inject === SPEC_INJECT && mod.default !== null && typeof mod.default === 'object' ? { ...mod.default, gated: {} } : mod.default);
     const ids = s.lanes.map((l) => l.id);
-    const extra = s.shape === undefined ? [] : s.shape;
+    const shapeIn = ownOpt(s, 'shape'), extra = shapeIn === undefined ? [] : shapeIn;
     // S-2: the HEADER shape = per-lane ops and minWindow (lane order), then the spec's own fields
     const shape = [['ops', s.lanes.map((l) => l.ops).join(',')], ['minWindow', s.lanes.map((l) => l.minWindow).join(',')], ...extra.map((kv) => [kv[0], kv[1]])];
     ctx.spec = s;
     // C-4 / C-19: the judge checks the DECLARED K and C (default K_ROUNDS / C_COPIES); any other --K is a shape mismatch
-    try { ctx.jspec = judgeSpec({ laneIds: ids, gated: s.gated, K: s.K === undefined ? K_ROUNDS : s.K, C: s.C === undefined ? C_COPIES : s.C, shape, run: 'ALL', laneSha: ctx.laneSha }); } catch (e) { stop('HARNESS', 'spec: ' + e.message); }
+    try { ctx.jspec = judgeSpec({ laneIds: ids, gated: s.gated, K: ownOpt(s, 'K') === undefined ? K_ROUNDS : s.K, C: ownOpt(s, 'C') === undefined ? C_COPIES : s.C, shape, run: 'ALL', laneSha: ctx.laneSha }); } catch (e) { stop('HARNESS', 'spec: ' + e.message); }
 }
 const isGated = (ctx, id) => Object.hasOwn(ctx.spec.gated, id);
 const gateTag = (ctx, id) => (isGated(ctx, id) ? ' (gated)' : ' (reported)');
@@ -412,7 +426,7 @@ function loadSources(ctx, inject) {
     const base = dirname(ctx.laneFile);
     if (process.env.GITHUB_ACTIONS === 'true') {
         for (const f of ctx.spec.frozen) {
-            for (const p of f.live === undefined ? [f.frozen] : [f.frozen, f.live]) {
+            for (const p of ownOpt(f, 'live') === undefined ? [f.frozen] : [f.frozen, f.live]) {
                 if (isAbsolute(p)) stop('HARNESS', 'spec: frozen ' + f.name + ' path ' + p + ' is absolute; a hosted run (GITHUB_ACTIONS=true) takes only paths relative to the gate file (C-25)');
             }
         }
@@ -428,7 +442,7 @@ function loadSources(ctx, inject) {
         const sha = createHash('sha256').update(buf).digest('hex');
         if (sha !== f.sha256) stop('ANCHOR', 'frozen-sha ' + f.frozen + ' sha256 ' + sha.slice(0, 8) + ' (want ' + f.sha256.slice(0, 8) + ')');
         const ftext = buf.toString('utf8');
-        if (f.live !== undefined) {
+        if (ownOpt(f, 'live') !== undefined) {
             let ltext = readOrStop(resolve(base, f.live), f.live, 'live').toString('utf8');
             if (inject === 'live-drift' && first) { const k = ltext.length >>> 1; ltext = ltext.slice(0, k) + String.fromCharCode(ltext.charCodeAt(k) ^ 1) + ltext.slice(k + 1); }
             first = false;
@@ -440,7 +454,6 @@ function loadSources(ctx, inject) {
         }
         const t = ctx.spec.transform(f.name, ftext);
         if (typeof t !== 'string') stop('HARNESS', 'spec.transform(' + f.name + ') did not return text');
-        if (/[:,\s]/.test(f.name)) stop('HARNESS', 'spec: frozen name ' + JSON.stringify(f.name) + ' must have no ":", "," or space (HEADER transform= field)');
         ctx.transformed.push(f.name + ':' + (t === ftext ? 'identity' : 'edited'));
         src[f.name] = t;
     }
@@ -460,19 +473,40 @@ function buildLane(l) {
         if (!isInt(f) || f !== (f | 0)) stop('HARNESS', l.id + ': foldOf(op ' + op + ') = ' + f + ' is not an int32');
         L.fold[op] = f;
     }
+    foldBlind(L);
     return L;
+}
+/** M21 / C-83 (Q-FX2-BLIND (a)): a foldOf that ignores its input -- the same int32 for every op while the ref records are
+ *  not all identical (Object.is per element, op 0's record vs every op's) -> STOP HARNESS. Identical records across ops
+ *  (a window covering the whole series) fold constant legitimately: no STOP. */
+function foldBlind(L) {
+    const f0 = L.fold[0], ex = L.expect, R = L.recLen;
+    for (let op = 1; op < L.ops; op++) if (L.fold[op] !== f0) return;
+    for (let op = 1; op < L.ops; op++) {
+        for (let j = 0; j < R; j++) if (!Object.is(ex[op * R + j], ex[j])) stop('HARNESS', L.id + ': foldOf is constant (' + f0 + ') over ' + L.ops + ' ops but its ref records differ');
+    }
 }
 function refAll(L) {
     const ex = new Float64Array(L.ops * L.recLen);
     for (let op = 0; op < L.ops; op++) L.ref(op, ex, op * L.recLen);
     return ex;
 }
-/** Per copy: every typed array of lane.data copied, scalars kept; anything else is HARNESS (never shared state). */
+/** Per copy: every typed array of lane.data copied, scalars kept; anything else is HARNESS (never shared state). M5: a
+ *  Buffer is copied into a fresh non-pool Buffer (Buffer#slice is a view), a DataView over a fresh slice of its bytes,
+ *  every other view by .slice(); a copy that still shares the source's ArrayBuffer is STOP HARNESS (fail closed). */
+function copyView(v, k) {
+    let c;
+    if (Buffer.isBuffer(v)) { c = Buffer.alloc(v.length); c.set(v); }
+    else if (v instanceof DataView) c = new DataView(v.buffer.slice(v.byteOffset, v.byteOffset + v.byteLength));
+    else c = v.slice();
+    if (!ArrayBuffer.isView(c) || c.buffer === v.buffer) stop('HARNESS', 'lane data.' + k + ': the per-copy copy shares the lane data\'s buffer (no copy made)');
+    return c;
+}
 function copyData(d) {
     const out = {};
     for (const k of Object.keys(d)) {
         const v = d[k];
-        if (ArrayBuffer.isView(v)) out[k] = v.slice();
+        if (ArrayBuffer.isView(v)) out[k] = copyView(v, k);
         else if (typeof v === 'number' || typeof v === 'string' || typeof v === 'boolean') out[k] = v;
         else stop('HARNESS', 'lane data.' + k + ': only typed arrays and scalars are copied per copy');
     }
@@ -516,17 +550,18 @@ function buildEntry(col, copy, L) {
     return { col: col.id, copy, run: f.run, one: f.one, state, data, ns: null, reps: 1, wants: null };
 }
 /** ab-gate :597-604 checkArr, generic: every typed array of the copy's data (the object its setup received) equals the
- *  lane's data byte for byte, every scalar is unchanged; else STOP ORACLE. Returns the elements compared. */
+ *  lane's data byte for byte, every scalar is unchanged (Object.is: NaN equals NaN); else STOP ORACLE. Returns the elements
+ *  compared (a DataView counts its bytes). */
 function checkArr(e, L, where) {
     let n = 0;
     for (const k of Object.keys(L.data)) {
         const want = L.data[k], got = e.data[k];
         const at = L.id + ' ' + e.col + '#' + e.copy + ' data.' + k + ' (' + where + ') differs from the lane data';
-        if (!ArrayBuffer.isView(want)) { if (got !== want) stop('ORACLE', at + ' (scalar ' + got + ' vs ' + want + ')'); continue; }
+        if (!ArrayBuffer.isView(want)) { if (!Object.is(got, want)) stop('ORACLE', at + ' (scalar ' + got + ' vs ' + want + ')'); continue; }
         if (!ArrayBuffer.isView(got) || got.byteLength !== want.byteLength) stop('ORACLE', at + ' (not a typed array of ' + want.byteLength + ' bytes)');
         const g8 = new Uint8Array(got.buffer, got.byteOffset, got.byteLength), w8 = new Uint8Array(want.buffer, want.byteOffset, want.byteLength);
         for (let i = 0; i < w8.length; i++) if (g8[i] !== w8[i]) stop('ORACLE', at + ' at byte ' + i);
-        n += want.length;
+        n += want instanceof DataView ? want.byteLength : want.length;
     }
     return n;
 }
@@ -629,15 +664,17 @@ function sizeReps(e, n) {
     return reps;
 }
 const roundStart = (L, r) => Math.imul(r + 1, 39313) & (L.NQ - 1);
-/** C-59: a non-null workFloor reason must read "<KIND> <text>" and must not start with a tool VOID kind (TOOL_VOID_KINDS,
- *  prefix match); else STOP HARNESS. Shared by floorSweep (pre-clock) and floorReason (the backstop). */
+/** C-59: a non-null workFloor reason must read "<KIND> <text>", hold no control character, '; ' or ']' (C-83), and must
+ *  not start with a tool VOID kind (TOOL_VOID_KINDS, prefix match); else STOP HARNESS. Shared by floorSweep (pre-clock) and floorReason (the backstop). */
 function floorCheck(id, r, start, n) {
     if (typeof r !== 'string' || !/^[A-Z][A-Z0-9-]* /.test(r)) stop('HARNESS', id + ': workFloor reason must be "<KIND> <text>", got ' + JSON.stringify(r));
+    // M8 / M12 / Q-FX2-BRACKET: the reason is one VOID line and one VOID=[...] item: no control character, '; ' or ']'
+    if (/[\x00-\x1f\x7f]/.test(r) || r.includes('; ') || r.includes(']')) stop('HARNESS', 'spec: ' + id + '.workFloor(' + start + ', ' + n + ') reason ' + JSON.stringify(r) + ' holds a control character, "; " or "]" (one VOID line, one VOID=[...] item)');
     const k = TOOL_VOID_KINDS.find((v) => r.startsWith(v));
     if (k !== undefined) stop('HARNESS', 'spec: ' + id + '.workFloor(' + start + ', ' + n + ') reason ' + JSON.stringify(r) + ' starts with the tool VOID kind ' + k + ' (reserved, C-59)');
 }
 function floorReason(L, starts, n) {
-    if (L.spec.workFloor === undefined) return null;
+    if (ownOpt(L.spec, 'workFloor') === undefined) return null;
     for (let x = 0; x < starts.length; x++) {
         const r = L.spec.workFloor(starts[x], n);
         if (r !== null) {
@@ -653,7 +690,7 @@ function floorReason(L, starts, n) {
  *  fields only (no make()). */
 function floorSweep(ctx, sel, K) {
     for (const l of ctx.spec.lanes) {
-        if (!sel.includes(l.id) || l.workFloor === undefined) continue;
+        if (!sel.includes(l.id) || ownOpt(l, 'workFloor') === undefined) continue;
         const Q = { NQ: l.ops >>> 1 };
         const starts = new Int32Array(K + 1);
         starts[0] = roundStart(Q, 2000);
@@ -990,7 +1027,7 @@ export function judgeSpec(o) {
     if (!Array.isArray(laneIds) || laneIds.length === 0) judgeFail('laneIds must be a non-empty array of lane ids');
     const ids = [];
     for (const id of laneIds) {
-        if (typeof id !== 'string' || !LANE_ID_RE.test(id) || ids.includes(id)) judgeFail('lane id ' + JSON.stringify(id) + ' bad or duplicated');
+        if (typeof id !== 'string' || !LANE_ID_RE.test(id) || id === '__proto__' || ids.includes(id)) judgeFail('lane id ' + JSON.stringify(id) + ' bad or duplicated');
         ids.push(id);
     }
     if (!isPlain(gatedIn)) judgeFail('gated must be a plain object { laneId: word }');
@@ -1594,7 +1631,7 @@ function allocRow() {
 }
 /** The run's frozen HEADER line, as main prints it (C-30: a selftest run prints its own, so the frozen-only live-drift
  *  row can prove 'live not bound (frozen only)' in the same run). */
-const frozenHeader = (f) => 'HEADER frozen ' + f.name + ' ' + f.frozen + ' sha256 ' + f.sha256.slice(0, 8) + ' ok; ' + (f.live === undefined ? 'live not bound (frozen only)' : 'live ' + f.live + ' byte-identical -- ok (AB-G2)');
+const frozenHeader = (f) => 'HEADER frozen ' + f.name + ' ' + f.frozen + ' sha256 ' + f.sha256.slice(0, 8) + ' ok; ' + (ownOpt(f, 'live') === undefined ? 'live not bound (frozen only)' : 'live ' + f.live + ' byte-identical -- ok (AB-G2)');
 const FROZEN_ONLY_TAIL = ' ok; live not bound (frozen only)';
 /** A child that stopped before the clock printed no HEADER rung= / PROV start / CONTROL / WINDOW line. */
 const preClock = (out) => !/^(HEADER rung=|PROV start |CONTROL gc-window|WINDOW lane=)/m.test(out);
@@ -1661,7 +1698,7 @@ function selftest(ctx, untimedOnly) {
     row(egOk, 'empty-gated: exit ' + eg.status + ' (want 1) verdict ' + (eg.vline === null ? '(' + eg.nV + ' VERDICT lines)' : JSON.stringify(eg.vline.slice(0, 120))) + ' (want STOP HARNESS: spec: gated must name at least one lane)', egOk ? null : eg.out);
     // (4) live-drift, pre-clock. C-30: with no live binding the row is n/a, and passes ONLY with this run's frozen-only
     // HEADER line for every frozen entry (printed above); a gate with a live binding runs the injected child
-    if (ctx.spec.frozen.some((f) => f.live !== undefined)) {
+    if (ctx.spec.frozen.some((f) => ownOpt(f, 'live') !== undefined)) {
         const sp = INJECTIONS['live-drift'];
         const r = child(ctx, ['--run', runId, '--K', '3'], envWith('live-drift'), undefined);
         const has = sp.marker.test(r.out), pre = preClock(r.out);
@@ -1755,6 +1792,11 @@ async function main(ctx, o) {
     const inject = process.env[INJECT_ENV] === undefined ? null : process.env[INJECT_ENV];   // read per run
     await loadSpec(ctx, o.laneFile, inject);
     if (o.verdictFile !== null) return verdictFile(ctx, o.verdictFile);
+    // M31: the host fields the HEADER rung= / PROV lines print are checked before any of them (fail closed, pre-clock)
+    const qh = process.env.QUIET_LOCK_HOST;
+    if (qh !== undefined && qh !== '' && !/^\S+$/.test(qh)) stop('CLI', 'QUIET_LOCK_HOST ' + JSON.stringify(qh) + ' must be one token with no whitespace (the PROV quiet-lock field)');
+    const cpus = os.cpus();
+    if (!Array.isArray(cpus) || cpus.length === 0 || cpus[0] === null || typeof cpus[0] !== 'object' || typeof cpus[0].model !== 'string' || cpus[0].model === '') stop('HARNESS', 'os.cpus() gives no cpu model (the HEADER rung= cpu field)');
     armNatives();
     if (o.selftest || o.selftestUntimed === true) return selftest(ctx, o.selftestUntimed === true);
     if (inject !== null && !Object.hasOwn(INJECTIONS, inject)) stop('CLI', INJECT_ENV + ' unknown: ' + inject);
@@ -1763,13 +1805,15 @@ async function main(ctx, o) {
     const K = o.K === null ? ctx.jspec.K : o.K, C = ctx.jspec.C;
     const sel = laneSelection(ctx, o.run);
     floorSweep(ctx, sel, K);   // C-59: every workFloor pair checked before loadSources, HEADER, gcControl and any clock read
+    // C-83 Q-FX2-FOLD (a): pre-clock fold probe, buildLane once per selected lane (result discarded; make() runs twice per run)
+    for (const l of ctx.spec.lanes) if (sel.includes(l.id)) buildLane(l);
     const SRC = loadSources(ctx, inject);
-    const runName = sel.length === ctx.spec.lanes.length ? 'ALL' : sel.join(',');
+    const runName = o.run === 'ALL' ? 'ALL' : sel.join(',');   // M18: rung=ALL only for a literal --run ALL (or --oracle-only's default)
     say(ctx, 'HEADER rung=' + runName + (o.oracleOnly ? ' ORACLE-ONLY (no clock)' : ' TIMED') + ' node ' + process.version + ' arch ' + process.arch + ' v8 ' + process.versions.v8 +
         ' cpu ' + os.cpus()[0].model + ' K=' + K + ' C=' + C + ctx.jspec.shape.map(([k, v]) => ' ' + k + '=' + v).join('') + ' inject=' + inject);
     say(ctx, 'HEADER spec ' + ctx.spec.name + ' lane-file ' + ctx.laneFile + ' lane-sha256=' + ctx.laneSha + ' transform=' + ctx.transformed.join(',') +
         ' | tool ' + ME + ' sha256 ' + createHash('sha256').update(readFileSync(ME)).digest('hex').slice(0, 8));
-    for (const f of ctx.spec.frozen) say(ctx, 'HEADER frozen ' + f.name + ' ' + f.frozen + ' sha256 ' + f.sha256.slice(0, 8) + ' ok; ' + (f.live === undefined ? 'live not bound (frozen only)' : 'live ' + f.live + ' byte-identical -- ok (AB-G2)'));
+    for (const f of ctx.spec.frozen) say(ctx, 'HEADER frozen ' + f.name + ' ' + f.frozen + ' sha256 ' + f.sha256.slice(0, 8) + ' ok; ' + (ownOpt(f, 'live') === undefined ? 'live not bound (frozen only)' : 'live ' + f.live + ' byte-identical -- ok (AB-G2)'));
     say(ctx, 'HEADER columns: A = base kernel, B = candidate, AA = A twin (fresh compilation), SLOW = A + spin at the A anchor, AB = A twin (fresh compilation) timed at B\'s reps, present only when B\'s reps differ from A\'s (then B/AB and wordAB are printed; else n/a); K + 1 rounds per window, round 0 a warm round discarded from every column (WARM line); flags ' + REQUIRED_FLAGS.join(' '));
     for (const l of ctx.spec.lanes) say(ctx, 'HEADER lane ' + l.id + ' A=' + l.A.source + ' B=' + l.B.source + ' ops=' + l.ops + ' minWindow=' + l.minWindow + ' spin=' + l.spin + ' recLen=' + l.recLen);
     say(ctx, 'HEADER rule: per OS, PASS = every gated lane reads its GATED word with its controls valid (aa median in [' + AA_LO + ', ' + AA_HI + '], slow median > ' + SLOW_MED +
@@ -1795,7 +1839,7 @@ async function main(ctx, o) {
         return code;
     }
     // C-20: the gate's cross-lane controls see deep-frozen copies of the rows; stop() -> STOP HARNESS -> NO VERDICT
-    if (ctx.spec.harnessControls !== undefined) ctx.spec.harnessControls(freezeDeep(copyDeep(rows, new Map(), false), new Set()), (msg) => stop('HARNESS', msg));
+    if (ownOpt(ctx.spec, 'harnessControls') !== undefined) ctx.spec.harnessControls(freezeDeep(copyDeep(rows, new Map(), false), new Set()), (msg) => stop('HARNESS', msg));
     const v = verdictOf(ctx.jspec, ctx.log.slice());
     say(ctx, v.reported);
     say(ctx, v.text);
