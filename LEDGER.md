@@ -583,7 +583,7 @@ LitePerfGate path (`LitePerfGate/.handoff/research/timing-ab/<same relative path
 - **Reopens with:** a calibration or counted hold whose PROV busy list holds a PIDS pid after a settled COLD line; a
   non-macOS host whose ps pcpu is not a decayed average. Must clear both reproof test files.
 
-### B19. FX-4A: the judge trusted the SETTLE line's own settled= word, so three SETTLE lines the producer cannot print read PASS *(FOUND 2026-11-30 burst 21, FX-4A review r1 DESIGN; RULED Q-FX4-SETTLEOK (a) + Q-FX4-STRAY (a), SPEC C-84 / A45; retry r2 burst 22 REJECTED (gate teeth: 1 LITERAL + 1 DESIGN), RULED Q-FX4-CTLSTRAY (a) + Q-FX4-WSHEAD (a), A46, parked .handoff/rejected/FX4A; status: FIXED in the tree 2026-11-30 burst 23 (retry 2 APPROVED, ABGate.js e3988a7e; mutants fx4a-judge 41), commit pending)*
+### B19. FX-4A: the judge trusted the SETTLE line's own settled= word, so three SETTLE lines the producer cannot print read PASS *(FOUND 2026-11-30 burst 21, FX-4A review r1 DESIGN; RULED Q-FX4-SETTLEOK (a) + Q-FX4-STRAY (a), SPEC C-84 / A45; retry r2 burst 22 REJECTED (gate teeth: 1 LITERAL + 1 DESIGN), RULED Q-FX4-CTLSTRAY (a) + Q-FX4-WSHEAD (a), A46, parked .handoff/rejected/FX4A; status: FIXED in the tree 2026-11-30 burst 23 (retry 2 APPROVED, ABGate.js e3988a7e; mutants fx4a-judge 41), committed 502fcaa)*
 - **What happened:** FX-4A B1 (ABGate.js 3e09ff14) parsed `SETTLE lane=<id> passes=<n> pass-bytes=<v,..> settled=yes|no`
   and accepted any settled= word whose field grammar parsed: `passes=1 pass-bytes=500 settled=yes`, `passes=2
   pass-bytes=0,0 settled=yes` and `passes=4 pass-bytes=1,1,1,0 settled=yes` read PASS; plus passes was unbounded and a
@@ -757,3 +757,11 @@ not X.
 - **Law:** none new (law 8 applies per comparator and per family).
 - **Gate:** test/judge.fx3.test.mjs (pure row suite), mutants group `fx3-judge` (all killed).
 - **Reopens with:** a new judge comparator without its own row, or a killer file that needs a non-built-in import.
+
+### D5. An "equivalent mutant" was dropped by reading, not by a run; it was a fail-open *(FOUND 2026-11-30 burst 24, FX-4B B2 review r1; tests FIXED in B2 r2, efd3655; process)*
+- **What happened:** the coder declared a mutant (`GATED_LINE_RE` without its `^`; the code itself was already anchored from FX-4B B1, 1fa5f632) equivalent ("lines are filtered by startsWith") and did not register it. Review r1 showed the mutant is not equivalent but a fail-open: startsWith checks only the line prefix, and an unanchored regex matches a later `HEADER GATED ` inside the same line. Fixed in B2 r2 (tests only; ABGate.js changed only comments and whitespace; GATED_LINE_RE was anchored from FX-4B B1, 1fa5f632): the killer row `FX4B-B2 HEADER GATED  HEADER GATED x:w=WITHIN` (test/judge.fx4.test.mjs:846) was added and the mutant `X4B-GL-noCaret` registered and killed (efd3655).
+- **Root cause:** the equivalence was argued by reading the code, not run.
+- **Evidence:** .handoff/fx4b/review-b2/ (the review round files: `mut.mjs`, `run1.sh`, `all.mjs` / `all2.mjs`, `tok.mjs`, `m/`, `test/`); mutants group `fx4-judge` in test/mutants.json.
+- **Law:** 4.
+- **Gate:** mutants group `fx4-judge` (106, all killed).
+- **Reopens with:** a mutant dropped as equivalent without a run log (the mutant applied plus the suite).

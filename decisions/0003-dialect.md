@@ -26,7 +26,7 @@ gated words and shape as declared data (C-9). Nothing in this package edits Lite
   `VOID <KIND> lane=<id>: <text>` or on an unknown lane; a HEADER cpu holding ` K=` or ` inject=`; PROV end before
   PROV start; a judged line after PROV end; a CR: all run shape (code 2). `verdictOf` also refuses (code 2, both dialects) a spec
   `judgeSpec` refuses on its own judgeSpec keys (laneIds, gated, shape, K, C, run, laneSha, dialect; any other own key is ignored) and judges the frozen copy, never the caller's object. The tail vs VOID-line
-  cross-check is FX-4's (Q-FX3-VOIDXCHK).
+  cross-check landed in FX-4A (Q-FX3-VOIDXCHK, C-73 / C-83 VOIDXCHK).
 
 ## Consequences
 
