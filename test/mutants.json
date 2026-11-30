@@ -1,5 +1,5 @@
 {
-  "note": "U7 / G-B B4 (plan-GB TASK 8, ASSERTION A3). Each mutant: an EXACT-ONCE replacement (find -> replace) in a temp copy of ABGate.js; files = the test files that must turn >= 1 test red (default: the 114 judge rows + their API tests + judge.extra). A3 note, recorded honestly: \"proto 74f1a3d4's judge reads PASS on the forged-AB row\" is FALSE -- that row (reps A:4,B:1,AB:1/4) is green on E1 because the reps regex is anchored; C11h unanchors it to show the row has teeth.",
+  "note": "U7 / G-B B4 (plan-GB TASK 8, ASSERTION A3). Each mutant: an EXACT-ONCE replacement (find -> replace) in a temp copy of ABGate.js; files = the test files that must turn >= 1 test red (default: the 114 judge rows + their API tests + judge.extra). A3 note, recorded honestly: \"proto 74f1a3d4's judge reads PASS on the forged-AB row\" is FALSE -- that row (reps A:4,B:1,AB:1/4) is green on E1 because the reps regex is anchored; C11h unanchors it to show the row has teeth. FX-4A B2 (fx4a-judge, C-84 A44 / A45 / A46, plan-FX4A TASK 6): 41 mutants over windowShape, voidXchk, laneStateG's WINDOW tool-bytes label, SETTLE_RE / WINDOW_RE and the 4 new JUDGED_HEADS entries HEADER frozen / CONTROL / SETTLE / WINDOW; killer test/judge.fx4.test.mjs. NOT registered (equivalent or text-only, named by the FX-4A reviewers): ps.length === 1 -> true / >= 1 (the early filter); the settled yes/no ternary -> sm[3] !== 'no' (SETTLE_RE admits yes|no only); ctl.length !== ctlOk -> ctl.length > 1 in the CONTROL CONDITION (equivalent once ctlOk === 1); settle.get(id).length === 1 -> >= 1 (wantOne already refuses any count but 1: text-only); tr !== null && TR_RE.test(tr) -> tr !== null (an unparsed transform= only adds HEADER frozen reasons: stricter, never fail-open).",
   "mutants": [
     {
       "id": "F1-wordMedHi",
@@ -2153,6 +2153,416 @@
       "replace": "    void belt;",
       "files": [
         "test/judge.fx3.test.mjs"
+      ]
+    },
+    {
+      "id": "X4a-settleYesLast",
+      "group": "fx4a-judge",
+      "why": "FX-4 C-84 A45 Q-FX4-SETTLEOK (a): settled=yes no longer needs the last pass-bytes value to read '0', so passes=1 pass-bytes=500 settled=yes agrees (killer: judge.fx4 FX4A-B settled=yes passes=1 pass-bytes=500)",
+      "find": "sm[3] === 'yes' ? pb[nb - 1] === '0' && ",
+      "replace": "sm[3] === 'yes' ? true && ",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4b-settleYesEarlier",
+      "group": "fx4a-judge",
+      "why": "FX-4 C-84 A45 Q-FX4-SETTLEOK (a): settled=yes no longer refuses an earlier '0' (tierSettle stops at the first 0), so pass-bytes=0,0 settled=yes agrees (killer: judge.fx4 FX4A-B settled=yes passes=2 pass-bytes=0,0)",
+      "find": "&& !pb.slice(0, -1).includes('0') :",
+      "replace": "&& true :",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4c-settleNoPasses3",
+      "group": "fx4a-judge",
+      "why": "FX-4 C-84 A45 Q-FX4-SETTLEOK (a): settled=no no longer needs passes=3, so passes=2 pass-bytes=4,5 settled=no agrees (killer: judge.fx4 FX4A-C settled=no passes=2 pass-bytes=4,5)",
+      "find": ": sm[1] === '3' && !pb.includes('0');",
+      "replace": ": true && !pb.includes('0');",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4d-settleNoZero",
+      "group": "fx4a-judge",
+      "why": "FX-4 C-84 A45 Q-FX4-SETTLEOK (a): settled=no no longer refuses a '0' among its values, so pass-bytes=5,0,5 settled=no agrees (killer: judge.fx4 FX4A-C settled=no passes=3 pass-bytes=5,0,5)",
+      "find": "sm[1] === '3' && !pb.includes('0');",
+      "replace": "sm[1] === '3';",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4e-straySettlePrefix",
+      "group": "fx4a-judge",
+      "why": "FX-4 C-84 A45 Q-FX4-STRAY (a): the swBad filter loses its 'SETTLE ' prefix half, so a 'SETTLE foo' line off the lane=<id> head is ignored (killer: judge.fx4 FX4A-E STRAY an extra `SETTLE foo` line)",
+      "find": "if (m === null && (l.startsWith('SETTLE ') || ",
+      "replace": "if (m === null && (false || ",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4f-strayWindowPrefix",
+      "group": "fx4a-judge",
+      "why": "FX-4 C-84 A45 Q-FX4-STRAY (a): the swBad filter loses its 'WINDOW ' prefix half, so a 'WINDOW foo' line off the lane=<id> head is ignored (killer: judge.fx4 FX4A-E STRAY an extra `WINDOW foo` line)",
+      "find": "|| l.startsWith('WINDOW '))) swBad.push(",
+      "replace": "|| false)) swBad.push(",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4g-headSep",
+      "group": "fx4a-judge",
+      "why": "FX-4 C-84 A45 / A46 Q-FX4-STRAY + Q-FX4-WSHEAD (a): the SETTLE / WINDOW head regex loses its separator (?: |$), so lane=x:w<TAB>passes=.. reads as the lane's line (the TAB eaten as the space) (killer: judge.fx4 FX4A-E STRAY the lane own SETTLE / WINDOW line with a TAB after lane=<id>)",
+      "find": "/^(SETTLE|WINDOW) lane=(\\S+)(?: |$)/",
+      "replace": "/^(SETTLE|WINDOW) lane=(\\S+)/",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4h-headSepEol",
+      "group": "fx4a-judge",
+      "why": "FX-4 C-84 A45 Q-FX4-STRAY (a): the head separator loses its $ alternative, so a bare 'SETTLE lane=x:w' reads off grammar instead of the lane's unparsed SETTLE line (reason text only; r-rt2 probe) (killer: judge.fx4 FX4A-E the lane own SETTLE line bare)",
+      "find": "/^(SETTLE|WINDOW) lane=(\\S+)(?: |$)/",
+      "replace": "/^(SETTLE|WINDOW) lane=(\\S+) /",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4i1-strayEarlySettle",
+      "group": "fx4a-judge",
+      "why": "FX-4 C-84 A45 Q-FX4-STRAY (a): the before-PROV-start filter loses its 'SETTLE ' half, so the lane's own SETTLE printed before PROV start reads clean (killer: judge.fx4 FX4A-E STRAY a SETTLE line before PROV start)",
+      "find": ".filter((l) => l.startsWith('SETTLE ') || l.startsWith('WINDOW '));",
+      "replace": ".filter((l) => false || l.startsWith('WINDOW '));",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4i2-strayEarlyWindow",
+      "group": "fx4a-judge",
+      "why": "FX-4 C-84 A45 Q-FX4-STRAY (a): the before-PROV-start filter loses its 'WINDOW ' half, so the lane's own WINDOW printed before PROV start reads clean (killer: judge.fx4 FX4A-E STRAY a WINDOW line before PROV start)",
+      "find": ".filter((l) => l.startsWith('SETTLE ') || l.startsWith('WINDOW '));",
+      "replace": ".filter((l) => l.startsWith('SETTLE ') || false);",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4j-trDup",
+      "group": "fx4a-judge",
+      "why": "FX-4 C-84 A45 (C-73 HEADER frozen): a name repeated inside transform= is no longer refused (names.indexOf(n) !== j dropped) (killer: judge.fx4 FX4A-D duplicate name k.js twice in transform=)",
+      "find": "names.indexOf(n) !== j || ",
+      "replace": "false || ",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4k-ctlOther",
+      "group": "fx4a-judge",
+      "why": "FX-4 C-84 A46 Q-FX4-CTLSTRAY (a): the CONTROL condition loses ctl.length !== ctlOk, so an extra non-gc-window CONTROL line is accepted (killer: judge.fx4 FX4A-E CONTROL gc-window plus an extra `CONTROL foo` line)",
+      "find": "if (ctlOk !== 1 || ctl.length !== ctlOk) shape.push(",
+      "replace": "if (ctlOk !== 1) shape.push(",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4l-ctlOtherText",
+      "group": "fx4a-judge",
+      "why": "FX-4 C-84 A46 Q-FX4-CTLSTRAY (a): the CONTROL reason text ternary reads ctl.length > 1, so two ok lines print 'and 0 other CONTROL line(s)' (reason text only; r-rt2 probe) (killer: judge.fx4 A1 CONTROL gc-window line twice)",
+      "find": "(ctl.length !== ctlOk ? ' and '",
+      "replace": "(ctl.length > 1 ? ' and '",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4m-winBytesLabel",
+      "group": "fx4a-judge",
+      "why": "FX-4 C-73 Q-FX4-WINBYTES (a): laneStateG's WINDOW tool-bytes label compares > 0, so a negative tool-bytes (law 8 boundary -1) reads clean (killer: judge.fx4 A1 gated x:w tool-bytes=-1)",
+      "find": "winBytes.get(id) !== '0') why.push(",
+      "replace": "winBytes.get(id) > 0) why.push(",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4n-settlePassesRange",
+      "group": "fx4a-judge",
+      "why": "FX-4 C-73 SETTLE grammar: SETTLE_RE passes widened from [1-3] to any digit, so passes=4 / passes=0 parse (killer: judge.fx4 FX4A-A passes=4 / passes=0 line unparsed)",
+      "find": "/^passes=([1-3]) pass-bytes=",
+      "replace": "/^passes=(\\d) pass-bytes=",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4o-settleCount",
+      "group": "fx4a-judge",
+      "why": "FX-4 C-73 SETTLE grammar: the pass-bytes count != passes check is gone (killer: judge.fx4 A1 passes=2 pass-bytes=8 `holds 1 values`, FX4A-F passes=1 pass-bytes=1,0)",
+      "find": "if (String(nb) !== sm[1]) shape.push(",
+      "replace": "if (false) shape.push(",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4p-settleNoTier",
+      "group": "fx4a-judge",
+      "why": "FX-4 C-73: settled=no is accepted without that lane's VOID TIER-SETTLE line (killer: judge.fx4 A1 settled=no without a VOID TIER-SETTLE)",
+      "find": "if (sm[3] === 'no' && !(vk.has(id)",
+      "replace": "if (false && !(vk.has(id)",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4q-skipInject",
+      "group": "fx4a-judge",
+      "why": "FX-4 C-73: a skipped SETTLE is accepted without HEADER inject=no-settle (killer: judge.fx4 A1 skipped with inject=null)",
+      "find": "{ if (inj !== 'no-settle') shape.push(",
+      "replace": "{ if (false) shape.push(",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4r-perLaneOne",
+      "group": "fx4a-judge",
+      "why": "FX-4 C-73: wantOne refuses only a missing SETTLE / WINDOW line, so one printed twice for a lane reads clean (killer: judge.fx4 A1 SETTLE / WINDOW line twice for x:w)",
+      "find": "|| by.get(id).length !== 1);\n        if (off.length > 0) shape.push(what + ' lines per lane not 1 for ' + off.map((id) => id + ':' + (by.has(id) ? by.get(id).length : 0)).join(',') + ' (C-73)",
+      "replace": "|| by.get(id).length < 1);\n        if (off.length > 0) shape.push(what + ' lines per lane not 1 for ' + off.map((id) => id + ':' + (by.has(id) ? by.get(id).length : 0)).join(',') + ' (C-73)",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4s-unknownLane",
+      "group": "fx4a-judge",
+      "why": "FX-4 C-73: a SETTLE / WINDOW line on a lane not in the spec is no longer refused (killer: judge.fx4 A1 SETTLE for a lane not in the spec (ghost))",
+      "find": "if (!ids.includes(m[2])) unknown.push(",
+      "replace": "if (false) unknown.push(",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4t-windowGrammar",
+      "group": "fx4a-judge",
+      "why": "FX-4 C-73 WINDOW grammar: tool-bytes reads any non-space text, so 1.5 / NaN / 01 parse (and only label the lane) (killer: judge.fx4 A1 WINDOW tool-bytes=1.5 / NaN / 01 line unparsed)",
+      "find": "/^tool-bytes=(0|-?[1-9]\\d*) scavenges=",
+      "replace": "/^tool-bytes=(\\S+) scavenges=",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4u-frozenPerEntry",
+      "group": "fx4a-judge",
+      "why": "FX-4 C-73 HEADER frozen: a transform= entry with two HEADER frozen lines is accepted (only a missing one refused) (killer: judge.fx4 A1 HEADER frozen k.js twice)",
+      "find": "fzName(l) === n).length !== 1);",
+      "replace": "fzName(l) === n).length < 1);",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4v-frozenExtra",
+      "group": "fx4a-judge",
+      "why": "FX-4 C-73 HEADER frozen: a frozen line for a name not in transform= is accepted (killer: judge.fx4 A1 HEADER frozen ghost.js beside k.js)",
+      "find": "for (const l of fz) if (!names.includes(fzName(l))) shape.push(",
+      "replace": "for (const l of fz) if (false) shape.push(",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4w-frozenUnparsed",
+      "group": "fx4a-judge",
+      "why": "FX-4 C-73 HEADER frozen: an unparsed HEADER frozen line is accepted (killer: judge.fx4 FX4A-F HEADER frozen line that does not parse / sha not 8 hex)",
+      "find": "for (const l of fz) if (!FROZEN_RE.test(l)) shape.push(",
+      "replace": "for (const l of fz) if (false) shape.push(",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4x-ctlOkCount",
+      "group": "fx4a-judge",
+      "why": "FX-4 C-73: the CONTROL condition refuses only more than one ok line, so a missing CONTROL gc-window line reads clean (killer: judge.fx4 A1 CONTROL gc-window line missing)",
+      "find": "if (ctlOk !== 1 || ctl.length",
+      "replace": "if (ctlOk > 1 || ctl.length",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4y-xchkOrder",
+      "group": "fx4a-judge",
+      "why": "FX-4 C-83 Q-FX3-VOIDXCHK (a): voidXchk compares counts only, so the two VOID lines in swapped order read clean (killer: judge.fx4 A1 VOIDXCHK swapped order)",
+      "find": "|| items.some((x, j) => x !== got[j])) shape.push(",
+      "replace": ") shape.push(",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4z-xchkCount",
+      "group": "fx4a-judge",
+      "why": "FX-4 C-83 Q-FX3-VOIDXCHK (a): voidXchk compares items only (no count), so a VOID line with no tail item reads clean (killer: judge.fx4 A1 VOIDXCHK a VOID line with no tail item)",
+      "find": "if (items.length !== got.length || items.some(",
+      "replace": "if (items.some(",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4za-voidKind",
+      "group": "fx4a-judge",
+      "why": "FX-4 C-83: a VOID line whose kind is not its text's first word is accepted (killer: judge.fx4 A1 VOIDXCHK `VOID NAN lane=x:r: LOW-WORK foo`)",
+      "find": "if (t.split(' ')[0] !== k) kindBad.push(",
+      "replace": "if (false) kindBad.push(",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4zb-lateSettle",
+      "group": "fx4a-judge",
+      "why": "FX-4 C-73 (M14-light): JUDGED_HEADS loses 'SETTLE ', so a SETTLE line after PROV end passes the order check (killer: judge.fx4 A1 a SETTLE line after PROV end)",
+      "find": "'CONTROL ', 'SETTLE ', 'WINDOW ']",
+      "replace": "'CONTROL ', 'WINDOW ']",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4zc-lateWindow",
+      "group": "fx4a-judge",
+      "why": "FX-4 C-73 (M14-light): JUDGED_HEADS loses 'WINDOW ', so a WINDOW line after PROV end passes the order check (killer: judge.fx4 A1 a WINDOW line after PROV end)",
+      "find": "'SETTLE ', 'WINDOW ']);",
+      "replace": "'SETTLE ']);",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4zd-lateFrozen",
+      "group": "fx4a-judge",
+      "why": "FX-4 C-73 (M14-light): JUDGED_HEADS loses 'HEADER frozen ', so a HEADER frozen line after PROV end passes the order check (killer: judge.fx4 A1 the HEADER frozen k.js line moved after PROV end)",
+      "find": "'VOID ', 'HEADER frozen ', 'CONTROL '",
+      "replace": "'VOID ', 'CONTROL '",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4ze-lateControl",
+      "group": "fx4a-judge",
+      "why": "FX-4 C-73 (M14-light): JUDGED_HEADS loses 'CONTROL ', so a CONTROL gc-window line after PROV end passes the order check (killer: judge.fx4 A1 the CONTROL gc-window line moved after PROV end)",
+      "find": "'HEADER frozen ', 'CONTROL ', 'SETTLE '",
+      "replace": "'HEADER frozen ', 'SETTLE '",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4zf-settleNoTierKind",
+      "group": "fx4a-judge",
+      "why": "FX-4 C-73 (B2 review r1): settled=no is accepted beside ANY VOID line of its lane, not only TIER-SETTLE (killer: judge.fx4 FX4A-G settled=no on x:r with a VOID line of another kind)",
+      "find": "!(vk.has(id) && vk.get(id).includes('TIER-SETTLE'))",
+      "replace": "!(vk.has(id))",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4zg-xchkKindOnly",
+      "group": "fx4a-judge",
+      "why": "FX-4 C-83 Q-FX3-VOIDXCHK (a) (B2 review r1): voidXchk compares only each item's kind word, so a same-kind VOID line with other text reads clean (killer: judge.fx4 FX4A-G VOIDXCHK tail [LOW-WORK foo] with LOW-WORK bar)",
+      "find": "items.some((x, j) => x !== got[j])",
+      "replace": "items.some((x, j) => x.split(' ')[0] !== String(got[j]).split(' ')[0])",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4zh-settleReEnd",
+      "group": "fx4a-judge",
+      "why": "FX-4 C-73 SETTLE grammar (B2 review r1): SETTLE_RE loses its end anchor, so trailing junk after settled=yes parses (killer: judge.fx4 FX4A-G SETTLE with trailing junk)",
+      "find": "settled=(yes|no)$/;",
+      "replace": "settled=(yes|no)/;",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4zi-settleReStart",
+      "group": "fx4a-judge",
+      "why": "FX-4 C-73 SETTLE grammar (B2 review r1): SETTLE_RE loses its start anchor, so junk before passes= parses (killer: judge.fx4 FX4A-G SETTLE with junk before passes=)",
+      "find": "/^passes=([1-3]) pass-bytes=",
+      "replace": "/passes=([1-3]) pass-bytes=",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4zj-windowReEnd",
+      "group": "fx4a-judge",
+      "why": "FX-4 C-73 WINDOW grammar (B2 review r1): WINDOW_RE loses its end anchor, so trailing junk after scavenges= parses (killer: judge.fx4 FX4A-G WINDOW with trailing junk)",
+      "find": "scavenges=(?:0|[1-9]\\d*)$/;",
+      "replace": "scavenges=(?:0|[1-9]\\d*)/;",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4zk-windowReStart",
+      "group": "fx4a-judge",
+      "why": "FX-4 C-73 WINDOW grammar (B2 review r1): WINDOW_RE loses its start anchor, so junk before tool-bytes= parses (killer: judge.fx4 FX4A-G WINDOW with junk before tool-bytes=)",
+      "find": "/^tool-bytes=(0|",
+      "replace": "/tool-bytes=(0|",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4zl-controlReEnd",
+      "group": "fx4a-judge",
+      "why": "FX-4 C-73 (B2 review r1): CONTROL_RE loses its end anchor, so a gc-window line with trailing junk after '-- ok' counts as the ok line (killer: judge.fx4 FX4A-G CONTROL gc-window line with trailing junk)",
+      "find": "-- ok$/;",
+      "replace": "-- ok/;",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4zm-frozenLiveTail",
+      "group": "fx4a-judge",
+      "why": "FX-4 C-73 HEADER frozen (B2 review r1): FROZEN_RE's live-tail alternation widened to any text, so a live tail of neither form (live .. differs -- FAIL) parses (killer: judge.fx4 FX4A-G HEADER frozen k.js with a live tail that is neither form)",
+      "find": "ok; (?:live not bound \\(frozen only\\)|live \\S.* byte-identical -- ok \\(AB-G2\\))$/;",
+      "replace": "ok; .*$/;",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4zn-frozenSha8",
+      "group": "fx4a-judge",
+      "why": "FX-4 C-73 HEADER frozen (B2 review r1): FROZEN_RE's sha widened from exactly 8 hex to 8 or more, so a 9-hex sha parses (killer: judge.fx4 FX4A-G HEADER frozen k.js with a 9-hex sha)",
+      "find": "sha256 [0-9a-f]{8} ok; ",
+      "replace": "sha256 [0-9a-f]{8,} ok; ",
+      "files": [
+        "test/judge.fx4.test.mjs"
       ]
     }
   ]

@@ -309,20 +309,23 @@ const SPEC = () => judgeSpec({ laneIds: IDS, gated: GATED, shape: SHAPE, K, C, l
 const head = 'HEADER rung=ALL TIMED node v26.8.2 arch arm64 v8 14.6.202.34-node.28 cpu Synthetic CPU K=' + K + ' C=' + C +
     SHAPE.map(([k, v]) => ' ' + k + '=' + v).join('') + ' inject=null';
 const specLine = 'HEADER spec synth-spec lane-file /synthetic/lane.mjs lane-sha256=' + SHA + ' transform=k.js:edited | tool /synthetic/ABGate.js';
+const FROZEN = 'HEADER frozen k.js /synthetic/frozen/k.js sha256 00000000 ok; live not bound (frozen only)';
+const CONTROL = 'CONTROL gc-window: empty clean; forced gc flips major (1) -- ok';
 const PROV_S = 'PROV start 2026-11-24T05:59:30.367Z load 1.61 1.63 1.79 busy-node [] quiet-lock quiet';
 const PROV_E = 'PROV end 2026-11-24T05:59:31.075Z load 1.61 1.63 1.79 busy-node [] quiet-lock quiet';
 const BOP4 = 'A:0.0000,B:0.0000,AA:0.0000,SLOW:0.0000';
 const vec = (base, n) => Array.from({ length: n }, (_, i) => (base + (i - (n >> 1)) * 0.001).toFixed(4)).join(',');
 function laneLines(id, ba, word) {
     const lead = Number(ba.slice(0, ba.indexOf('[')));
-    return ['RESULT lane=' + id + (GATED[id] ? ' (gated)' : ' (reported)') + ' A=1.00[1.00..1.00] B=1.00[1.00..1.00] ns/op B/A=' + ba +
+    return ['SETTLE lane=' + id + ' passes=1 pass-bytes=0 settled=yes', 'WINDOW lane=' + id + ' tool-bytes=0 scavenges=0',   // FX-4 (C-73)
+        'RESULT lane=' + id + (GATED[id] ? ' (gated)' : ' (reported)') + ' A=1.00[1.00..1.00] B=1.00[1.00..1.00] ns/op B/A=' + ba +
         ' word=' + word + ' B-A=0.00[0.00..0.00]ns aa=1.000[0.990..1.010] slow=2.000[1.900..2.100] ab=n/a B/AB=n/a wordAB=n/a bop=' + BOP4 +
         ' win=1 reps=A:1,B:1 spin=16 warm=1',
     'RAW lane=' + id + ' B/A=' + vec(lead, K) + ' AA=' + vec(1, K) + ' SLOW=' + vec(2, K),
     'WARM lane=' + id + ' round 0 (discarded, not in any median) A/A=1.0000 B/A=' + lead.toFixed(4) + ' AA/A=1.0000 SLOW/A=2.0000'];
 }
 const CLEAN = { 'x:f': ['0.500[0.490..0.510]', 'FASTER'], 'x:s': ['1.500[1.490..1.510]', 'SLOWER'], 'x:w': ['1.000[0.990..1.010]', 'WITHIN'] };
-const log = (id, ba, word) => [head, specLine, PROV_S, ...IDS.flatMap((i) => laneLines(i, ...(i === id ? [ba, word] : CLEAN[i]))), PROV_E];
+const log = (id, ba, word) => [head, specLine, FROZEN, PROV_S, CONTROL, ...IDS.flatMap((i) => laneLines(i, ...(i === id ? [ba, word] : CLEAN[i]))), PROV_E];
 test('T6 control: the clean synthetic log reads PASS (exit 0), so every row below can go green', () => {
     const v = verdictOf(SPEC(), log('x:w', ...CLEAN['x:w']));
     assert.equal(v.code, 0, v.text);

@@ -27,6 +27,8 @@ const want = (id) => GATED[id] ?? 'WITHIN';
 const head = 'HEADER rung=ALL TIMED node v26.8.2 arch arm64 v8 14.6.202.34-node.28 cpu Synthetic CPU K=' + K + ' C=' + C +
     SHAPE.map(([k, v]) => ' ' + k + '=' + v).join('') + ' inject=null';
 const specLine = 'HEADER spec synth-spec lane-file /synthetic/lane.mjs lane-sha256=' + SHA + ' transform=k.js:edited | tool /synthetic/ABGate.js';
+const FROZEN = 'HEADER frozen k.js /synthetic/frozen/k.js sha256 00000000 ok; live not bound (frozen only)';
+const CONTROL = 'CONTROL gc-window: empty clean; forced gc flips major (1) -- ok';
 const PROV_S = 'PROV start 2026-11-24T05:59:30.367Z load 1.61 1.63 1.79 busy-node [] quiet-lock quiet';
 const PROV_E = 'PROV end 2026-11-24T05:59:31.075Z load 1.61 1.63 1.79 busy-node [] quiet-lock quiet';
 
@@ -46,10 +48,13 @@ function laneLines(id, o) {
     const raw = 'RAW lane=' + id + ' B/A=' + vec(lead(RAT[o.w]), n) + ' AA=' + vec(1, n) + ' SLOW=' + vec(2, n) + (o.rawAB ? ' AB=' + vec(1.8, n) : '');
     const warm = 'WARM lane=' + id + ' round 0 (discarded, not in any median) A/A=1.0000 B/A=' + lead(RAT[o.w]).toFixed(4) +
         ' AA/A=1.0000 SLOW/A=2.0000' + (o.rawAB ? ' AB/A=1.0000' : '');
-    return [res, raw, warm];
+    // FX-4 (C-73): SETTLE + WINDOW before the RESULT; VOIDXCHK (C-83): one VOID <KIND> line per tail item, after WARM
+    const tailItems = /^ VOID=\[(.*)\]$/.exec(o.tail ?? '');
+    const voids = tailItems === null ? [] : tailItems[1].split('; ').map((t) => 'VOID ' + t.split(' ')[0] + ' lane=' + id + ': ' + t);
+    return ['SETTLE lane=' + id + ' passes=1 pass-bytes=0 settled=yes', 'WINDOW lane=' + id + ' tool-bytes=0 scavenges=0', res, raw, warm, ...voids];
 }
 // the synthetic log (patch[id] overrides that lane's fields); the clean log is patch = {}
-const lines = (patch = {}) => [head, specLine, PROV_S, ...IDS.flatMap((id) => laneLines(id, { w: want(id), ...(patch[id] || {}) })), PROV_E];
+const lines = (patch = {}) => [head, specLine, FROZEN, PROV_S, CONTROL, ...IDS.flatMap((id) => laneLines(id, { w: want(id), ...(patch[id] || {}) })), PROV_E];
 const P = (o) => ({ [gN]: o });
 const resOf = (ls, id) => ls.findIndex((l) => l.startsWith('RESULT lane=' + id + ' '));
 const mapLine = (ls, from, f) => ls.map((l) => (l === from ? f(l) : l));
@@ -61,7 +66,8 @@ const flip = GATED[g0] === 'SLOWER' ? 'WITHIN' : 'SLOWER';
 const other = wN === 'WITHIN' ? 'SLOWER' : 'WITHIN';
 const wAlt = wN === 'FASTER' ? 'SLOWER' : 'FASTER';
 const AB_OK = { reps: 'A:4,B:1,AB:1', ab: '1.818[1.806..1.850]', bab: RAT[wN], wab: wN, bop: BOP5, rawAB: true };
-const voidLine = (ls) => { const c = ls.slice(); c.splice(c.length - 1, 0, 'VOID NOT-TF lane=' + gN + ': NOT-TF A#1'); return c; };
+// FX-4 VOIDXCHK (C-83): a VOID line needs the same RESULT tail item; laneLines prints both from o.tail (rows (a) / (b) / (j))
+const NOTTF = { tail: ' VOID=[NOT-TF A#1]' };
 const wordExit = wN === 'WITHIN' ? 0 : 3, wordPre = wN === 'WITHIN' ? 'VERDICT PASS' : 'VERDICT FINDING';
 
 // ---------------------------------------------------------------------------------------------- the 59 rows
@@ -71,7 +77,7 @@ const ROWS = [
     ['core FINDING (' + g0 + ' clean ' + flip + ')', () => lines({ [g0]: { w: flip } }), 3, 'VERDICT FINDING wrong-gated=[' + g0 + ' ' + flip, null],
     ['core NO VERDICT (' + gN + ' A/A 1.080, C-8)', () => lines(P({ aa: '1.080[1.070..1.090]' })), 2, NVG, 'not-clean=[' + gN + ' aa 1.080'],
     // lane checks (a)-(h) + (j) (C-14, C-15)
-    ['lane (a) VOID NOT-TF line on ' + gN, () => voidLine(lines()), 2, NVG, gN + ' VOID-line(NOT-TF)'],
+    ['lane (a) VOID NOT-TF line on ' + gN, () => lines(P(NOTTF)), 2, NVG, gN + ' VOID(NOT-TF) + VOID-line(NOT-TF)'],
     ['lane (b) VOID=[GC-WINDOW] tag on ' + gN, () => lines(P({ tail: ' VOID=[GC-WINDOW major 1]' })), 2, NVG, gN + ' VOID(GC-WINDOW)'],
     ['lane (c) PROV end dropped', () => lines().slice(0, -1), 2, NVS, '0 PROV end lines (want 1)'],
     ['lane (d) ' + gN + ' slow median 1.200', () => lines(P({ slow: '1.200[1.150..1.250]' })), 2, NVG, gN + ' slow 1.200[1.150..1.250] not med'],
@@ -79,7 +85,7 @@ const ROWS = [
     ['lane (f) ' + gN + ' slow q1 1.050', () => lines(P({ slow: '2.000[1.050..2.100]' })), 2, NVG, gN + ' slow 2.000[1.050..2.100] not med'],
     ['lane (g) ' + gN + ' B/A q3 NaN', () => lines(P({ ba: RAT[wN].replace(/\.\.[^\]]*\]$/, '..NaN]') })), 2, NVS, 'RESULT lane=' + gN + ' B/A=' + RAT[wN].replace(/\.\.[^\]]*\]$/, '..NaN]') + ' off grammar (C-54'],
     ['lane (h) ' + gN + ' printed word ' + other + ', numbers kept', () => lines(P({ word: other })), 2, NVS, 'RESULT lane=' + gN + ' printed word=' + other + ' but B/A reads ' + wN + ' (C-54'],
-    ['lane (j) FINDING ' + g0 + ' wins over VOID on ' + gN + ' (C-15)', () => voidLine(lines({ [g0]: { w: flip } })), 3, 'VERDICT FINDING wrong-gated=[' + g0 + ' ' + flip, gN + ' VOID-line(NOT-TF)'],
+    ['lane (j) FINDING ' + g0 + ' wins over VOID on ' + gN + ' (C-15)', () => lines({ [g0]: { w: flip }, [gN]: NOTTF }), 3, 'VERDICT FINDING wrong-gated=[' + g0 + ' ' + flip, gN + ' VOID(NOT-TF) + VOID-line(NOT-TF)'],
     // shape 12 (C-4, C-27 tool dialect keeps the HEADER spec line)
     ['shape K=7', () => editHead(lines(), ' K=' + K + ' ', ' K=7 '), 2, NVS, 'K=7 (want ' + K + ')'],
     ['shape K=12 against a declared 11 (C-4: a log K must equal the declared K)', () => editHead(lines(), ' K=' + K + ' ', ' K=12 '), 2, NVS, 'K=12 (want ' + K + ')'],
@@ -87,7 +93,8 @@ const ROWS = [
     ['shape inject=aa-drift', () => editHead(lines(), ' inject=null', ' inject=aa-drift'), 2, NVS, 'inject=aa-drift (want null)'],
     ['shape rung=x', () => editHead(lines(), 'HEADER rung=ALL ', 'HEADER rung=x '), 2, NVS, 'rung=x (want ALL)'],
     ['shape HEADER rung line twice', () => [head, ...lines()], 2, NVS, '2 HEADER rung= lines (want 1)'],
-    ['shape ' + gN + ' RESULT twice', () => { const c = lines(); c.splice(c.length - 1, 0, laneLines(gN, { w: wN })[0]); return c; }, 2, NVS, 'several RESULT lines for ' + gN],
+    // laneLines()[2] = the RESULT line (SETTLE, WINDOW, RESULT, ..)
+    ['shape ' + gN + ' RESULT twice', () => { const c = lines(); c.splice(c.length - 1, 0, laneLines(gN, { w: wN })[2]); return c; }, 2, NVS, 'several RESULT lines for ' + gN],
     ['shape STOP appended', () => [...lines(), 'STOP ORACLE: synthetic'], 2, 'VERDICT NO VERDICT (STOP ORACLE)', 'STOP ORACLE'],
     ['shape CRASH appended', () => [...lines(), 'CRASH Error: synthetic'], 2, 'VERDICT NO VERDICT (CRASH)', 'CRASH'],
     ['shape HEADER spec line dropped', () => lines().filter((l) => l !== specLine), 2, NVS, '0 HEADER spec lines (want 1)'],

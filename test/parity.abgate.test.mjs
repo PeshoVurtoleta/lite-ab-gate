@@ -139,8 +139,11 @@ function toolLog(laneSha) {
     const raw = new Array(K).fill('1.0000').join(',');
     const out = ['HEADER rung=ALL TIMED node v26.8.2 arch x64 v8 14.6 cpu Synthetic K=' + K + ' C=3 inject=null',
         'HEADER spec c33 lane-file /x/gate.mjs lane-sha256=' + laneSha + ' transform=k.js:identity | tool /x/ABGate.js sha256 00000000',
-        'PROV start 2026-11-25T10:00:00.000Z load 1.00 1.00 1.00 busy-node [] quiet-lock none'];
+        'HEADER frozen k.js /x/frozen/k.js sha256 00000000 ok; live not bound (frozen only)',   // FX-4 (C-73)
+        'PROV start 2026-11-25T10:00:00.000Z load 1.00 1.00 1.00 busy-node [] quiet-lock none',
+        'CONTROL gc-window: empty clean; forced gc flips major (1) -- ok'];
     for (const id of IDS) {
+        out.push('SETTLE lane=' + id + ' passes=1 pass-bytes=0 settled=yes', 'WINDOW lane=' + id + ' tool-bytes=0 scavenges=0');
         out.push('RESULT lane=' + id + (GATED[id] ? ' (gated)' : ' (reported)') + ' A=1.00[1.00..1.00] B=1.00[1.00..1.00] ns/op B/A=1.000[0.990..1.010] word=WITHIN' +
             ' B-A=0.00[0.00..0.00]ns aa=1.000[0.990..1.010] slow=2.000[1.900..2.100] ab=n/a B/AB=n/a wordAB=n/a bop=A:0.0000,B:0.0000,AA:0.0000,SLOW:0.0000 win=64 reps=A:1,B:1 spin=8 warm=1');
         out.push('RAW lane=' + id + ' B/A=' + raw + ' AA=' + raw + ' SLOW=' + raw);

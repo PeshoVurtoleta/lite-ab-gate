@@ -30,11 +30,15 @@ function makeLog(o = {}) {
     const out = [
         o.head ?? 'HEADER rung=ALL TIMED node v26.8.2 arch arm64 v8 14.6 cpu Synthetic K=' + K + ' C=' + C + ' ops=64,64,64,64 minWindow=8,8,8,8 inject=null',
         o.spec ?? 'HEADER spec test lane-file /tmp/g.mjs lane-sha256=' + SHA + ' transform=k.js:identity | tool /tmp/ABGate.js sha256 1d4d4255',
+        // FX-4 (C-73): the producer's HEADER frozen line (one per spec transform= entry), then PROV start, then CONTROL
+        ...(o.frozen ?? ['HEADER frozen k.js /tmp/frozen/k.js sha256 abababab ok; live not bound (frozen only)']),
         o.provS ?? PROV('start', T_START),
+        ...(o.control ?? ['CONTROL gc-window: empty clean; forced gc flips major (1) -- ok']),
     ];
     for (const id of IDS) {
         const p = (o.patch && o.patch[id]) || {};
         const k = o.k ?? K;
+        out.push(...(p.settle ?? ['SETTLE lane=' + id + ' passes=1 pass-bytes=0 settled=yes']), ...(p.window ?? ['WINDOW lane=' + id + ' tool-bytes=0 scavenges=0']));
         out.push(p.res ?? ('RESULT lane=' + id + (GATED[id] ? ' (gated)' : ' (reported)') +
             ' A=' + (p.A ?? '1.00[1.00..1.00]') + ' B=' + (p.B ?? '1.00[1.00..1.00]') + ' ns/op' +
             ' B/A=' + (p.ba ?? WITHIN) + ' word=' + (p.word ?? 'WITHIN') +
@@ -45,6 +49,10 @@ function makeLog(o = {}) {
             ' warm=1' + (p.tail ?? '')));
         out.push(p.raw ?? ('RAW lane=' + id + ' B/A=' + rawK('1.0000', k) + ' AA=' + rawK('1.0000', k) + ' SLOW=' + rawK('2.0000', k)));
         out.push(p.warmLine ?? ('WARM lane=' + id + ' round 0 (discarded, not in any median) A/A=1.0000 B/A=1.0000 AA/A=1.0000 SLOW/A=2.0000'));
+        // VOIDXCHK (C-83): a well-formed RESULT VOID tail gets its matching VOID <KIND> lines (same text, same order), after WARM
+        const tm = /^ VOID=\[(.+)\]$/.exec(p.tail ?? '');
+        if (tm !== null && p.voids === undefined) for (const t of tm[1].split('; ')) out.push('VOID ' + t.split(' ')[0] + ' lane=' + id + ': ' + t);
+        if (p.voids !== undefined) out.push(...p.voids);
     }
     out.push(o.provE ?? PROV('end', T_END));
     if (o.extra) out.push(...o.extra);
@@ -116,7 +124,7 @@ test('A1 N8a {...SPEC(),K:1,C:1} with a K=1 head + 1-value RAW, text (judge spec
 // ---- text-killer rows (law 4: a code-only row cannot see a reason swap or a masked branch) ----------------------------------
 // each VOID line sits BEFORE PROV end, where the tool prints it, so the PROV-order rule cannot mask the VOID-line grammar branches.
 test('X3a (preVoid in laneStateG) gated x:w tail ` VOID=[LOW-WORK bop=x]` + its VOID line reads the exact not-clean text', () => {
-    const v = verdictOf(SPEC(), beforeEnd('VOID LOW-WORK lane=x:w: LOW-WORK bop=x', { patch: { 'x:w': { tail: ' VOID=[LOW-WORK bop=x]' } } }));
+    const v = verdictOf(SPEC(), beforeEnd('VOID LOW-WORK lane=x:w: LOW-WORK bop=x', { patch: { 'x:w': { tail: ' VOID=[LOW-WORK bop=x]', voids: [] } } }));   // voids: [] = the beforeEnd line below is its VOID line (VOIDXCHK)
     assert.equal(v.code, 2, v.text);
     assert.ok(v.text.startsWith('VERDICT NO VERDICT (gated lane not clean) not-clean=[x:w VOID(LOW-WORK) + VOID-line(LOW-WORK)] gated-clean=0/1'), v.text);
     assert.ok(!v.text.includes('(run shape)'), v.text);
@@ -190,7 +198,8 @@ test('A3 win=01 reads 2', () => { const v = judge({ patch: { 'x:w': { win: '01' 
 test('A3 reps A:4,B:4 reads 0 (canonical control for the leading-zero row)', () => { const v = judge({ patch: { 'x:w': { reps: 'A:4,B:4' } } }); assert.equal(v.code, 0, v.text); });
 test('A3 reps A:4,B:04 reads 2', () => { const v = judge({ patch: { 'x:w': { reps: 'A:4,B:04' } } }); assert.equal(v.code, 2, v.text); });
 test('A3 minimal valid `VOID NOT-TF lane=x:w: N` (before PROV end, as the tool prints it) reads 2 (gated lane not clean), never (run shape)', () => {
-    const v = verdictOf(SPEC(), beforeEnd('VOID NOT-TF lane=x:w: N'));
+    // the tool prints 'VOID ' + text.split(' ')[0] + ' lane=<id>: ' + text, so the text starts with its kind; the RESULT tail carries the same item (VOIDXCHK)
+    const v = verdictOf(SPEC(), beforeEnd('VOID NOT-TF lane=x:w: NOT-TF N', { patch: { 'x:w': { tail: ' VOID=[NOT-TF N]', voids: [] } } }));
     assert.equal(v.code, 2, v.text);
     assert.ok(v.text.includes('(gated lane not clean)'), v.text);
     assert.ok(!v.text.includes('(run shape)'), v.text);

@@ -31,11 +31,15 @@ function makeLog(o = {}) {
     const out = [
         o.head ?? 'HEADER rung=ALL TIMED node v26.8.2 arch arm64 v8 14.6 cpu Synthetic K=' + K + ' C=' + C + ' ops=64,64,64,64 minWindow=8,8,8,8 inject=null',
         o.spec ?? 'HEADER spec test lane-file /tmp/g.mjs lane-sha256=' + SHA + ' transform=k.js:identity | tool /tmp/ABGate.js sha256 1d4d4255',
+        // FX-4 (C-73): the producer's HEADER frozen line (one per spec transform= entry), then PROV start, then CONTROL
+        ...(o.frozen ?? ['HEADER frozen k.js /tmp/frozen/k.js sha256 abababab ok; live not bound (frozen only)']),
         o.provS ?? PROV('start', T_START),
+        ...(o.control ?? ['CONTROL gc-window: empty clean; forced gc flips major (1) -- ok']),
     ];
     for (const id of IDS) {
         const p = (o.patch && o.patch[id]) || {};
         const k = o.k ?? K;
+        out.push(...(p.settle ?? ['SETTLE lane=' + id + ' passes=1 pass-bytes=0 settled=yes']), ...(p.window ?? ['WINDOW lane=' + id + ' tool-bytes=0 scavenges=0']));
         out.push(p.res ?? ('RESULT lane=' + id + (GATED[id] ? ' (gated)' : ' (reported)') +
             ' A=' + (p.A ?? '1.00[1.00..1.00]') + ' B=' + (p.B ?? '1.00[1.00..1.00]') + ' ns/op' +
             ' B/A=' + (p.ba ?? WITHIN) + ' word=' + (p.word ?? 'WITHIN') +
@@ -46,6 +50,10 @@ function makeLog(o = {}) {
             ' warm=1' + (p.tail ?? '')));
         out.push(p.raw ?? ('RAW lane=' + id + ' B/A=' + rawK('1.0000', k) + ' AA=' + rawK('1.0000', k) + ' SLOW=' + rawK('2.0000', k)));
         out.push(p.warmLine ?? ('WARM lane=' + id + ' round 0 (discarded, not in any median) A/A=1.0000 B/A=1.0000 AA/A=1.0000 SLOW/A=2.0000'));
+        // VOIDXCHK (C-83): a well-formed RESULT VOID tail gets its matching VOID <KIND> lines (same text, same order), after WARM
+        const tm = /^ VOID=\[(.+)\]$/.exec(p.tail ?? '');
+        if (tm !== null && p.voids === undefined) for (const t of tm[1].split('; ')) out.push('VOID ' + t.split(' ')[0] + ' lane=' + id + ': ' + t);
+        if (p.voids !== undefined) out.push(...p.voids);
     }
     out.push(o.provE ?? PROV('end', T_END));
     if (o.extra) out.push(...o.extra);

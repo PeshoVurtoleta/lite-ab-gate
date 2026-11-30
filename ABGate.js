@@ -1017,7 +1017,16 @@ const RESULT_NUMS = Object.freeze([['A', '', ['A']], ['B', '', ['B']], ['B/A', '
 // must print before PROV end (STOP / CRASH / REPORTED / VERDICT may follow it: harnessControls STOPs after PROV end)
 const VOID_ITEM_RE = /^[A-Z][A-Z0-9-]* \S/;
 const VOID_LINE_RE = /^VOID [A-Z][A-Z0-9-]* lane=(\S+): \S/;
-const JUDGED_HEADS = Object.freeze(['HEADER rung=', 'HEADER spec ', 'PROV start ', 'RESULT ', 'WARM ', 'RAW ', 'VOID ']);
+const JUDGED_HEADS = Object.freeze(['HEADER rung=', 'HEADER spec ', 'PROV start ', 'RESULT ', 'WARM ', 'RAW ', 'VOID ', 'HEADER frozen ', 'CONTROL ', 'SETTLE ', 'WINDOW ']);
+// FX-4 (C-73, C-84): the producer's HEADER frozen / CONTROL gc-window / SETTLE / WINDOW lines as runGate, gcControl and
+// runLane print them (written here from those prints, never shared with them); integers canonical (0 | -?[1-9]\d*), so a
+// NaN, 1.5 or 01 reading is unparsed
+const INT_RE = /^(?:0|-?[1-9]\d*)$/;
+const SETTLE_RE = /^passes=([1-3]) pass-bytes=(\S+) settled=(yes|no)$/;
+const SETTLE_SKIP = 'skipped (AB_GATE_INJECT=no-settle)';
+const WINDOW_RE = /^tool-bytes=(0|-?[1-9]\d*) scavenges=(?:0|[1-9]\d*)$/;
+const CONTROL_RE = /^CONTROL gc-window: empty clean; forced gc flips major \([1-9]\d*\) -- ok$/;
+const FROZEN_RE = /^HEADER frozen \S+ \S.* sha256 [0-9a-f]{8} ok; (?:live not bound \(frozen only\)|live \S.* byte-identical -- ok \(AB-G2\))$/;
 function judgeFail(msg) { throw new Error('judgeSpec: ' + msg); }
 const isPlain = (o) => o !== null && typeof o === 'object' && !Array.isArray(o) && (Object.getPrototypeOf(o) === Object.prototype || Object.getPrototypeOf(o) === null) && Object.getOwnPropertySymbols(o).length === 0;
 /** judgeSpec({ laneIds, gated, shape?, K?, C?, run?, laneSha, dialect? }) -> a frozen judging spec. Throws an Error naming
@@ -1119,11 +1128,14 @@ function wordG(s) {
     if (s.med < AA_LO && s.q3 < 1) return 'FASTER';
     return 'WITHIN';
 }
-function laneStateG(tool, id, line, voidKinds) {
+function laneStateG(tool, id, line, voidKinds, winBytes) {
+    // winBytes (TOOL only, FX-4 Q-FX4-WINBYTES (a)): lane id -> its parsed WINDOW tool-bytes text (windowShape); != '0' is
+    // a lane label, as bop / ALLOC (a gated lane reads NO VERDICT, a reported one NOT-CLEAN, C-15). Legacy dialect: empty.
     const why = [];
     const vt = line.indexOf(' VOID=[');
     if (vt >= 0) why.push('VOID(' + line.slice(vt + 7).split('; ').map((v) => v.split(/[\s\]]/)[0]).join(',') + ')');
     if (voidKinds.has(id)) why.push('VOID-line(' + voidKinds.get(id).join(',') + ')');
+    if (winBytes.has(id) && winBytes.get(id) !== '0') why.push('WINDOW tool-bytes=' + winBytes.get(id) + ' != 0 (C-73)');
     if (tool) line = preVoid(line);   // M12: every field below reads the text before the VOID tail (the legacy dialect: the whole line)
     const ratio = stat3(field(line, 'B/A'));
     const printed = field(line, 'word');
@@ -1337,6 +1349,101 @@ function warmShape(sp, lines, res, shape) {
         }
     }
 }
+/** TOOL only, FX-4 (C-73, C-84): one SETTLE and one WINDOW line per spec lane (a SETTLE / WINDOW line on any other lane,
+ *  a 'SETTLE ' / 'WINDOW ' line off the lane=<id> head, or one before the single PROV start is run shape, Q-FX4-STRAY);
+ *  SETTLE reads passes=<1..3> pass-bytes=<n integers> settled=yes|no, settled=yes iff only the last value is '0' and
+ *  settled=no iff passes=3 and no value is '0' (Q-FX4-SETTLEOK), settled=no only beside that lane's VOID TIER-SETTLE
+ *  line, `skipped (AB_GATE_INJECT=no-settle)` only with HEADER inject=no-settle (`inj`, null when the HEADER is
+ *  unparsed); WINDOW reads tool-bytes=<int> scavenges=<int >= 0>; exactly one CONTROL gc-window ok line and no other
+ *  CONTROL line; each HEADER frozen line well formed, one per HEADER spec transform= entry (a name repeated inside
+ *  transform= is refused) and none for another name (checked only when transform= parses). Appends run-shape reasons to
+ *  `shape`; -> lane id -> its parsed WINDOW tool-bytes text (laneStateG's Q-FX4-WINBYTES (a) label). */
+function windowShape(sp, lines, res, inj, shape) {
+    const ids = sp.laneIds;
+    const settle = new Map(), win = new Map(), unknown = [], vk = new Map(), swBad = [];
+    for (const l of lines) {
+        const m = /^(SETTLE|WINDOW) lane=(\S+)(?: |$)/.exec(l);
+        // C-84 Q-FX4-STRAY (a), M11's VOID-line precedent: a 'SETTLE ' / 'WINDOW ' line off the lane=<id> head is run shape
+        if (m === null && (l.startsWith('SETTLE ') || l.startsWith('WINDOW '))) swBad.push(JSON.stringify(l.slice(0, 120)));
+        if (m !== null) {
+            if (!ids.includes(m[2])) unknown.push(m[1] + ' ' + m[2]);
+            else { const by = m[1] === 'SETTLE' ? settle : win; if (by.has(m[2])) by.get(m[2]).push(l); else by.set(m[2], [l]); }
+        }
+        const v = VOID_LINE_RE.exec(l);
+        if (v !== null) { if (!vk.has(v[1])) vk.set(v[1], []); vk.get(v[1]).push(l.slice(5, l.indexOf(' ', 5))); }
+    }
+    if (swBad.length > 0) shape.push(swBad.length + ' SETTLE / WINDOW line(s) off grammar ' + swBad.join(',') + ' (C-84 Q-FX4-STRAY: want SETTLE lane=<id> <text> / WINDOW lane=<id> <text>)');
+    const ps = lines.filter((l) => l.startsWith('PROV start '));
+    if (ps.length === 1) {
+        const early = lines.slice(0, lines.indexOf(ps[0])).filter((l) => l.startsWith('SETTLE ') || l.startsWith('WINDOW '));
+        if (early.length > 0) shape.push(early.length + ' SETTLE / WINDOW line(s) before PROV start (first ' + JSON.stringify(early[0].slice(0, 60)) + '; C-84 Q-FX4-STRAY: the tool prints them after PROV start)');
+    }
+    if (unknown.length > 0) shape.push('SETTLE / WINDOW for unknown lane(s) ' + unknown.join(','));
+    const wantOne = (by, what) => {
+        const off = ids.filter((id) => !by.has(id) || by.get(id).length !== 1);
+        if (off.length > 0) shape.push(what + ' lines per lane not 1 for ' + off.map((id) => id + ':' + (by.has(id) ? by.get(id).length : 0)).join(',') + ' (C-73)');
+    };
+    wantOne(settle, 'SETTLE');
+    wantOne(win, 'WINDOW');
+    const winBytes = new Map();
+    for (const id of ids) {
+        if (settle.has(id) && settle.get(id).length === 1) {
+            const t = settle.get(id)[0].slice(('SETTLE lane=' + id + ' ').length), sm = SETTLE_RE.exec(t);
+            if (t === SETTLE_SKIP) { if (inj !== 'no-settle') shape.push('SETTLE lane=' + id + ' skipped with inject=' + inj + ' (C-73: skipped only with inject=no-settle)'); }
+            else if (sm === null || !sm[2].split(',').every((b) => INT_RE.test(b))) shape.push('SETTLE lane=' + id + ' line unparsed (C-73: want passes=<n> pass-bytes=<int>[,<int>..] settled=yes|no, or skipped (AB_GATE_INJECT=no-settle))');
+            else {
+                const pb = sm[2].split(','), nb = pb.length;
+                if (String(nb) !== sm[1]) shape.push('SETTLE lane=' + id + ' pass-bytes holds ' + nb + ' values (want passes=' + sm[1] + ', C-73)');
+                // C-84 Q-FX4-SETTLEOK (a): tierSettle stops at the first pass reading exactly 0 (String(0) and String(-0)
+                // both print '0'), so the texts are compared, never Number()
+                const agree = sm[3] === 'yes' ? pb[nb - 1] === '0' && !pb.slice(0, -1).includes('0') : sm[1] === '3' && !pb.includes('0');
+                if (!agree) shape.push('SETTLE lane=' + id + ' settled=' + sm[3] + ' contradicts pass-bytes ' + sm[2] + ' (C-73: settled=yes iff only the last pass reads 0; settled=no iff 3 passes, none 0)');
+                if (sm[3] === 'no' && !(vk.has(id) && vk.get(id).includes('TIER-SETTLE'))) shape.push('SETTLE lane=' + id + ' settled=no without VOID TIER-SETTLE (C-73)');
+            }
+        }
+        if (win.has(id) && win.get(id).length === 1) {
+            const wm = WINDOW_RE.exec(win.get(id)[0].slice(('WINDOW lane=' + id + ' ').length));
+            if (wm === null) shape.push('WINDOW lane=' + id + ' line unparsed (C-73: want tool-bytes=<int> scavenges=<int>)');
+            else winBytes.set(id, wm[1]);
+        }
+    }
+    const ctl = lines.filter((l) => l.startsWith('CONTROL ')), ctlOk = ctl.filter((l) => CONTROL_RE.test(l)).length;
+    if (ctlOk !== 1 || ctl.length !== ctlOk) shape.push(ctlOk + ' CONTROL gc-window ok lines (want 1, C-73)' + (ctl.length !== ctlOk ? ' and ' + (ctl.length - ctlOk) + ' other CONTROL line(s)' : ''));
+    const fz = lines.filter((l) => l.startsWith('HEADER frozen ')), fzName = (l) => l.slice(14).split(' ')[0];
+    for (const l of fz) if (!FROZEN_RE.test(l)) shape.push('HEADER frozen ' + fzName(l) + ' line unparsed (C-73)');
+    const specs = lines.filter((l) => l.startsWith('HEADER spec ')), tr = specs.length === 1 ? field(specs[0], 'transform') : null;
+    if (tr !== null && TR_RE.test(tr)) {
+        const names = tr.split(',').map((e) => e.slice(0, e.indexOf(':')));
+        const off = names.filter((n, j) => names.indexOf(n) !== j || fz.filter((l) => fzName(l) === n).length !== 1);
+        if (off.length > 0) shape.push('HEADER frozen lines per frozen entry not 1 for ' + off.map((n) => n + ':' + fz.filter((l) => fzName(l) === n).length).join(',') + ' (C-73: one per HEADER spec transform= entry)');
+        for (const l of fz) if (!names.includes(fzName(l))) shape.push('HEADER frozen ' + fzName(l) + ' not a HEADER spec transform= entry (C-73)');
+    }
+    return winBytes;
+}
+/** TOOL only, FX-4 VOIDXCHK (C-83 Q-FX3-VOIDXCHK (a)): per spec lane with one RESULT line whose VOID tail parses (an
+ *  unparsed tail is warmShape's C-56 reason), the tail items equal the texts of that lane's VOID lines, one per item, in
+ *  log order (no tail = no VOID line); every well-formed VOID line's kind is its text's first word (runLane prints
+ *  'VOID ' + v.split(' ')[0] + ' lane=<id>: ' + v). Appends run-shape reasons to `shape`. */
+function voidXchk(sp, lines, res, shape) {
+    const vt = new Map(), kindBad = [];
+    for (const l of lines) {
+        const m = VOID_LINE_RE.exec(l);
+        if (m === null) continue;
+        const k = l.slice(5, l.indexOf(' ', 5)), t = l.slice(13 + k.length + m[1].length);
+        if (!vt.has(m[1])) vt.set(m[1], []);
+        vt.get(m[1]).push(t);
+        if (t.split(' ')[0] !== k) kindBad.push('VOID ' + k + ' lane=' + m[1]);
+    }
+    for (const id of sp.laneIds) {
+        if (!res.has(id) || res.get(id).length !== 1) continue;
+        const rL = res.get(id)[0], i = rL.indexOf(' VOID=[');
+        const tail = i < 0 ? '' : rL.endsWith(']') && rL.indexOf(' VOID=[', i + 1) < 0 ? rL.slice(i + 7, -1) : null;
+        if (tail === null) continue;
+        const items = tail === '' ? [] : tail.split('; '), got = vt.has(id) ? vt.get(id) : [];
+        if (items.length !== got.length || items.some((x, j) => x !== got[j])) shape.push('RESULT lane=' + id + ' VOID tail [' + items.join('; ') + '] != its VOID lines [' + got.join('; ') + '] (C-83 Q-FX3-VOIDXCHK: one VOID <KIND> line per tail item, same text, same order)');
+    }
+    for (const b of kindBad) shape.push(b + ' kind is not its text\'s first word (C-83)');
+}
 const laneTxt = (s) => s.id + ' ' + s.word + ' ' + fmtS(s.ratio, 3);
 /** verdictOf(spec, lines) -> { code: 0 PASS | 2 NO VERDICT | 3 FINDING, reported, text } (pure). spec: a judgeSpec
  *  result; a spec object that is not (empty gated, a tool-dialect laneSha that is not 64 hex, an unknown dialect) reads
@@ -1344,7 +1451,14 @@ const laneTxt = (s) => s.id + ' ' + s.word + ' ' + fmtS(s.ratio, 3);
  *  it: <msg>'); the log is then judged with that judgeSpec result only, never the caller's object. TOOL dialect (FX-3,
  *  C-83): a VOID line off 'VOID <KIND> lane=<id>: <text>' or on a lane not in the spec, a HEADER cpu holding K= / inject=,
  *  PROV end before PROV start, a HEADER rung= / HEADER spec / PROV start / RESULT / WARM / RAW / VOID line after PROV end,
- *  and a line holding a CR are run shape. A non-object spec or a non-array lines throws a TypeError. */
+ *  and a line holding a CR are run shape. FX-4 (C-73, C-84, TOOL dialect): not one SETTLE + one WINDOW line per lane or
+ *  either unparsed, a SETTLE / WINDOW line off its lane=<id> head or before PROV start, a settled= word its pass-bytes
+ *  contradict, settled=no without VOID TIER-SETTLE, skipped without inject=no-settle, not one CONTROL gc-window ok
+ *  line, not one HEADER frozen line per HEADER spec transform= entry (or one for another name, or unparsed), a HEADER
+ *  frozen / CONTROL / SETTLE / WINDOW line after PROV end, and (VOIDXCHK, C-83) a RESULT VOID tail that is not its lane's
+ *  VOID line texts in order or a VOID line whose kind is not its text's first word are run shape; a WINDOW tool-bytes
+ *  other than 0 is a lane label (`WINDOW tool-bytes=<n> != 0 (C-73)`: a gated lane not clean, a reported one NOT-CLEAN).
+ *  A non-object spec or a non-array lines throws a TypeError. */
 export function verdictOf(sp, lines) {
     if (sp === null || typeof sp !== 'object') throw new TypeError('verdictOf: spec must be a judgeSpec() result');
     if (!Array.isArray(lines)) throw new TypeError('verdictOf: lines must be an array of strings');
@@ -1354,7 +1468,7 @@ export function verdictOf(sp, lines) {
     const tool = ownDialect(sp) === undefined, laneSha = ownLaneSha(sp);
     const ids = sp.laneIds;
     const shape = [];
-    let cpu = '?', arch = 'not printed', nodeV = '?';
+    let cpu = '?', arch = 'not printed', nodeV = '?', hInj = null;
     const heads = lines.filter((l) => l.startsWith('HEADER rung='));
     if (heads.length !== 1) shape.push(heads.length + ' HEADER rung= lines (want 1)');
     else {
@@ -1368,6 +1482,7 @@ export function verdictOf(sp, lines) {
             if (m[8] !== String(sp.C)) shape.push('C=' + m[8] + ' (want ' + sp.C + ')');
             sp.shape.forEach(([k, want], i) => { if (m[9 + i] !== want) shape.push(k + '=' + m[9 + i] + ' (want ' + want + ')'); });
             const inj = m[9 + sp.shape.length];
+            hInj = inj;
             if (inj !== 'null') shape.push('inject=' + inj + ' (want null)');
             if (tool && m[4] === undefined) shape.push('HEADER arch missing (the tool prints arch <process.arch>)');
             // M14-light (TOOL only): cpu is the greedy text before the last K=; a K= / inject= inside it is a second field set
@@ -1412,6 +1527,7 @@ export function verdictOf(sp, lines) {
     if (missing.length > 0) shape.push('no RESULT for ' + missing.length + ' lane(s) ' + missing.join(','));
     if (dup.length > 0) shape.push('several RESULT lines for ' + dup.join(','));
     if (tool) warmShape(sp, lines, res, shape);
+    let winBytes = new Map();   // FX-4: stays empty in the legacy dialect (C-9 / C-27)
     if (tool) {
         // M11 (C-83): every VOID line reads VOID <KIND> lane=<id>: <text> on a spec lane (the RESULT tail vs VOID line
         // cross-check is FX-4's, Q-FX3-VOIDXCHK (a))
@@ -1435,9 +1551,12 @@ export function verdictOf(sp, lines) {
         }
         const nCR = lines.filter((l) => l.includes('\r')).length;
         if (nCR > 0) shape.push(nCR + ' line(s) hold a CR (the tool prints LF)');
+        // FX-4 (C-73, C-84): the SETTLE / WINDOW / CONTROL / HEADER frozen lines, then VOIDXCHK (C-83); their reasons come last
+        winBytes = windowShape(sp, lines, res, hInj, shape);
+        voidXchk(sp, lines, res, shape);
     }
     const st = new Map();
-    for (const id of ids) if (res.has(id) && res.get(id).length === 1) st.set(id, laneStateG(tool, id, res.get(id)[0], voidKinds));
+    for (const id of ids) if (res.has(id) && res.get(id).length === 1) st.set(id, laneStateG(tool, id, res.get(id)[0], voidKinds, winBytes));
     const gatedIds = Object.keys(sp.gated);
     const isG = (id) => Object.hasOwn(sp.gated, id);
     const wrong = gatedIds.filter((id) => st.has(id) && st.get(id).clean && st.get(id).word !== sp.gated[id]);
@@ -1556,6 +1675,10 @@ function synthLog(sp, name, frozenNames) {
     const specLine = 'HEADER spec ' + name + ' lane-file synthetic lane-sha256=' + sp.laneSha + ' transform=' + frozenNames.map((n) => n + ':edited').join(',') + ' | tool synthetic';
     const prov = (tag) => 'PROV ' + tag + ' 2026-01-01T00:00:00.000Z load 0.00 0.00 0.00 busy-node [] quiet-lock synthetic';
     const provS = prov('start'), provE = prov('end');
+    // FX-4 (C-73): the producer's lines in its order -- HEADER frozen per frozen name after HEADER spec, CONTROL after PROV
+    // start, SETTLE + WINDOW before each RESULT (a patch may set settle / window: the text after 'SETTLE lane=<id> ')
+    const frozenLines = frozenNames.map((n) => 'HEADER frozen ' + n + ' synthetic sha256 00000000 ok; live not bound (frozen only)');
+    const control = 'CONTROL gc-window: empty clean; forced gc flips major (1) -- ok';
     const res = (id, o) => 'RESULT lane=' + id + (isG(id) ? ' (gated)' : ' (reported)') + ' A=1.00[1.00..1.00] B=1.00[1.00..1.00] ns/op B/A=' + (o.ba ?? RAT[o.w]) + ' word=' + (o.word ?? o.w) +
         ' B-A=0.00[0.00..0.00]ns aa=' + (o.aa ?? '1.000[0.990..1.010]') + ' slow=' + (o.slow ?? '2.000[1.900..2.100]') + ' ab=' + (o.ab ?? 'n/a') + ' B/AB=' + (o.bab ?? 'n/a') + ' wordAB=' + (o.wab ?? 'n/a') +
         ' bop=' + (o.bop ?? BOP4) + ' win=1 reps=' + (o.reps ?? 'A:1,B:1') + ' spin=1' + (o.warm ?? ' warm=1') + (o.tail ?? '');
@@ -1564,11 +1687,11 @@ function synthLog(sp, name, frozenNames) {
     const repsDiffer = (o) => { const m = /^A:(\d+),B:(\d+)(?:,AB:(\d+))?$/.exec(o.reps ?? ''); return m !== null && Number(m[1]) !== Number(m[2]); };
     const laneLines = (id, o) => {
         const r = rawOf(o.rawN ?? sp.K), ab = repsDiffer(o);
-        return [res(id, o), 'RAW lane=' + id + ' B/A=' + r + ' AA=' + r + ' SLOW=' + r + (ab ? ' AB=' + r : ''),
+        return ['SETTLE lane=' + id + ' ' + (o.settle ?? 'passes=1 pass-bytes=0 settled=yes'), 'WINDOW lane=' + id + ' ' + (o.window ?? 'tool-bytes=0 scavenges=0'), res(id, o), 'RAW lane=' + id + ' B/A=' + r + ' AA=' + r + ' SLOW=' + r + (ab ? ' AB=' + r : ''),
             'WARM lane=' + id + ' round 0 (discarded, not in any median) A/A=1.0000 B/A=1.0000 AA/A=1.0000 SLOW/A=2.0000' + (ab ? ' AB/A=1.0000' : '')];
     };
-    const lines = (patch = {}) => [head, specLine, provS, ...ids.flatMap((id) => laneLines(id, { w: want(id), ...(patch[id] || {}) })), provE];
-    return { RAT, BOP4, want, head, specLine, provS, provE, res, lines };
+    const lines = (patch = {}) => [head, specLine, ...frozenLines, provS, control, ...ids.flatMap((id) => laneLines(id, { w: want(id), ...(patch[id] || {}) })), provE];
+    return { RAT, BOP4, want, head, specLine, frozenLines, provS, control, provE, res, lines };
 }
 /** J2 (TASK 3): the TOOL-OWNED judging spec of the untimed judge rows: x:f gated FASTER, x:s gated SLOWER, x:w gated
  *  WITHIN, x:r REPORTED, built by judgeSpec in the tool dialect (laneSha required, C-33). K / C are the consumer's
@@ -1590,7 +1713,8 @@ function judgeRows(sp) {
     const g0 = gatedIds[0], gN = gatedIds[gatedIds.length - 1];
     const flip = sp.gated[g0] === 'SLOWER' ? 'WITHIN' : 'SLOWER';
     const NVS = 'VERDICT NO VERDICT (run shape)', NVG = 'VERDICT NO VERDICT (gated lane not clean)';
-    const voidLine = (ls) => { const c = ls.slice(); c.splice(c.length - 1, 0, 'VOID NOT-TF lane=' + gN + ': NOT-TF A#1'); return c; };
+    // FX-4 VOIDXCHK (C-83): a VOID line on gN before PROV end, beside the same RESULT tail item (rows (a) / (b) / (j))
+    const voidLine = (ls, v = 'NOT-TF A#1') => { const c = ls.slice(); c.splice(c.length - 1, 0, 'VOID ' + v.split(' ')[0] + ' lane=' + gN + ': ' + v); return c; };
     const edit = (ls, from, to) => ls.map((l) => (l === head ? l.replace(from, to) : l));
     const swap = (ls, line, from, to) => ls.map((l) => (l === line ? l.replace(from, to) : l));
     const wN = want(gN);
@@ -1606,15 +1730,15 @@ function judgeRows(sp) {
         ['judge FINDING (' + g0 + ' clean ' + flip + ')', lines({ [g0]: { w: flip } }), 3, 'VERDICT FINDING wrong-gated=[' + g0 + ' ' + flip, null],
         ['judge NO VERDICT (' + gN + ' A/A 1.080)', lines(P({ aa: '1.080[1.070..1.090]' })), 2, NVG + ' not-clean=[' + gN + ' aa 1.080', null],
         // (a)-(h): one gated lane not clean, each through the check it names; (j) FINDING wins over VOID (AB-G1)
-        ['judge (a) VOID NOT-TF line on ' + gN, voidLine(lines()), 2, NVG, gN + ' VOID-line(NOT-TF)'],
-        ['judge (b) VOID=[GC-WINDOW] tag on ' + gN, lines(P({ tail: ' VOID=[GC-WINDOW major 1]' })), 2, NVG, gN + ' VOID(GC-WINDOW)'],
+        ['judge (a) VOID NOT-TF line on ' + gN, voidLine(lines(P({ tail: ' VOID=[NOT-TF A#1]' }))), 2, NVG, gN + ' VOID(NOT-TF) + VOID-line(NOT-TF)'],
+        ['judge (b) VOID=[GC-WINDOW] tag on ' + gN, voidLine(lines(P({ tail: ' VOID=[GC-WINDOW major 1]' })), 'GC-WINDOW major 1'), 2, NVG, gN + ' VOID(GC-WINDOW)'],
         ['judge (c) PROV end dropped', lines().slice(0, -1), 2, NVS, '0 PROV end lines (want 1)'],
         ['judge (d) ' + gN + ' slow 1.200[1.150..1.250]', lines(P({ slow: '1.200[1.150..1.250]' })), 2, NVG, gN + ' slow 1.200[1.150..1.250] not med'],
         ['judge (e) ' + gN + ' bop B:0.0200', lines(P({ bop: 'A:0.0000,B:0.0200,AA:0.0000,SLOW:0.0000' })), 2, NVG, gN + ' bop A:0.0000,B:0.0200'],
         ['judge (f) ' + gN + ' slow q1 1.050', lines(P({ slow: '2.000[1.050..2.100]' })), 2, NVG, gN + ' slow 2.000[1.050..2.100] not med'],
         ['judge (g) ' + gN + ' B/A q3 NaN', lines(P({ ba: RAT[wN].replace(/\.\.[^\]]*\]$/, '..NaN]') })), 2, NVS, 'RESULT lane=' + gN + ' B/A=' + RAT[wN].replace(/\.\.[^\]]*\]$/, '..NaN]') + ' off grammar (C-54'],
         ['judge (h) ' + gN + ' printed word ' + other + ', numbers kept', lines(P({ word: other })), 2, NVS, 'RESULT lane=' + gN + ' printed word=' + other + ' but B/A reads ' + wN + ' (C-54'],
-        ['judge (j) FINDING ' + g0 + ' + VOID NOT-TF line on ' + gN, voidLine(lines({ [g0]: { w: flip } })), 3, 'VERDICT FINDING wrong-gated=[' + g0 + ' ' + flip, gN + ' VOID-line(NOT-TF)'],
+        ['judge (j) FINDING ' + g0 + ' + VOID NOT-TF line on ' + gN, voidLine(lines({ [g0]: { w: flip }, [gN]: { tail: ' VOID=[NOT-TF A#1]' } })), 3, 'VERDICT FINDING wrong-gated=[' + g0 + ' ' + flip, gN + ' VOID(NOT-TF) + VOID-line(NOT-TF)'],
         // (i) run shape 12, each naming itself
         ['judge (i) K=7', edit(lines(), ' K=' + K + ' ', ' K=7 '), 2, NVS, 'K=7 (want ' + K + ')'],
         ['judge (i) K=' + (K + 1) + ' against the declared ' + K, edit(lines(), ' K=' + K + ' ', ' K=' + (K + 1) + ' '), 2, NVS, 'K=' + (K + 1) + ' (want ' + K + ')'],

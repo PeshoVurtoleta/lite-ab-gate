@@ -23,7 +23,7 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const SRC = readFileSync(join(ROOT, 'ABGate.js'), 'utf8');
 const DOC = JSON.parse(readFileSync(join(ROOT, 'test', 'mutants.json'), 'utf8'));
 const M = DOC.mutants;
-const ALLOWED = ['test/parity.abgate.test.mjs', 'test/judge.rows.test.mjs', 'test/judge.extra.test.mjs', 'test/selftest.untimed.test.mjs', 'test/settle.test.mjs', 'test/hotbody.parity.test.mjs', 'test/workfloor.test.mjs', 'test/teeth.test.mjs', 'test/producer.contract.test.mjs', 'test/judge.fx3.test.mjs'];
+const ALLOWED = ['test/parity.abgate.test.mjs', 'test/judge.rows.test.mjs', 'test/judge.extra.test.mjs', 'test/selftest.untimed.test.mjs', 'test/settle.test.mjs', 'test/hotbody.parity.test.mjs', 'test/workfloor.test.mjs', 'test/teeth.test.mjs', 'test/producer.contract.test.mjs', 'test/judge.fx3.test.mjs', 'test/judge.fx4.test.mjs'];
 const FIXTURES = ['ab-gate-7e0f9262', 'judge-lane', 'reproof', 'hotbody', 'timed-real', 'toy', 'workfloor', 'contract', 'golden'];   // reproof: judge.extra's real-log row (U5c review r1); hotbody: the A1 golden (U9E); timed-real: selftest.untimed's C-38 lines.json + surface.mjs (U8 B2); toy + workfloor: workfloor.test's toy gate variants + clock trap (WF1 B3); contract + golden: producer.contract's preload fixtures and its --verdict-file cli.log (FX-2)
 // plan-GB A3: 29 = 10 r0 FLIPS + 8 C-11 + 3 C-12 + 6 HEADER/PROV + the belt + a dialect leak; then the U5 reviewer
 // survivors (M14, M16, M17 x2, R2 x2) and the U6 runner check M2 (killer: selftest.untimed); C-34 (U5b, + the 2
@@ -43,8 +43,11 @@ const FIXTURES = ['ab-gate-7e0f9262', 'judge-lane', 'reproof', 'hotbody', 'timed
 // fx2-contract (loadSpec K / C plain reads, the selftest live read, foldBlind narrowed to field 0 / op 1; killer producer.contract);
 // FX-3 B2 (C-83): 7 finds re-anchored (C11a, M13, C11h, C50c, C54n, C56f, R4; same mutations) + 18 fx3-judge (preVoid laneStateG /
 // warmShape M12, win / spin regex + string reps M10, tail empty / kind + VOID-line grammar / lane M11, cpu / PROV order / PROV time
-// M14-light, CR, belt delegation M15; +5 review r1 (reps rr canonical, VOID item text, cpu inject=, JUDGED_HEADS RESULT, spec copy); killer test/judge.fx3.test.mjs, also added to B1-belt / R2b for its exact belt-text rows)
-const GROUPS = { 'r0-flip': 10, 'C-11': 8, 'C-12': 3, 'header-prov': 6, belt: 1, dialect: 1, 'u5-survivor': 6, 'u6-runner': 1, 'C-34': 8, 'C-42': 5, 'C-47': 11, 'C-50': 3, 'C-40': 7, 'C-41': 3, 'C-51': 12, 'u5b3-review': 3, 'C-54': 17, 'C-55': 3, 'C-56': 8, 'u5c-review': 6, 'C-48': 4, 'C-48-hoist': 1, 'C-59': 6, 'fx1-teeth': 11, 'fx2-contract': 29, 'fx3-judge': 18 };
+// M14-light, CR, belt delegation M15; +5 review r1 (reps rr canonical, VOID item text, cpu inject=, JUDGED_HEADS RESULT, spec copy); killer test/judge.fx3.test.mjs, also added to B1-belt / R2b for its exact belt-text rows);
+// FX-4A B2 (C-84 A44 / A45 / A46): + 41 fx4a-judge (windowShape SETTLEOK / STRAY / per-lane / grammar / CONTROL / HEADER frozen, voidXchk
+// order / count / kind, laneStateG WINDOW tool-bytes label, JUDGED_HEADS HEADER frozen / CONTROL / SETTLE / WINDOW; review r1: SETTLE_RE / WINDOW_RE /
+// CONTROL_RE / FROZEN_RE anchors and widths, TIER-SETTLE kind, VOIDXCHK item text); killer test/judge.fx4.test.mjs
+const GROUPS = { 'r0-flip': 10, 'C-11': 8, 'C-12': 3, 'header-prov': 6, belt: 1, dialect: 1, 'u5-survivor': 6, 'u6-runner': 1, 'C-34': 8, 'C-42': 5, 'C-47': 11, 'C-50': 3, 'C-40': 7, 'C-41': 3, 'C-51': 12, 'u5b3-review': 3, 'C-54': 17, 'C-55': 3, 'C-56': 8, 'u5c-review': 6, 'C-48': 4, 'C-48-hoist': 1, 'C-59': 6, 'fx1-teeth': 11, 'fx2-contract': 29, 'fx3-judge': 18, 'fx4a-judge': 41 };
 const CONCURRENCY = 4;
 
 const tmps = [];
@@ -109,7 +112,7 @@ function judgeKill(r, control) {
 }
 const mutate = (find, replace) => { const at = onceAt(SRC, find); return at < 0 ? null : SRC.slice(0, at) + replace + SRC.slice(at + find.length); };
 
-test('mutants.json: schema, unique ids, group counts (A3 29 + 6 U5 survivors + 1 U6 runner + 8 C-34 + 5 C-42 + 11 C-47 + 3 C-50 + 7 C-40 + 3 C-41 + 12 C-51 + 3 U5b3 review + 17 C-54 + 3 C-55 + 8 C-56 + 6 U5c review + 4 C-48 + 1 C-48 hoist + 6 C-59 + 11 fx1-teeth + 29 fx2-contract + 18 fx3-judge), every site exactly once', () => {
+test('mutants.json: schema, unique ids, group counts (A3 29 + 6 U5 survivors + 1 U6 runner + 8 C-34 + 5 C-42 + 11 C-47 + 3 C-50 + 7 C-40 + 3 C-41 + 12 C-51 + 3 U5b3 review + 17 C-54 + 3 C-55 + 8 C-56 + 6 U5c review + 4 C-48 + 1 C-48 hoist + 6 C-59 + 11 fx1-teeth + 29 fx2-contract + 18 fx3-judge + 41 fx4a-judge), every site exactly once', () => {
     assert.ok(Array.isArray(M), 'mutants must be an array');
     const ids = new Set();
     const groups = {};
@@ -131,7 +134,7 @@ test('mutants.json: schema, unique ids, group counts (A3 29 + 6 U5 survivors + 1
     assert.deepEqual(groups, GROUPS);
     const a3 = ['r0-flip', 'C-11', 'C-12', 'header-prov', 'belt', 'dialect'].reduce((s, g) => s + groups[g], 0);
     assert.equal(a3, 29, 'plan-GB A3 names 29 mutants');
-    assert.equal(M.length, 191);
+    assert.equal(M.length, 232);
 });
 
 describe('A3 mutants: each turns >= 1 row red (an assertion, same test count as the control); the control turns 0 red', { concurrency: CONCURRENCY }, () => {

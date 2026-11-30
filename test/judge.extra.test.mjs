@@ -39,8 +39,11 @@ const col = (v, n) => new Array(n).fill(v).join(',');
 function log(o = {}) {
     const out = ['HEADER rung=ALL TIMED node v26.8.2 arch arm64 v8 14.6 cpu Synthetic K=' + K + ' C=' + C + ' inject=null',
         'HEADER spec extra lane-file /x/gate.mjs lane-sha256=' + SHA + ' transform=k.js:identity | tool /x/ABGate.js',
-        'PROV start ' + (o.provStart ?? '2026-11-25T10:00:00.000Z') + ' load 1.00 1.00 1.00 busy-node [] quiet-lock none'];
+        'HEADER frozen k.js /x/frozen/k.js sha256 00000000 ok; live not bound (frozen only)',   // FX-4 (C-73): one per spec transform= entry
+        'PROV start ' + (o.provStart ?? '2026-11-25T10:00:00.000Z') + ' load 1.00 1.00 1.00 busy-node [] quiet-lock none',
+        'CONTROL gc-window: empty clean; forced gc flips major (1) -- ok'];
     for (const id of IDS) {
+        out.push('SETTLE lane=' + id + ' passes=1 pass-bytes=0 settled=yes', 'WINDOW lane=' + id + ' tool-bytes=0 scavenges=0');
         const ab = o.ab === true ? id === 'y:g' : o.ab === id;
         const reps = o.reps?.[id] ?? (ab ? 'A:4,B:1,AB:1' : 'A:1,B:1');
         out.push('RESULT lane=' + id + (GATED[id] ? ' (gated)' : ' (reported)') + ' A=1.00[1.00..1.00] B=1.00[1.00..1.00] ns/op B/A=1.000[0.990..1.010]' +
@@ -69,13 +72,15 @@ function settleLog(voidOn) {
     const out = [];
     for (const l of log()) {
         const r = /^RESULT lane=(\S+) /.exec(l), w = /^WARM lane=(\S+) /.exec(l);
-        if (r !== null) out.push(r[1] === voidOn ? 'SETTLE lane=' + r[1] + ' passes=3 pass-bytes=7968,7968,7968 settled=no' : 'SETTLE lane=' + r[1] + ' passes=1 pass-bytes=0 settled=yes',
-            'WINDOW lane=' + r[1] + ' tool-bytes=0 scavenges=0');
+        // log() already prints the default SETTLE + WINDOW before each RESULT; the void lane's SETTLE line is REPLACED (not duplicated)
+        if (/^SETTLE lane=(\S+) /.test(l) && /^SETTLE lane=(\S+)/.exec(l)[1] === voidOn) { out.push('SETTLE lane=' + voidOn + ' passes=3 pass-bytes=7968,7968,7968 settled=no'); continue; }
         out.push(r !== null && r[1] === voidOn ? l + ' VOID=[' + TSV + ']' : l);
         if (w !== null && w[1] === voidOn) out.push('VOID TIER-SETTLE lane=' + w[1] + ': ' + TSV);
     }
     return out;
 }
+// FX-4 VOIDXCHK (C-83): the VOID <KIND> line of a RESULT VOID tail item, after that lane's WARM line (same text, same order)
+const withVoids = (ls, id, texts) => ls.flatMap((l) => (l.startsWith('WARM lane=' + id + ' ') ? [l, ...texts.map((t) => 'VOID ' + t.split(' ')[0] + ' lane=' + id + ': ' + t)] : [l]));
 const DIF3 = ' ab=1.800[1.790..1.810] B/AB=1.000[0.990..1.010] wordAB=WITHIN ', EQ3 = ' ab=n/a B/AB=n/a wordAB=n/a ';
 // [name, SPEC rule the row encodes, log, exit, VERDICT prefix, substring of the text before ' | cpu ' (or null)]
 const ROWS = [
@@ -284,8 +289,8 @@ const ROWS = [
     ['C-54b REPORTED lane aa NaN[NaN..NaN] with VOID=[NAN B] (a column aa does not read) is run shape', 'C-54 (NaN only beside its own VOID NAN)',
         () => onR(log(), (l) => l.replace(' aa=1.000[0.990..1.010] ', ' aa=NaN[NaN..NaN] ') + ' VOID=[NAN B]'), 2, NVS, 'RESULT lane=y:r aa=NaN[NaN..NaN] off grammar (C-54'],
     ['C-54 control: REPORTED lane VOID NAN A outcome (A, B/A, B-A, aa, slow NaN[NaN..NaN], word NONE) reads PASS', 'C-54 + C-15 (VOID NAN stays a label)',
-        () => onR(log(), (l) => l.replace(' A=1.00[1.00..1.00] ', ' A=NaN[NaN..NaN] ').replace(' B/A=1.000[0.990..1.010] word=WITHIN B-A=0.00[0.00..0.00]ns aa=1.000[0.990..1.010] slow=2.000[1.900..2.100] ',
-            ' B/A=NaN[NaN..NaN] word=NONE B-A=NaN[NaN..NaN]ns aa=NaN[NaN..NaN] slow=NaN[NaN..NaN] ') + ' VOID=[NAN A]'), 0, 'VERDICT PASS gated=1/1', null],
+        () => withVoids(onR(log(), (l) => l.replace(' A=1.00[1.00..1.00] ', ' A=NaN[NaN..NaN] ').replace(' B/A=1.000[0.990..1.010] word=WITHIN B-A=0.00[0.00..0.00]ns aa=1.000[0.990..1.010] slow=2.000[1.900..2.100] ',
+            ' B/A=NaN[NaN..NaN] word=NONE B-A=NaN[NaN..NaN]ns aa=NaN[NaN..NaN] slow=NaN[NaN..NaN] ') + ' VOID=[NAN A]'), 'y:r', ['NAN A']), 0, 'VERDICT PASS gated=1/1', null],
     ['C-54c REPORTED lane printed word=SLOWER over a WITHIN B/A is run shape', 'C-54 (word = the word its B/A reads)',
         () => onR(log(), (l) => l.replace(' word=WITHIN ', ' word=SLOWER ')), 2, NVS, 'RESULT lane=y:r printed word=SLOWER but B/A reads WITHIN (C-54'],
     ['C-54c REPORTED lane B/A median exactly 1.050 (WITHIN) printed SLOWER is run shape', 'C-54 + C-5 (boundary 1.050)',
@@ -321,7 +326,7 @@ const ROWS = [
     ['C-56d REPORTED lane with a VOID tail missing its closing ] is run shape', 'C-56 (one VOID=[..] at the end)',
         () => onR(log(), (l) => l + ' VOID=[GC-WINDOW major 1'), 2, NVS, 'RESULT lane=y:r VOID tail unparsed (C-56'],
     ['C-56 control: REPORTED lane with VOID=[GC-WINDOW major 1] at the end (an outcome label) reads PASS', 'C-56 + C-15 (VOID tail control)',
-        () => onR(log(), (l) => l + ' VOID=[GC-WINDOW major 1]'), 0, 'VERDICT PASS gated=1/1', null],
+        () => withVoids(onR(log(), (l) => l + ' VOID=[GC-WINDOW major 1]'), 'y:r', ['GC-WINDOW major 1']), 0, 'VERDICT PASS gated=1/1', null],
     ['C-56e REPORTED lane A median of 310 digits (NUM_RE, overflows to Infinity) is run shape', 'C-56 (every C-54 number finite)',
         () => onR(log(), (l) => l.replace(' A=1.00[', ' A=1' + '0'.repeat(309) + '[')), 2, NVS, 'RESULT lane=y:r A=1000'],
     ['C-56e REPORTED lane B-A q3 of 310 digits is run shape', 'C-56 (every C-54 number finite)',
@@ -456,9 +461,10 @@ test('C-11: a REPORTED lane with printed wordAB=SLOWER over a WITHIN B/AB is NOT
 });
 
 // U5c review r1 nit 3: the producer's own grammar on a real tool log. test/fixtures/reproof/1-G.log is a real ABGate run
-// (TOOL dialect); judged with a spec read from its own HEADER / RESULT lines it reads PASS with no C-40 .. C-56 reason, so
-// a field runLane's print gains (or a grammar check that rejects a real line) turns this red.
-test('real log: reproof/1-G.log (a real ABGate run) reads PASS with no C-40 .. C-56 shape reason', () => {
+// (TOOL dialect, an OLD log: no per-lane SETTLE line). FX-4 (C-84 Q-FX4-OLDLOGS (a)): judged with a spec read from its own
+// HEADER / RESULT lines it now reads 2 NO VERDICT on the new producer lines (SETTLE lines per lane not 1), and still no
+// C-40 .. C-56 reason, so a field runLane's print gains (or a grammar check that rejects a real line) turns this red.
+test('real log: reproof/1-G.log (an OLD real ABGate run, no SETTLE lines) reads 2 (SETTLE lines per lane not 1) with no C-40 .. C-56 shape reason', () => {
     const ls = readFileSync(fileURLToPath(new URL('./fixtures/reproof/1-G.log', import.meta.url)), 'utf8').split('\n');
     const hd = ls.find((l) => l.startsWith('HEADER rung=')), sl = ls.find((l) => l.startsWith('HEADER spec '));
     const res = ls.filter((l) => l.startsWith('RESULT lane='));
@@ -469,7 +475,8 @@ test('real log: reproof/1-G.log (a real ABGate run) reads PASS with no C-40 .. C
     const sp = judgeSpec({ laneIds: res.map((l) => /^RESULT lane=(\S+)/.exec(l)[1]), gated, K: Number(/ K=(\d+)/.exec(hd)[1]), C: Number(/ C=(\d+)/.exec(hd)[1]),
         shape: sh === null ? [] : sh[1].split(' ').map((kv) => kv.split('=')), run: /^HEADER rung=(\S+)/.exec(hd)[1], laneSha: / lane-sha256=(\S+)/.exec(sl)[1] });
     const v = verdictOf(sp, ls);
-    assert.equal(v.code, 0, v.text);
+    assert.equal(v.code, 2, v.text);
+    assert.ok(v.text.includes('SETTLE lines per lane not 1'), v.text);
     assert.ok(!/\(C-(4\d|5[0-6])\b/.test(v.text), 'a C-40 .. C-56 reason on a real line: ' + v.text);
 });
 
