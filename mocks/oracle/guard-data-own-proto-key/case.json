@@ -1,0 +1,43 @@
+{
+  "suite": "oracle",
+  "class": "data-shape",
+  "kind": "guard",
+  "claim": "a lane data object with an OWN enumerable \"__proto__\" key is STOP HARNESS pre-clock like the lane id / frozen name \"__proto__\" (Q-MK2-PROTO (a), M15 precedent), never STOP ORACLE; HEAD reads STOP ORACLE",
+  "tags": [
+    "proto",
+    "q-mk2-proto"
+  ],
+  "known": "UNSCHEDULED/Q-MK2-PROTO:#7",
+  "known_got": "STOP",
+  "argv": [
+    "{gate}",
+    "--oracle-only"
+  ],
+  "expect": {
+    "verdict": "STOP",
+    "text": {
+      "all": [
+        "STOP HARNESS:",
+        "__proto__"
+      ]
+    },
+    "forbid": [
+      "STOP ORACLE:",
+      "ORACLE-ONLY ALL:",
+      "CRASH "
+    ]
+  },
+  "known_text": {
+    "all": [
+      "STOP ORACLE:",
+      "__proto__"
+    ],
+    "forbid": [
+      "STOP HARNESS:"
+    ]
+  },
+  "files": {
+    "gate": "gate.mjs",
+    "kernel": "kernel.js"
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "suite": "oracle",
+  "class": "anchor-reach",
+  "kind": "same",
+  "claim": "a legal lane whose reference fold sums to 0 over ops [0, NQ) (NQ = 32; +1 / -1 alternating) and whose op NQ folds non-zero reads exit 0, no STOP ANCHOR: the P-9 reach probe needs its second window (C-85 A54, Q-FX5A-ZEROSUM (a)); regression pin, passes on HEAD",
+  "tags": [
+    "anchor-reach",
+    "c-85",
+    "a54"
+  ],
+  "argv": [
+    "{gate}",
+    "--oracle-only"
+  ],
+  "expect": {
+    "verdict": "CLEAN",
+    "text": {
+      "all": [
+        "ORACLE-ONLY ALL: lanes=1"
+      ]
+    },
+    "forbid": [
+      "STOP ANCHOR:",
+      "STOP HARNESS:",
+      "STOP ORACLE:",
+      "CRASH "
+    ]
+  },
+  "files": {
+    "gate": "gate.mjs",
+    "kernel": "kernel.js"
+  }
+}

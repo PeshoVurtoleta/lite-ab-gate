@@ -1,0 +1,50 @@
+{
+  "suite": "oracle",
+  "class": "workfloor",
+  "kind": "guard",
+  "claim": "a workFloor reason \"FLOOR  x\" (kind plus no non-space text after \"<KIND> \") is STOP HARNESS pre-clock, as the judge VOID item shape /^[A-Z][A-Z0-9-]* \\S/ demands (Q-MK2-FLOOR (a)); HEAD accepts it and reads VOID FLOOR (exit 2)",
+  "tags": [
+    "workfloor",
+    "q-mk2-floor"
+  ],
+  "known": "UNSCHEDULED/Q-MK2-FLOOR:#3",
+  "known_got": "VOID",
+  "argv": [
+    "{gate}",
+    "--oracle-only"
+  ],
+  "expect": {
+    "verdict": "STOP",
+    "text": {
+      "all": [
+        "STOP HARNESS:",
+        "\"FLOOR  x\""
+      ]
+    },
+    "forbid": [
+      "ORACLE-ONLY ALL:",
+      "STOP ORACLE:",
+      "STOP ANCHOR:",
+      "CRASH "
+    ]
+  },
+  "known_text": [
+    {
+      "all": [
+        "VOID FLOOR lane=a: FLOOR  x"
+      ],
+      "forbid": [
+        "STOP HARNESS:"
+      ]
+    },
+    {
+      "all": [
+        "-> VOID on a gated lane"
+      ]
+    }
+  ],
+  "files": {
+    "gate": "gate.mjs",
+    "kernel": "kernel.js"
+  }
+}

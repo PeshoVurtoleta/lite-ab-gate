@@ -15,7 +15,7 @@ are original ASCII-only code written specifically for `ABGate.js`.
     which exercises `node mocks/run.mjs --self-test` against a deterministic fake tool inside
     `os.tmpdir()` plus runner-contract mutants. It reads no real-V8 case, but it does `--list` the corpus
     and checks the per-suite counts in the Suites table below against it.
-  - `node mocks/run.mjs` (default) runs the **untimed suites** (`verdict`, `oracle`, `cli` -- 105 cases,
+  - `node mocks/run.mjs` (default) runs the **untimed suites** (`verdict`, `oracle`, `cli` -- 114 cases,
     zero clock dependence).
   - The **`timed`** suite (`14` V8 JIT/GC/deopt/timing cases) is **STATISTICAL** and opt-in
     (`--timed` or `--suite timed`). The runner refuses it (exit 2) unless `QUIET_LOCK_HOST` is a
@@ -25,7 +25,7 @@ are original ASCII-only code written specifically for `ABGate.js`.
 ## Quick Commands
 
 ```sh
-# Validate all case.json schemas and list the 119-case catalog (0 spawns)
+# Validate all case.json schemas and list the 128-case catalog (0 spawns)
 node mocks/run.mjs --list
 
 # Run the deterministic fake-tool runner self-test (S1-S20)
@@ -51,8 +51,8 @@ node mocks/run.mjs --json /tmp/abgate-mocks.json
 
 | Suite | Mode | V8 Flags | Clock | Cases | Catalog |
 | --- | --- | --- | --- | ---: | --- |
-| `verdict` | `--verdict-file <log>` | none | untimed | 49 | [mocks/verdict/README.md](verdict/README.md) |
-| `oracle` | `--oracle-only` | `REQUIRED_FLAGS` | untimed | 37 | [mocks/oracle/README.md](oracle/README.md) |
+| `verdict` | `--verdict-file <log>` | none | untimed | 52 | [mocks/verdict/README.md](verdict/README.md) |
+| `oracle` | `--oracle-only` | `REQUIRED_FLAGS` | untimed | 43 | [mocks/oracle/README.md](oracle/README.md) |
 | `cli` | CLI / flags / `--selftest-untimed` | per-case | untimed | 19 | [mocks/cli/README.md](cli/README.md) |
 | `timed` | `--run ALL` | `REQUIRED_FLAGS` | STATISTICAL | 14 | [mocks/timed/README.md](timed/README.md) |
 

@@ -36,7 +36,7 @@ node mocks/verdict/check-logs.mjs    # exit 0 = every case as declared (--quiet:
   (SPEC C-73 / C-74 / C-75 / C-83 / C-84, plan-FX4A-v1 / plan-FX4B-v1). Ids name the MERGE.md section 2 row.
 - `teeth_got` / `teeth_text`: the negative control's real verdict and reason.
 
-## Cases (49)
+## Cases (52)
 
 | Case | Kind | Expect | Twin | The one defect (doc) |
 | --- | --- | --- | --- | --- |
@@ -68,6 +68,9 @@ node mocks/verdict/check-logs.mjs    # exit 0 = every case as declared (--quiet:
 | `guard-void-tail-empty` | `guard` | `NO-VERDICT` | clean-pass | ` VOID=[]` on null (dialect:25) |
 | `guard-void-tail-item-off-grammar` | `guard` | `NO-VERDICT` | void-aa-drift | tail item `aa-drift ..` (dialect:25) |
 | `guard-void-line-unknown-lane` | `guard` | `NO-VERDICT` | clean-pass | `VOID NOT-TF lane=ghost:` line (dialect:25-26) |
+| `guard-stray-result-no-lane-head` | `guard` | `NO-VERDICT` | clean-pass | `known=UNSCHEDULED/Q-MK2-STRAY:#5b`, got PASS: a stray `RESULT corrupted` line (no `lane=<id>` head) before PROV end (C-84 Q-FX4-STRAY (a), M11 precedent) |
+| `guard-stray-raw-no-lane-head` | `guard` | `NO-VERDICT` | clean-pass | `known=UNSCHEDULED/Q-MK2-STRAY:#5b`, got PASS: a stray `RAW corrupted` line (no `lane=<id>` head) before PROV end (C-84 Q-FX4-STRAY (a), M11 precedent) |
+| `guard-stray-warm-no-lane-head` | `guard` | `NO-VERDICT` | clean-pass | `known=UNSCHEDULED/Q-MK2-STRAY:#5b`, got PASS: a stray `WARM corrupted` line (no `lane=<id>` head) before PROV end (C-84 Q-FX4-STRAY (a), M11 precedent) |
 | `guard-prov-end-before-start` | `guard` | `NO-VERDICT` | clean-pass | PROV end before PROV start (dialect:26-27) |
 | `guard-judged-line-after-prov-end` | `guard` | `NO-VERDICT` | clean-pass | WARM lane=rep moved after PROV end (dialect:27) |
 | `guard-cr-line-ending` | `guard` | `NO-VERDICT` | clean-pass | CRLF on every line (dialect:27) |

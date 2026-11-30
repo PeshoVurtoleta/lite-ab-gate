@@ -1,0 +1,45 @@
+{
+  "suite": "oracle",
+  "class": "anchor-reach",
+  "kind": "guard",
+  "claim": "a lane whose reference fold is 0 over [0, NQ) and whose op NQ also folds 0 (want1 === want2) cannot be probed: STOP HARNESS \"probe cannot discriminate\" pre-clock (C-85 A54, Q-FX5A-ZEROSUM (a)); HEAD has no P-9 probe and reads CLEAN",
+  "tags": [
+    "anchor-reach",
+    "c-85",
+    "a54"
+  ],
+  "known": "UNSCHEDULED/C-85:A54-5b",
+  "known_got": "CLEAN",
+  "argv": [
+    "{gate}",
+    "--oracle-only"
+  ],
+  "expect": {
+    "verdict": "STOP",
+    "text": {
+      "all": [
+        "STOP HARNESS:",
+        "probe cannot discriminate"
+      ]
+    },
+    "forbid": [
+      "STOP ANCHOR:",
+      "ORACLE-ONLY ALL:",
+      "CRASH "
+    ]
+  },
+  "known_text": {
+    "all": [
+      "ORACLE-ONLY ALL: lanes=1",
+      "-> clean"
+    ],
+    "forbid": [
+      "STOP HARNESS:",
+      "STOP ANCHOR:"
+    ]
+  },
+  "files": {
+    "gate": "gate.mjs",
+    "kernel": "kernel.js"
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "suite": "oracle",
+  "class": "spec-name",
+  "kind": "guard",
+  "claim": "lane id \"ALL\" is reserved (it names the whole rung): the producer spec check is STOP HARNESS and judgeSpec refuses it too (Q-MK2-ALL (a)); HEAD accepts it",
+  "tags": [
+    "lane-id",
+    "q-mk2-all"
+  ],
+  "known": "UNSCHEDULED/Q-MK2-ALL:#11",
+  "known_got": "CLEAN",
+  "argv": [
+    "{gate}",
+    "--oracle-only"
+  ],
+  "expect": {
+    "verdict": "STOP",
+    "text": {
+      "all": [
+        "STOP HARNESS:",
+        "lane id",
+        "ALL"
+      ]
+    },
+    "forbid": [
+      "ORACLE-ONLY ALL:",
+      "CRASH "
+    ]
+  },
+  "known_text": {
+    "all": [
+      "ORACLE-ONLY ALL: lanes=2",
+      "-> clean"
+    ],
+    "forbid": [
+      "STOP HARNESS:"
+    ]
+  },
+  "files": {
+    "gate": "gate.mjs",
+    "kernel": "kernel.js"
+  }
+}

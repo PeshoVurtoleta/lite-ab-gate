@@ -1,0 +1,38 @@
+{
+  "suite": "verdict",
+  "class": "run-shape",
+  "kind": "guard",
+  "claim": "a stray RAW line with no lane=<id> head among the lane lines is an off-grammar judged line and reads run shape (C-84 Q-FX4-STRAY (a), M11 precedent for off-grammar SETTLE / WINDOW / VOID); HEAD reads PASS",
+  "tags": [
+    "fx4",
+    "stray-line"
+  ],
+  "known": "UNSCHEDULED/Q-MK2-STRAY:#5b",
+  "known_got": "PASS",
+  "files": {
+    "gate": "gate.mjs",
+    "log": "log.txt"
+  },
+  "argv": [
+    "{gate}",
+    "--verdict-file",
+    "{log}"
+  ],
+  "expect": {
+    "verdict": "NO-VERDICT",
+    "text": {
+      "all": [
+        "VERDICT NO VERDICT (run shape)"
+      ]
+    },
+    "forbid": [
+      "VERDICT PASS",
+      "VERDICT FINDING"
+    ]
+  },
+  "known_text": {
+    "all": [
+      "VERDICT PASS gated=2/2 clean, every word as expected"
+    ]
+  }
+}
