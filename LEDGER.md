@@ -24,8 +24,8 @@ number from them is never quoted as this package's number.
   - `B<n>` defects found and fixed;
   - `C<n>` measurement lessons from this package's own runs on ABGate.js;
   - `D<n>` process lessons.
-- Sources: `git log`, ROADMAP.md, RESEARCH.md, `research/timing-ab/`, `.handoff/` (gitignored), and
-  the LiteBisect ledger under `LiteBisect/LEDGER.md`.
+- Sources: `git log`, ROADMAP.md, RESEARCH.md, `research/timing-ab/`, `.handoff/` (gitignored),
+  the LiteBisect ledger under `LiteBisect/LEDGER.md`, and the LiteUtils ledger under `LiteUtils/LEDGER.md` (I6-I7).
 - Tiers: DETERMINISTIC gates run in `npm test` / `npm run verify` every time; STATISTICAL
   gates run once per release candidate, interleaved A/B on hosted CI (workflow
   `.github/workflows/ab.yml`); REPORTED numbers gate nothing.
@@ -85,8 +85,8 @@ ABGate.js. No single green gate authorises a release.
 
 ## I. Inherited entries (measured on other packages; not re-run here)
 
-Source: `LiteBisect/LEDGER.md` (all ids below
-verified to exist there on 2026-11-24).
+Source: `LiteBisect/LEDGER.md` for I1-I5 (all ids verified to exist there on 2026-11-24);
+`LiteUtils/LEDGER.md` for I6-I7 (ids #159 / #160 verified there on 2026-12-01).
 
 ### I1. The K = 11 / A/A 0.95..1.05 gate shape fails CLOSED on a contended host *(LiteBisect A8, REFUSED 2026-11-12)*
 - **Quoted title:** "A8. The K = 11 / A/A 0.95..1.05 gate shape on a contended host".
@@ -112,6 +112,64 @@ verified to exist there on 2026-11-24).
 - **Quoted title:** "C11. On hosted x86 and an arm64 VM the 13 gated words hold; x86 differs at the low-margin walk:256:1 and fw:2048 and in the feeds-write size".
 - **Evidence:** LiteBisect/LEDGER.md C11; ab-research.yml run 43127032794 (REPORTED).
 - **Here:** law 2; a hosted policy is per OS.
+
+### I6. LEAD L-1: Maglev code size is not repeatable run to run on one build for some real functions -- a candidate mechanism for hosted A/A drift (I4) *(LiteUtils #160, FOUND 2026-11-28; LEAD, UNVERIFIED for lite-ab-gate, recorded 2026-12-01)*
+- **Quoted title:** "#160 F-C6-1 (burst c6): Maglev code size is not repeatable run to run on one build for some real functions."
+- **What happened (there):** LiteLogLogN `predecessor`'s context-specialized Maglev code read 3212 or 3228 B across
+  runs of one staged build on node v26.8.2 and v26.3.1 (REPORTED there: untimed, quiet-lock, --runs 5 per side +
+  diagnostic --runs 10, 2026-11-28 01:41-01:47Z, load1 1.26-1.80, darwin-arm64), while its TurboFan size repeated
+  within every side; the non-target RoaringSet `add` flipped 5960 | 5968 B. `--single-threaded` gave the same split, so
+  LiteUtils calls background-thread timing unlikely; the cause is UNVERIFIED there. Separately, LiteUtils commit
+  052ea34 (research driver for code-size-diff D2): on hosted CI (research-capture run 46351241745, node v26.13.1
+  linux-x64, 2 vCPU) two runs of one build differed in a Maglev compile (`run 1 x0 | run 2 x1 maglev 756B`), so the
+  tool's null control refused (NO-VERDICT); the fix rewrote the driver so it no longer sits on a tier-up race
+  (straight-line bodies called well past the Maglev and TurboFan call counts); 052ea34 calls the race a plausible
+  mechanism, not a proven one (no local must-fail control; the next hosted dispatch is the test).
+- **Reason (why it matters here):** I4's ubuntu A/A drift was UNEXPLAINED (no contention in PROV load1; LiteBisect
+  B19), and this package has seen Maglev at the timed window on paths without the C-48 fix: C1 (G d4991c39: one Maglev
+  compile of Node's lazy `globalThis.performance` getter on the timedRounds clock path; U9E hoisted that read to a
+  module const) and C2 / U9F R1 (without the settle, the `boundsInto` callees of 8 A-family copies -- AA x3, AB x3, A#1,
+  A#2 -- sit at Maglev at the window edge and are TurboFan-compiled inside the window; with the settle, none compiles
+  inside the window). Lead: if a copy's Maglev code, or when its compile lands, differs run to run, an A/A twin can
+  drift with no load change. Not shown for ABGate.js: no run of this package has measured it. Related, also unmeasured
+  as a mechanism: the 2026-11-30 dogfood N2 (a branchy-random A/A read 0.988 in one local run of the spin-48 gate and
+  1.107, one-sided over all 11 rounds, in the next run of the spin-128 variant; AA's text is unspun in both;
+  .handoff/research/post-1.0-prior-art/dogfood-lite-bisect/EVAL.md, PRELIMINARY).
+- **Probe that would test it (A/A only, untimed for the compile record):** per copy, `--trace-opt` / `--trace-deopt`
+  (or code-creation size per round) on a saved hosted leg vs a quiet local run of the same build: does any A or AA
+  copy compile at Maglev, or change its Maglev code size, inside rounds 1..K, and does that run line up with the
+  round where AA/A moves? Kill rule: no Maglev event and no size change in any drifting run -> the lead is dead.
+- **Evidence:** LiteUtils/LEDGER.md #160 (and its `.handoff/research/post-1.0/csd-c6/LiteLogLogN/DIAG-maglev-drift.md`,
+  local there); LiteUtils commit 052ea34; this file I4, C1, C2.
+- **Law:** none new (laws 1 and 5 apply: a mechanism enters only with its kill rule and a run).
+- **Gate:** none yet (a LEAD: no design change without a new mechanism measured on ABGate.js). Reopens as a `C<n>`
+  entry when the probe runs on this package.
+
+### I7. LEAD L-2: a byte-identical function body can compile to different code when the text around it changes -- a scope note on the NULL lane *(LiteUtils #159 point (2), FOUND 2026-11-28; LEAD, UNVERIFIED for lite-ab-gate, recorded 2026-12-01)*
+- **Quoted title:** "#159 code-size-diff C6 real-code rung (burst c6): no wrong verdict on 37 real rows, but the real code broke two premises the canned drivers held (tier reach; run-to-run size, #160)."
+- **What happened (there):** point (2): LiteYggdrasil `getMeasure`, byte-identical body, read TurboFan 2180 -> 2196 B
+  (REPORTED there: untimed, quiet-lock, --runs 5, 2026-11-28 01:26-01:47Z, load1 1.01-2.39, N1 v26.8.2, re-runs on N2
+  v26.3.1, darwin-arm64) in a commit that added module-scope consts, a class and a constructor field; cause
+  UNVERIFIED. LiteUtils' rule: a known-SAME target needs the code around it unchanged, not just its body.
+- **Reason (why it matters here):** each column copy compiles `"use strict"` + a nonce comment + the column's WHOLE
+  transformed source text + setup + run + one in one `new Function` scope (`compileColumn`, ABGate.js:540-544 at
+  71ac716 / 838cb01e; on the FX-5A tree 74c91a33 the text moved to `columnSource`, :550-552). The A/A twin (AA), the
+  AB column and the NULL lane (B = a fresh compilation of A, X3) all compile A's source text (SLOW too, plus its spin
+  at A's anchor), so they control same-text noise only. When a lane's A and B name DIFFERENT sources (e.g. a frozen
+  before-file and an after-file), B's kernel is compiled inside B's surrounding text: a kernel whose body is unchanged
+  could compile differently because the surrounding text changed, and the gate would credit that to B. When A and B
+  name the SAME source (the 2026-11-30 lite-bisect dogfood gate), the module text around each kernel is the same, but
+  the scope still differs in the nonce comment, each side's own setup / run / one (there, run and one call a different
+  function, and f64:hint-local's B has its own setup) and any selftest injection, so the lead is narrower there, not
+  ruled out. Whether such a context change moves TIME (not only code size) is not shown anywhere.
+- **Control that would expose it (not built):** an A' copy = A's kernel compiled inside B's surrounding text (or B's
+  kernel inside A's text), timed against A: A'/A outside the A/A band would say "context, not kernel". Kill rule: on a
+  lane whose A and B sources differ only outside the kernel, A'/A inside the A/A band on a quiet host -> no effect.
+- **Evidence:** LiteUtils/LEDGER.md #159 point (2); ABGate.js compileColumn / columnSource as cited above.
+- **Law:** none new (law 4: a control whose expected outcome is also the broken path's proves nothing -- AA cannot
+  see a context difference it never compiles).
+- **Gate:** none yet (a LEAD and a scope note; no design change without a new mechanism measured on ABGate.js).
+  Reopens as a `C<n>` entry when an A' control runs on this package.
 
 ---
 
