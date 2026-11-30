@@ -583,6 +583,28 @@ LitePerfGate path (`LitePerfGate/.handoff/research/timing-ab/<same relative path
 - **Reopens with:** a calibration or counted hold whose PROV busy list holds a PIDS pid after a settled COLD line; a
   non-macOS host whose ps pcpu is not a decayed average. Must clear both reproof test files.
 
+### B19. FX-4A: the judge trusted the SETTLE line's own settled= word, so three SETTLE lines the producer cannot print read PASS *(FOUND 2026-11-30 burst 21, FX-4A review r1 DESIGN; RULED Q-FX4-SETTLEOK (a) + Q-FX4-STRAY (a), SPEC C-84 / A45; retry r2 burst 22 REJECTED (gate teeth: 1 LITERAL + 1 DESIGN), RULED Q-FX4-CTLSTRAY (a) + Q-FX4-WSHEAD (a), A46, parked .handoff/rejected/FX4A; status: OPEN, fix parked)*
+- **What happened:** FX-4A B1 (ABGate.js 3e09ff14) parsed `SETTLE lane=<id> passes=<n> pass-bytes=<v,..> settled=yes|no`
+  and accepted any settled= word whose field grammar parsed: `passes=1 pass-bytes=500 settled=yes`, `passes=2
+  pass-bytes=0,0 settled=yes` and `passes=4 pass-bytes=1,1,1,0 settled=yes` read PASS; plus passes was unbounded and a
+  frozen name repeated inside transform= was not refused (2 LITERAL). The retry (e3988a7e) checks it: settled=yes iff only
+  the last pass reads '0'; settled=no iff passes=3 and none reads '0'; passes 1..3; off-grammar or pre-PROV-start SETTLE /
+  WINDOW lines are run shape. Retry r2 review: REJECTED, one LITERAL (no row kills the `(?: |$)` separator after
+  lane=<id>: a lane whose only SETTLE / WINDOW line has a TAB after its id would read PASS under that mutant) and one
+  DESIGN (the `CONTROL foo` other-line comparator had no killing row; ruled Q-FX4-CTLSTRAY (a), A46: refuse it, pin
+  it with rows on both sides).
+- **Root cause:** the judge checked a self-describing line's grammar, not its self-consistency against the producer's own
+  rule (tierSettle ABGate.js:788-793, SETTLE print :895): a word the line states about its own numbers is a claim, and law
+  4 says the expected value never comes from the thing it checks. The second round is law 8 per comparator again (D4):
+  each new regex part needs its own killing row.
+- **Evidence:** .handoff/HISTORY.md burst 21 + burst 22; .handoff/fx4/ (r1) and .handoff/fx4/r2/ (census, mocks, review
+  probe); SPEC A45, A46.
+- **Law:** none new (laws 4 and 8; C-75 self-consistency).
+- **Gate:** test/judge.fx4.test.mjs rows A-F (parked with the diff; 20 of 26 red on e1bfb474, the 6 controls green; 12
+  red on 3e09ff14); mutants group fx4a-judge (plan-FX4A-v1 TASK 6, not built yet).
+- **Reopens with:** a producer SETTLE / WINDOW / CONTROL line whose words the judge accepts without re-deriving them from
+  the line's own numbers.
+
 ## C. Measurements (this package's own runs on ABGate.js)
 
 Placement: the U9D numbers below were measured on ABGate.js d4991c39 (frozen copy of HEAD 224bf19), so they are section C,

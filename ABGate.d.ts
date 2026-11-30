@@ -142,7 +142,7 @@ export interface JudgeSpecInput {
     readonly run?: string;
     /** The gate file's sha256 (64 lowercase hex) the HEADER spec line must carry: required in the tool dialect (C-33); judgeSpec throws if omitted. The legacy dialect ignores it. NOTE: it covers the top gate file only. */
     readonly laneSha?: string;
-    /** The one judge-only dialect: skips the 4 original tool-only checks and every later tool-dialect rule (see the header list) (HEADER spec line, reps / AB / n-a, warm (RESULT warm=1, WARM line, RAW of K values), PROV grammar (PROV start / end, HEADER arch)). API only, never from a gate file or the CLI. Tool-dialect checks only (C-34, C-40..C-42, C-47, C-50, C-51, C-54..C-56); the legacy dialect skips them. */
+    /** The one judge-only dialect: skips the 4 original tool-only checks (HEADER spec line, reps / AB / n-a, warm (RESULT warm=1, WARM line, RAW of K values), PROV grammar (PROV start / end, HEADER arch)) and every later tool-dialect rule (see the header list). API only, never from a gate file or the CLI. Tool-dialect checks only (C-34, C-40..C-42, C-47, C-50, C-51, C-54..C-56, C-83 FX-3 log rules); the legacy dialect skips them. */
     readonly dialect?: 'ab-gate@7e0f9262';
 }
 
