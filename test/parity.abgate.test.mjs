@@ -135,18 +135,24 @@ const GATED = { 'x:a': 'WITHIN' };
 const SHA = '0123456789abcdef'.repeat(4);
 const K = 11;
 /** A clean tool-dialect log (own builder, independent of judge.rows.test.mjs): PASS under a spec with laneSha = SHA. */
+// FX-4B (C-75): the HEADER spec tool tail carries the tool's own sha256 prefix, read here from the file under test
+const OWN8 = createHash('sha256').update(readFileSync(new URL('../ABGate.js', import.meta.url))).digest('hex').slice(0, 8);
+// FX-4B (C-74): K RAW values whose type-7 med / q1 / q3 ARE the RESULT stat text's, by construction (never ABGate's quantiles):
+// type 7 reads sorted x[floor(h)], x[floor(h) + 1], h = (K - 1) p; K = 11 -> q1 on x0..x3 (h = 2.5), med x4..x6 (h = 5), q3 x7..x10 (h = 7.5)
+const blocks = (med, q1, q3) => Array.from({ length: K }, (_, i) => (i <= 3 ? q1 : i >= 7 ? q3 : med).toFixed(4)).join(',');
 function toolLog(laneSha) {
-    const raw = new Array(K).fill('1.0000').join(',');
+    const raw = blocks(1, 0.99, 1.01), rawSlow = blocks(2, 1.9, 2.1);   // RESULT B/A = aa = 1.000[0.990..1.010], slow = 2.000[1.900..2.100]
     const out = ['HEADER rung=ALL TIMED node v26.8.2 arch x64 v8 14.6 cpu Synthetic K=' + K + ' C=3 inject=null',
-        'HEADER spec c33 lane-file /x/gate.mjs lane-sha256=' + laneSha + ' transform=k.js:identity | tool /x/ABGate.js sha256 00000000',
+        'HEADER spec c33 lane-file /x/gate.mjs lane-sha256=' + laneSha + ' transform=k.js:identity | tool /x/ABGate.js sha256 ' + OWN8,
         'HEADER frozen k.js /x/frozen/k.js sha256 00000000 ok; live not bound (frozen only)',   // FX-4 (C-73)
+        'HEADER GATED x:a=WITHIN; every other lane REPORTED',   // FX-4B (C-75): GATED as runGate prints it
         'PROV start 2026-11-25T10:00:00.000Z load 1.00 1.00 1.00 busy-node [] quiet-lock none',
         'CONTROL gc-window: empty clean; forced gc flips major (1) -- ok'];
     for (const id of IDS) {
         out.push('SETTLE lane=' + id + ' passes=1 pass-bytes=0 settled=yes', 'WINDOW lane=' + id + ' tool-bytes=0 scavenges=0');
         out.push('RESULT lane=' + id + (GATED[id] ? ' (gated)' : ' (reported)') + ' A=1.00[1.00..1.00] B=1.00[1.00..1.00] ns/op B/A=1.000[0.990..1.010] word=WITHIN' +
             ' B-A=0.00[0.00..0.00]ns aa=1.000[0.990..1.010] slow=2.000[1.900..2.100] ab=n/a B/AB=n/a wordAB=n/a bop=A:0.0000,B:0.0000,AA:0.0000,SLOW:0.0000 win=64 reps=A:1,B:1 spin=8 warm=1');
-        out.push('RAW lane=' + id + ' B/A=' + raw + ' AA=' + raw + ' SLOW=' + raw);
+        out.push('RAW lane=' + id + ' B/A=' + raw + ' AA=' + raw + ' SLOW=' + rawSlow);
         out.push('WARM lane=' + id + ' round 0 (discarded, not in any median) A/A=1.0000 B/A=1.0000 AA/A=1.0000 SLOW/A=2.0000');
     }
     out.push('PROV end 2026-11-25T10:00:01.000Z load 1.00 1.00 1.00 busy-node [] quiet-lock none');

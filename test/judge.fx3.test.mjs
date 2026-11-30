@@ -3,10 +3,12 @@
 // Expected values come from the plan ASSERTIONS, never from running the tool. The log builder below is this file's OWN (modeled on the
 // neon cross-audit makeLog), never synthLog (LEDGER law 4). Gate: lanes x:w (gated WITHIN) and x:r (reported).
 // A1 rows are red on the frozen pre-FX3 build (old code in each row's comment); A3 rows are law-8 boundary rows; neon-4a/b/c, 7b, 5c are
-// moved out (a PURE row suite: node: builtins + the tool): A5 retention -> judge.fx3.retention.test.mjs, FX-4 pending rows -> judge.fx4.todo.test.mjs.
+// moved out (a PURE row suite: node: builtins + the tool): A5 retention -> judge.fx3.retention.test.mjs, FX-4 rows -> judge.fx4.test.mjs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -22,6 +24,18 @@ const SPEC = () => judgeSpec({ laneIds: IDS, gated: GATED, shape: SHAPE, K, C, l
 const WITHIN = '1.000[0.990..1.010]';
 const BOP4 = 'A:0.0000,B:0.0000,AA:0.0000,SLOW:0.0000';
 const rawK = (v, n = K) => new Array(n).fill(v).join(',');
+// FX-4B (C-75): the HEADER spec tool tail carries the sha256 prefix of the tool under test (TOOL), read here
+const OWN8 = createHash('sha256').update(readFileSync(TOOL)).digest('hex').slice(0, 8);
+// FX-4B (C-74): n RAW values whose type-7 med / q1 / q3 ARE the RESULT stat text's, by construction (never the tool's quantiles):
+// type 7 reads sorted x[floor(h)], x[floor(h) + 1], h = (n - 1) p; so q1 fills x0..x[floor((n-1)/4)+1], q3 x[floor(3(n-1)/4)]..x[n-1],
+// med the rest (K = 11: q1 x0..x3 (h = 2.5), med x4..x6 (h = 5), q3 x7..x10 (h = 7.5)). A stat that is not finite med[q1..q3] in
+// order -> the pre-FX-4B constant column (fb), where the judge skips the C-74 RAW check or refuses the stat on its own
+const blocksOr = (t, n, fb) => {
+    const m = /^(\d+\.\d+)\[(\d+\.\d+)\.\.(\d+\.\d+)\]$/.exec(t);
+    if (m === null || !(Number(m[2]) <= Number(m[1]) && Number(m[1]) <= Number(m[3]))) return rawK(fb, n);
+    const i1 = Math.floor((n - 1) / 4) + 1, i3 = Math.floor(3 * (n - 1) / 4);
+    return Array.from({ length: n }, (_, i) => Number(m[i <= i1 ? 2 : i >= i3 ? 3 : 1]).toFixed(4)).join(',');
+};
 const T_START = '2026-11-27T10:00:00.000Z', T_END = '2026-11-27T10:00:01.000Z';
 const PROV = (w, t) => 'PROV ' + w + ' ' + t + ' load 1.00 1.00 1.00 busy-node [] quiet-lock quiet';
 
@@ -29,9 +43,10 @@ const PROV = (w, t) => 'PROV ' + w + ' ' + t + ' load 1.00 1.00 1.00 busy-node [
 function makeLog(o = {}) {
     const out = [
         o.head ?? 'HEADER rung=ALL TIMED node v26.8.2 arch arm64 v8 14.6 cpu Synthetic K=' + K + ' C=' + C + ' ops=64,64,64,64 minWindow=8,8,8,8 inject=null',
-        o.spec ?? 'HEADER spec test lane-file /tmp/g.mjs lane-sha256=' + SHA + ' transform=k.js:identity | tool /tmp/ABGate.js sha256 1d4d4255',
+        o.spec ?? 'HEADER spec test lane-file /tmp/g.mjs lane-sha256=' + SHA + ' transform=k.js:identity | tool /tmp/ABGate.js sha256 ' + OWN8,
         // FX-4 (C-73): the producer's HEADER frozen line (one per spec transform= entry), then PROV start, then CONTROL
         ...(o.frozen ?? ['HEADER frozen k.js /tmp/frozen/k.js sha256 abababab ok; live not bound (frozen only)']),
+        ...(o.gatedLine ?? ['HEADER GATED x:w=WITHIN; every other lane REPORTED']),   // FX-4B (C-75): GATED as runGate prints it
         o.provS ?? PROV('start', T_START),
         ...(o.control ?? ['CONTROL gc-window: empty clean; forced gc flips major (1) -- ok']),
     ];
@@ -47,7 +62,8 @@ function makeLog(o = {}) {
             ' ab=n/a B/AB=n/a wordAB=n/a bop=' + (p.bop ?? BOP4) +
             ' win=' + (p.win ?? '8') + ' reps=' + (p.reps ?? 'A:1,B:1') + ' spin=' + (p.spin ?? '16') +
             ' warm=1' + (p.tail ?? '')));
-        out.push(p.raw ?? ('RAW lane=' + id + ' B/A=' + rawK('1.0000', k) + ' AA=' + rawK('1.0000', k) + ' SLOW=' + rawK('2.0000', k)));
+        out.push(p.raw ?? ('RAW lane=' + id + ' B/A=' + blocksOr(p.ba ?? WITHIN, k, '1.0000') + ' AA=' + blocksOr(p.aa ?? '1.000[0.990..1.010]', k, '1.0000') +
+            ' SLOW=' + blocksOr(p.slow ?? '2.000[1.900..2.100]', k, '2.0000')));
         out.push(p.warmLine ?? ('WARM lane=' + id + ' round 0 (discarded, not in any median) A/A=1.0000 B/A=1.0000 AA/A=1.0000 SLOW/A=2.0000'));
         // VOIDXCHK (C-83): a well-formed RESULT VOID tail gets its matching VOID <KIND> lines (same text, same order), after WARM
         const tm = /^ VOID=\[(.+)\]$/.exec(p.tail ?? '');
@@ -183,6 +199,16 @@ test('A1 N8c spec inheriting K (Object.create({K:1}), own other fields) on a K=1
     const head = 'HEADER rung=ALL TIMED node v26.8.2 arch arm64 v8 14.6 cpu Synthetic K=1 C=' + C + ' ops=64,64,64,64 minWindow=8,8,8,8 inject=null';
     const v = verdictOf(sp, makeLog({ head, k: 1 }));
     assert.equal(v.code, 2, v.text);
+    // since SPEC A47 (FX-4B) the belt itself refuses an inherited JUDGE_KEYS key, so this row no longer reaches `sp = belt`
+    assert.ok(v.text.includes('only on the prototype chain'), v.text);
+});
+// M15 (mutant X3r-specCopy, killer moved here from N8c after A47): a hand-built spec of own keys with K / C / run OMITTED is
+// accepted by the belt and judged as judgeSpec's result (K = 11, C = 3, run = ALL by judgeSpec's defaults), so the clean K=11
+// log reads PASS; judging the caller's object instead would compare K=11 against an absent K (red there: regression pin)
+test('A1 M15 own-keys spec with K / C / run omitted is judged as its judgeSpec result: the clean log reads 0', () => {
+    const v = verdictOf({ laneIds: IDS, gated: GATED, shape: SHAPE, laneSha: SHA }, makeLog());
+    assert.equal(v.code, 0, v.text);
+    assert.ok(v.text.startsWith('VERDICT PASS'), v.text);
 });
 test('A1 W warm preVoid: x:r tail ` VOID=[LOW-WORK warm=0 x]` is not read as the warm field (old 2, new 0)', () => {
     const v = judge(tailR(' VOID=[LOW-WORK warm=0 x]'));

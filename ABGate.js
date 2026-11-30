@@ -20,7 +20,7 @@
 //   node $FLAGS ABGate.js <gate-file.mjs> --selftest-untimed      the untimed rows only (67, no clock; npm test): 0 / 1
 //   node        ABGate.js <gate-file.mjs> --verdict-file <log|->  the verdict of a saved log (untimed, no flags)
 //   API: runGate(gateFile, { run, K, oracleOnly, out }) -> Promise<0|1|2|3>; defineGate(spec) -> deep-frozen spec;
-//        verdictOf(judgeSpec({...}), lines) -> { code, reported, text } (pure).
+//        verdictOf(judgeSpec({...}), lines) -> { code, reported, text } (pure + reads its own file's sha once).
 //
 // Exits (as ab-gate :59-64): 0 PASS | 3 FINDING | 2 NO VERDICT | 1 STOP (ORACLE, ANCHOR, CLI, FLAGS, CLASSIFIER, HARNESS)
 // or CRASH. `--oracle-only`: 0 = no VOID on a gated lane, 2 = a VOID on a gated lane. `--selftest`: 0 / 1.
@@ -972,7 +972,8 @@ async function runLane(ctx, L, cols, K, inject) {
 // ---------------------------------------------------------------- the judge (rung J1: r0-verdict-parity.mjs makeSpec /
 // wordG / laneStateG / verdictOfG = ab-gate :893-1021 with lane ids, GATED and the HEADER shape as spec data).
 // Exported (C-26) as judgeSpec (validated, frozen; C-13 / C-14 / C-4 / C-19 / C-27 / C-33) and verdictOf(spec, lines)
-// (pure: reads only its arguments and module constants). Two dialects (C-27):
+// (pure + reads its own file's sha once: its arguments, module constants and, lazily once, this file's own sha256 for
+// the C-75 tool-sha note). Two dialects (C-27):
 //   TOOL (dialect omitted): every check below, incl. the tool-only ones: the HEADER spec line (laneSha required, C-33),
 //     reps / AB / n-a (C-11), warm (RESULT warm=1, one WARM line per lane, RAW columns of exactly K values: C-12 / C-28;
 //     RAW AB / WARM AB/A exactly when reps differ and every RAW value a finite number: C-34; RESULT reps parsed once on
@@ -990,7 +991,11 @@ async function runLane(ctx, L, cols, K, inject) {
 //     inject= inside the HEADER cpu, PROV end not before PROV start and after every judged line, no CR in any line).
 //   'ab-gate@7e0f9262' (API only): ab-gate 7e0f9262's verdictOf byte for byte (C-9): it skips exactly those four.
 // The judge recomputes every word with its OWN wordG and its own band comparisons (never the producer's word / aaOk /
-// slowOk), so a producer bug in those cannot agree with itself (LEDGER law 4).
+// slowOk), so a producer bug in those cannot agree with itself (LEDGER law 4). FX-4B (C-74, TOOL only): it also
+// re-derives med, q1 and q3 of RESULT B/A, aa, slow and ab from RAW B/A, AA, SLOW and AB with its OWN type-7 quantG /
+// summ3G (never quant() / summarize()), each within 0.00055 of the print; A, B, B-A and B/AB are NOT re-derived (no RAW
+// column holds them): for those only the quartile order (q1 <= med <= q3) and, on A, B and B/AB, med / q1 / q3 > 0 are
+// checked. The words then read the printed B/A (now RAW-checked) and B/AB (quartile order and > 0 only).
 const DIALECT_7E = 'ab-gate@7e0f9262';
 const JUDGE_KEYS = ['laneIds', 'gated', 'shape', 'K', 'C', 'run', 'laneSha', 'dialect'];
 const HEX64_RE = /^[0-9a-f]{64}$/;
@@ -1017,7 +1022,7 @@ const RESULT_NUMS = Object.freeze([['A', '', ['A']], ['B', '', ['B']], ['B/A', '
 // must print before PROV end (STOP / CRASH / REPORTED / VERDICT may follow it: harnessControls STOPs after PROV end)
 const VOID_ITEM_RE = /^[A-Z][A-Z0-9-]* \S/;
 const VOID_LINE_RE = /^VOID [A-Z][A-Z0-9-]* lane=(\S+): \S/;
-const JUDGED_HEADS = Object.freeze(['HEADER rung=', 'HEADER spec ', 'PROV start ', 'RESULT ', 'WARM ', 'RAW ', 'VOID ', 'HEADER frozen ', 'CONTROL ', 'SETTLE ', 'WINDOW ']);
+const JUDGED_HEADS = Object.freeze(['HEADER rung=', 'HEADER spec ', 'PROV start ', 'RESULT ', 'WARM ', 'RAW ', 'VOID ', 'HEADER frozen ', 'CONTROL ', 'SETTLE ', 'WINDOW ', 'HEADER GATED ']);
 // FX-4 (C-73, C-84): the producer's HEADER frozen / CONTROL gc-window / SETTLE / WINDOW lines as runGate, gcControl and
 // runLane print them (written here from those prints, never shared with them); integers canonical (0 | -?[1-9]\d*), so a
 // NaN, 1.5 or 01 reading is unparsed
@@ -1027,6 +1032,16 @@ const SETTLE_SKIP = 'skipped (AB_GATE_INJECT=no-settle)';
 const WINDOW_RE = /^tool-bytes=(0|-?[1-9]\d*) scavenges=(?:0|[1-9]\d*)$/;
 const CONTROL_RE = /^CONTROL gc-window: empty clean; forced gc flips major \([1-9]\d*\) -- ok$/;
 const FROZEN_RE = /^HEADER frozen \S+ \S.* sha256 [0-9a-f]{8} ok; (?:live not bound \(frozen only\)|live \S.* byte-identical -- ok \(AB-G2\))$/;
+// FX-4B (C-74, C-75): the RAW tolerance (a 3-decimal RESULT print is 0.0005 off at most, a 4-decimal RAW value 0.00005;
+// RAW_EPS absorbs binary rounding at that decimal boundary only); the RESULT fields each check reads; the producer's
+// HEADER GATED line and HEADER spec tool tail as runGate prints them (written here, never shared with that print)
+const RAW_TOL = 0.00055, RAW_EPS = 1e-9;
+const STAT_RAW = Object.freeze([['B/A', 'B/A'], ['aa', 'AA'], ['slow', 'SLOW'], ['ab', 'AB']]);
+const STAT_ORDER = Object.freeze(['A', 'B', 'B/A', 'B-A', 'aa', 'slow', 'ab', 'B/AB']);
+const STAT_POS = Object.freeze(['A', 'B', 'B/A', 'aa', 'slow', 'ab', 'B/AB']);
+const GATED_LINE_RE = /^HEADER GATED (\S+(?: \S+)*); every other lane REPORTED$/;
+const GATED_ENTRY_RE = /^[A-Za-z0-9:._-]+=(?:FASTER|SLOWER|WITHIN)$/;
+const TOOL_SHA_RE = / \| tool .+ sha256 ([0-9a-f]{8})$/;
 function judgeFail(msg) { throw new Error('judgeSpec: ' + msg); }
 const isPlain = (o) => o !== null && typeof o === 'object' && !Array.isArray(o) && (Object.getPrototypeOf(o) === Object.prototype || Object.getPrototypeOf(o) === null) && Object.getOwnPropertySymbols(o).length === 0;
 /** judgeSpec({ laneIds, gated, shape?, K?, C?, run?, laneSha, dialect? }) -> a frozen judging spec. Throws an Error naming
@@ -1084,11 +1099,19 @@ export function judgeSpec(o) {
 const ownDialect = (sp) => (Object.hasOwn(sp, 'dialect') ? sp.dialect : undefined);   // r2: own keys only (never the prototype chain)
 const ownLaneSha = (sp) => (Object.hasOwn(sp, 'laneSha') ? sp.laneSha : undefined);
 function judgeBelt(sp) {
-    const dialect = ownDialect(sp), laneSha = ownLaneSha(sp);
+    // C-84 Q-FX4B-HASOWN (a): every JUDGE_KEYS key is read through Object.hasOwn only (laneIds, shape and gated too)
+    const own = (k) => (Object.hasOwn(sp, k) ? sp[k] : undefined);
+    const dialect = ownDialect(sp), laneSha = ownLaneSha(sp), laneIds = own('laneIds'), shapeIn = own('shape'), gated = own('gated');
+    // ... and a JUDGE_KEYS key present only on the prototype chain is an invalid judge spec, never its inherited value
+    // (laneIds / shape / gated named here; an inherited laneSha keeps its C-33 text below; every other key after it)
+    const inh = JUDGE_KEYS.filter((k) => !Object.hasOwn(sp, k) && k in sp);
+    const inhTxt = 'judge spec key(s) ' + inh.join(', ') + ' only on the prototype chain (C-84 Q-FX4B-HASOWN: own keys only)';
     if (dialect !== undefined && dialect !== DIALECT_7E) return 'unknown dialect ' + JSON.stringify(dialect);
-    if (!Array.isArray(sp.laneIds) || !Array.isArray(sp.shape)) return 'laneIds / shape not arrays';
-    if (sp.gated === null || typeof sp.gated !== 'object' || Object.keys(sp.gated).length === 0) return 'gated is empty (C-14: never a PASS)';
+    if (inh.includes('laneIds') || inh.includes('shape') || inh.includes('gated')) return inhTxt;
+    if (!Array.isArray(laneIds) || !Array.isArray(shapeIn)) return 'laneIds / shape not arrays';
+    if (gated === null || typeof gated !== 'object' || Object.keys(gated).length === 0) return 'gated is empty (C-14: never a PASS)';
     if (dialect === undefined && (typeof laneSha !== 'string' || !HEX64_RE.test(laneSha))) return 'laneSha is not 64 lowercase hex in the tool dialect (C-33)';
+    if (inh.length > 0) return inhTxt;
     // M15: every other refusal is judgeSpec's own, on sp's OWN JUDGE_KEYS (an inherited or a non-judge key is never read)
     try {
         const o = {};
@@ -1195,8 +1218,9 @@ function laneStateG(tool, id, line, voidKinds, winBytes) {
  *  negative bop value (C-55); the RESULT field set / order and finite C-54 numbers (C-56). FX-3 (C-83): every RESULT
  *  field, the ' reps=' count, the bop AB-entry count and the bop field are read from the text before ' VOID=[' (M12);
  *  win / spin and the reps A / B parts canonical integers >= 1, reps compared as text (M10); a parsed VOID tail is not empty
- *  and every '; ' item reads <KIND> <text> (M11, Q-FX3-TAILKIND (a)).
- *  Appends run-shape reasons to `shape`. */
+ *  and every '; ' item reads <KIND> <text> (M11, Q-FX3-TAILKIND (a)). The RAW / WARM VALUES against RESULT (C-74: RAW
+ *  vs the printed quartiles, quartile order, every value > 0) are statsShape's, run after this; warmShape checks only
+ *  their grammar, count and finiteness. Appends run-shape reasons to `shape`. */
 function warmShape(sp, lines, res, shape) {
     const ids = sp.laneIds;
     const warmBad = [];
@@ -1444,8 +1468,71 @@ function voidXchk(sp, lines, res, shape) {
     }
     for (const b of kindBad) shape.push(b + ' kind is not its text\'s first word (C-83)');
 }
+// FX-4B (C-74, law 4): the judge's OWN type-7 quantile over a sorted copy (never quant() / summarize(): a producer
+// quantile bug must not agree with itself)
+function quantG(s, p) {
+    const h = (s.length - 1) * p, i = Math.floor(h);
+    return i + 1 < s.length ? s[i] + (h - i) * (s[i + 1] - s[i]) : s[i];
+}
+function summ3G(vs) {
+    const s = vs.slice().sort((x, y) => x - y);
+    return { med: quantG(s, 0.5), q1: quantG(s, 0.25), q3: quantG(s, 0.75) };
+}
+const rawOff = (a, b) => !(Math.abs(a - b) <= RAW_TOL + RAW_EPS);
+/** TOOL only, FX-4B (C-74, C-84 Q-FX4-NSOP (a)): per spec lane with one RESULT line (fields read before ' VOID=[', M12):
+ *  every RAW token holds '='; med / q1 / q3 of RESULT B/A, aa, slow and ab each within 0.00055 of the same quantiles the
+ *  judge re-derives from RAW B/A, AA, SLOW, AB (only where the field is a finite triple and the column holds exactly K
+ *  finite values: every other case already carries a C-34 / C-47 / C-54 reason); q1 <= med <= q3 on A, B, B/A, B-A, aa,
+ *  slow, ab, B/AB; med, q1 and q3 > 0 on A and B (ns/op), B/A, aa, slow, ab, B/AB; every finite RAW value and every
+ *  finite WARM value > 0. A, B, B-A and B/AB are never re-derived (no RAW column holds them). Appends run-shape reasons
+ *  to `shape`. */
+function statsShape(sp, lines, res, shape) {
+    for (const id of sp.laneIds) {
+        if (!res.has(id) || res.get(id).length !== 1) continue;
+        const rl = preVoid(res.get(id)[0]), rawHead = 'RAW lane=' + id + ' ', warmHead = 'WARM lane=' + id + WARM_HEAD;
+        const raws = lines.filter((l) => l.startsWith(rawHead)), raw = raws.length === 1 ? raws[0] : null;
+        const warms = lines.filter((l) => l.startsWith('WARM lane=' + id + ' ')), warm = warms.length === 1 ? warms[0] : null;
+        if (raw !== null) for (const t of raw.slice(rawHead.length).split(' ')) if (!t.includes('=')) shape.push('RAW lane=' + id + ' token ' + JSON.stringify(t) + ' has no = (C-74: want <COL>=<K values>)');
+        for (const [k, col] of STAT_RAW) {
+            const t = field(rl, k), s = stat3(t), ct = raw === null ? null : field(raw, col);
+            if (!fin3(s) || ct === null) continue;
+            const vs = ct.split(',').map(num);
+            if (vs.length !== sp.K || !vs.every(Number.isFinite)) continue;
+            const d = summ3G(vs);
+            if (rawOff(d.med, s.med) || rawOff(d.q1, s.q1) || rawOff(d.q3, s.q3)) shape.push('RESULT lane=' + id + ' ' + k + '=' + t + ' but RAW ' + col + ' reads ' + fmtS(d, 5) + ' (C-74: each within 0.00055)');
+        }
+        for (const k of STAT_ORDER) {
+            const t = field(rl, k), s = stat3(k === 'B-A' && t !== null && t.endsWith('ns') ? t.slice(0, -2) : t);
+            if (fin3(s) && !(s.q1 <= s.med && s.med <= s.q3)) shape.push('RESULT lane=' + id + ' ' + k + '=' + t + ' quartiles out of order (C-74: want q1 <= med <= q3)');
+        }
+        for (const k of STAT_POS) {
+            const t = field(rl, k), s = stat3(t);
+            if (fin3(s) && !(s.med > 0 && s.q1 > 0 && s.q3 > 0)) shape.push('RESULT lane=' + id + ' ' + k + '=' + t + ' not > 0 (C-74)');
+        }
+        if (raw !== null) {
+            for (const col of RAW_COLS) {
+                const ct = field(raw, col), v = ct === null ? undefined : ct.split(',').find((x) => Number.isFinite(num(x)) && !(num(x) > 0));
+                if (v !== undefined) shape.push('RAW lane=' + id + ' ' + col + ' value ' + v + ' not > 0 (C-74)');
+            }
+        }
+        if (warm !== null && warm.startsWith(warmHead) && WARM_COLS_RE.test(warm.slice(warmHead.length))) {
+            const wp = warm.slice(warmHead.length).split(' ').filter((t) => { const x = num(t.slice(t.indexOf('=') + 1)); return Number.isFinite(x) && !(x > 0); });
+            if (wp.length > 0) shape.push('WARM lane=' + id + ' value ' + wp.join(' ') + ' not > 0 (C-74)');
+        }
+    }
+}
+// FX-4B (C-75): this judge's own tool sha256 prefix, read lazily once from its own file and cached (the judge's own read,
+// never the producer's HEADER print); 'unread' when its own file cannot be read
+let ownSha8Memo = null;
+function ownSha8() {
+    if (ownSha8Memo === null) {
+        try { ownSha8Memo = createHash('sha256').update(readFileSync(ME)).digest('hex').slice(0, 8); } catch { ownSha8Memo = 'unread'; }
+    }
+    return ownSha8Memo;
+}
 const laneTxt = (s) => s.id + ' ' + s.word + ' ' + fmtS(s.ratio, 3);
-/** verdictOf(spec, lines) -> { code: 0 PASS | 2 NO VERDICT | 3 FINDING, reported, text } (pure). spec: a judgeSpec
+/** verdictOf(spec, lines) -> { code: 0 PASS | 2 NO VERDICT | 3 FINDING, reported, text } (pure + reads its own file's
+ *  sha once: ownSha8, lazily, for the C-75 note; no other I/O, no other module state). spec: a judgeSpec
  *  result; a spec object that is not (empty gated, a tool-dialect laneSha that is not 64 hex, an unknown dialect) reads
  *  code 2 (the belt, C-14 / C-33), and so does any spec judgeSpec refuses on its own JUDGE_KEYS (M15: 'judgeSpec refused
  *  it: <msg>'); the log is then judged with that judgeSpec result only, never the caller's object. TOOL dialect (FX-3,
@@ -1458,6 +1545,13 @@ const laneTxt = (s) => s.id + ' ' + s.word + ' ' + fmtS(s.ratio, 3);
  *  frozen / CONTROL / SETTLE / WINDOW line after PROV end, and (VOIDXCHK, C-83) a RESULT VOID tail that is not its lane's
  *  VOID line texts in order or a VOID line whose kind is not its text's first word are run shape; a WINDOW tool-bytes
  *  other than 0 is a lane label (`WINDOW tool-bytes=<n> != 0 (C-73)`: a gated lane not clean, a reported one NOT-CLEAN).
+ *  FX-4B (TOOL dialect, statsShape, C-74): a RESULT B/A / aa / slow / ab med, q1 or q3 more than 0.00055 off the judge's
+ *  own type-7 quantiles of RAW B/A / AA / SLOW / AB, quartiles out of order on A, B, B/A, B-A, aa, slow, ab or B/AB, a
+ *  med / q1 / q3 not > 0 on A, B (ns/op), B/A, aa, slow, ab or B/AB, a finite RAW or WARM value not > 0, and a RAW token
+ *  with no = are run shape; (C-75) not exactly one HEADER GATED line, one unparsed, or one whose sorted lane=WORD entries
+ *  are not the judging spec's gated map, and a HEADER spec line with no `| tool <path> sha256 <8 hex>` tail are run
+ *  shape; a well-formed tool sha other than this judge's own is printed on the VERDICT tail
+ *  (` | tool <log8> (judge <own8>: another build, provenance not checked, C-75)`), never refused.
  *  A non-object spec or a non-array lines throws a TypeError. */
 export function verdictOf(sp, lines) {
     if (sp === null || typeof sp !== 'object') throw new TypeError('verdictOf: spec must be a judgeSpec() result');
@@ -1528,6 +1622,7 @@ export function verdictOf(sp, lines) {
     if (dup.length > 0) shape.push('several RESULT lines for ' + dup.join(','));
     if (tool) warmShape(sp, lines, res, shape);
     let winBytes = new Map();   // FX-4: stays empty in the legacy dialect (C-9 / C-27)
+    let toolNote = '';          // FX-4B (C-75): the tool-sha note on the VERDICT tail; stays '' in the legacy dialect
     if (tool) {
         // M11 (C-83): every VOID line reads VOID <KIND> lane=<id>: <text> on a spec lane (the RESULT tail vs VOID line
         // cross-check is FX-4's, Q-FX3-VOIDXCHK (a))
@@ -1554,6 +1649,26 @@ export function verdictOf(sp, lines) {
         // FX-4 (C-73, C-84): the SETTLE / WINDOW / CONTROL / HEADER frozen lines, then VOIDXCHK (C-83); their reasons come last
         winBytes = windowShape(sp, lines, res, hInj, shape);
         voidXchk(sp, lines, res, shape);
+        // FX-4B (C-74): RAW vs RESULT, quartile order, values > 0; then (C-75) the one HEADER GATED line, whose lane -> word
+        // map equals the judging spec's (entries compared sorted), and the HEADER spec tool sha (missing / malformed = run
+        // shape, C-84 Q-FX4-TOOLSHA (a); a well-formed sha other than this judge's own is printed, never refused)
+        statsShape(sp, lines, res, shape);
+        const gl = lines.filter((l) => l.startsWith('HEADER GATED '));
+        if (gl.length !== 1) shape.push(gl.length + ' HEADER GATED lines (want 1, C-75)');
+        else {
+            const gm = GATED_LINE_RE.exec(gl[0]), ge = gm === null ? null : gm[1].split(' ');
+            if (ge === null || !ge.every((e) => GATED_ENTRY_RE.test(e))) shape.push('HEADER GATED line unparsed (want HEADER GATED <id>=<WORD> ..; every other lane REPORTED, C-75)');
+            else {
+                const got = ge.slice().sort().join(' '), want = Object.keys(sp.gated).map((id) => id + '=' + sp.gated[id]).sort().join(' ');
+                if (got !== want) shape.push('HEADER GATED ' + got + ' (want ' + want + ', C-75)');
+            }
+        }
+        const sl = lines.filter((l) => l.startsWith('HEADER spec '));
+        if (sl.length === 1) {
+            const tm = TOOL_SHA_RE.exec(sl[0]);
+            if (tm === null) shape.push('HEADER spec tool sha256 missing (want | tool <path> sha256 <8 hex>, C-75)');
+            else if (tm[1] !== ownSha8()) toolNote = ' | tool ' + tm[1] + ' (judge ' + ownSha8() + ': another build, provenance not checked, C-75)';
+        }
     }
     const st = new Map();
     for (const id of ids) if (res.has(id) && res.get(id).length === 1) st.set(id, laneStateG(tool, id, res.get(id)[0], voidKinds, winBytes));
@@ -1563,7 +1678,7 @@ export function verdictOf(sp, lines) {
     const notClean = gatedIds.filter((id) => !st.has(id) || !st.get(id).clean);
     const wrongTxt = wrong.map((id) => laneTxt(st.get(id)) + ' expected ' + sp.gated[id]).join(', ');
     const ncTxt = notClean.map((id) => (st.has(id) ? id + ' ' + st.get(id).why.join(' + ') : id + ' missing')).join(', ');
-    const tail = ' | cpu ' + cpu + ' | arch ' + arch + ' | node ' + nodeV;
+    const tail = ' | cpu ' + cpu + ' | arch ' + arch + ' | node ' + nodeV + toolNote;
     const reported = 'REPORTED (never read by the verdict) ' + ids.filter((id) => !isG(id)).map((id) => (!st.has(id) ? id + ' missing'
         : st.get(id).clean ? laneTxt(st.get(id)) : laneTxt(st.get(id)) + ' NOT-CLEAN ' + st.get(id).why.join(' + '))).join(', ');
     const clean = gatedIds.length - notClean.length;
@@ -1661,9 +1776,13 @@ function envWith(inject) {
     if (inject !== null) env[INJECT_ENV] = inject;
     return env;
 }
-/** J2: the clean synthetic TOOL-dialect log over the judging spec `sp` (one HEADER rung= and one HEADER spec line, PROV
- *  start / end in provenance()'s grammar, per lane a RESULT with warm=1, one RAW of K values and one WARM line), as a
- *  function of per-lane patches: lines(patch) -> string[] (patch[id] overrides that lane's RESULT / RAW / WARM fields). */
+/** J2: the clean synthetic TOOL-dialect log over the judging spec `sp` (one HEADER rung= and one HEADER spec line whose
+ *  tool tail carries this judge's own sha (C-75, so no tool-sha note), one HEADER frozen line per frozen name, one HEADER
+ *  GATED line in spec order (C-75), PROV start / end in provenance()'s grammar, one CONTROL line, per lane SETTLE +
+ *  WINDOW, a RESULT with warm=1, one RAW of K values laid out by rawFor so the judge's re-derived med / q1 / q3 equal the
+ *  printed B/A / aa / slow / ab (C-74), and one WARM line), as a function of per-lane patches: lines(patch) -> string[]
+ *  (patch[id] overrides that lane's RESULT fields and its SETTLE / WINDOW lines; RAW is laid out from the effective ba / aa /
+ *  slow / ab and WARM follows reps (AB/A when they differ); rawN sets the RAW count). */
 function synthLog(sp, name, frozenNames) {
     const ids = sp.laneIds;
     const RAT = { FASTER: '0.500[0.490..0.510]', SLOWER: '1.500[1.490..1.510]', WITHIN: '1.000[0.990..1.010]' };
@@ -1672,26 +1791,40 @@ function synthLog(sp, name, frozenNames) {
     const want = (id) => (isG(id) ? sp.gated[id] : 'WITHIN');
     const head = 'HEADER rung=ALL TIMED node v0.0.0 arch synthetic v8 0.0 cpu Synthetic CPU K=' + sp.K + ' C=' + sp.C +
         sp.shape.map(([k, v]) => ' ' + k + '=' + v).join('') + ' inject=null';
-    const specLine = 'HEADER spec ' + name + ' lane-file synthetic lane-sha256=' + sp.laneSha + ' transform=' + frozenNames.map((n) => n + ':edited').join(',') + ' | tool synthetic';
+    // FX-4B (C-75): the tool tail carries this judge's own sha (so a clean synthetic log prints no tool-sha note), and the
+    // one HEADER GATED line as runGate prints it (spec order)
+    const specLine = 'HEADER spec ' + name + ' lane-file synthetic lane-sha256=' + sp.laneSha + ' transform=' + frozenNames.map((n) => n + ':edited').join(',') + ' | tool synthetic sha256 ' + ownSha8();
+    const gatedLine = 'HEADER GATED ' + Object.keys(sp.gated).map((id) => id + '=' + sp.gated[id]).join(' ') + '; every other lane REPORTED';
     const prov = (tag) => 'PROV ' + tag + ' 2026-01-01T00:00:00.000Z load 0.00 0.00 0.00 busy-node [] quiet-lock synthetic';
     const provS = prov('start'), provE = prov('end');
     // FX-4 (C-73): the producer's lines in its order -- HEADER frozen per frozen name after HEADER spec, CONTROL after PROV
     // start, SETTLE + WINDOW before each RESULT (a patch may set settle / window: the text after 'SETTLE lane=<id> ')
     const frozenLines = frozenNames.map((n) => 'HEADER frozen ' + n + ' synthetic sha256 00000000 ok; live not bound (frozen only)');
     const control = 'CONTROL gc-window: empty clean; forced gc flips major (1) -- ok';
+    const AA0 = '1.000[0.990..1.010]', SLOW0 = '2.000[1.900..2.100]';
     const res = (id, o) => 'RESULT lane=' + id + (isG(id) ? ' (gated)' : ' (reported)') + ' A=1.00[1.00..1.00] B=1.00[1.00..1.00] ns/op B/A=' + (o.ba ?? RAT[o.w]) + ' word=' + (o.word ?? o.w) +
-        ' B-A=0.00[0.00..0.00]ns aa=' + (o.aa ?? '1.000[0.990..1.010]') + ' slow=' + (o.slow ?? '2.000[1.900..2.100]') + ' ab=' + (o.ab ?? 'n/a') + ' B/AB=' + (o.bab ?? 'n/a') + ' wordAB=' + (o.wab ?? 'n/a') +
+        ' B-A=0.00[0.00..0.00]ns aa=' + (o.aa ?? AA0) + ' slow=' + (o.slow ?? SLOW0) + ' ab=' + (o.ab ?? 'n/a') + ' B/AB=' + (o.bab ?? 'n/a') + ' wordAB=' + (o.wab ?? 'n/a') +
         ' bop=' + (o.bop ?? BOP4) + ' win=1 reps=' + (o.reps ?? 'A:1,B:1') + ' spin=1' + (o.warm ?? ' warm=1') + (o.tail ?? '');
-    const rawOf = (n) => new Array(n).fill('1.0000').join(',');
+    // FX-4B (C-74): rawFor(statText, n) -> n RAW values whose type-7 med / q1 / q3 are that stat's (sorted layout: indices
+    // 0..floor((n-1)/4)+1 hold q1, floor(3(n-1)/4)..n-1 hold q3, the rest med; every quantile's two interpolation points
+    // sit inside one block for any n in 11..52); a non-finite or out-of-order stat -> n x '1.0000'
+    const rawFor = (t, n) => {
+        const s = stat3(t);
+        if (!fin3(s) || !(s.q1 <= s.med && s.med <= s.q3)) return new Array(n).fill('1.0000').join(',');
+        const i1 = Math.floor((n - 1) / 4) + 1, i3 = Math.floor(3 * (n - 1) / 4), v = new Array(n);
+        for (let i = 0; i < n; i++) v[i] = (i <= i1 ? s.q1 : i >= i3 ? s.q3 : s.med).toFixed(4);
+        return v.join(',');
+    };
     // C-34: a patch whose reps differ (A:a,B:b, a != b) also prints the RAW AB column (K values) and the WARM AB/A column
     const repsDiffer = (o) => { const m = /^A:(\d+),B:(\d+)(?:,AB:(\d+))?$/.exec(o.reps ?? ''); return m !== null && Number(m[1]) !== Number(m[2]); };
     const laneLines = (id, o) => {
-        const r = rawOf(o.rawN ?? sp.K), ab = repsDiffer(o);
-        return ['SETTLE lane=' + id + ' ' + (o.settle ?? 'passes=1 pass-bytes=0 settled=yes'), 'WINDOW lane=' + id + ' ' + (o.window ?? 'tool-bytes=0 scavenges=0'), res(id, o), 'RAW lane=' + id + ' B/A=' + r + ' AA=' + r + ' SLOW=' + r + (ab ? ' AB=' + r : ''),
+        const n = o.rawN ?? sp.K, ab = repsDiffer(o);
+        return ['SETTLE lane=' + id + ' ' + (o.settle ?? 'passes=1 pass-bytes=0 settled=yes'), 'WINDOW lane=' + id + ' ' + (o.window ?? 'tool-bytes=0 scavenges=0'), res(id, o),
+            'RAW lane=' + id + ' B/A=' + rawFor(o.ba ?? RAT[o.w], n) + ' AA=' + rawFor(o.aa ?? AA0, n) + ' SLOW=' + rawFor(o.slow ?? SLOW0, n) + (ab ? ' AB=' + rawFor(o.ab ?? 'n/a', n) : ''),
             'WARM lane=' + id + ' round 0 (discarded, not in any median) A/A=1.0000 B/A=1.0000 AA/A=1.0000 SLOW/A=2.0000' + (ab ? ' AB/A=1.0000' : '')];
     };
-    const lines = (patch = {}) => [head, specLine, ...frozenLines, provS, control, ...ids.flatMap((id) => laneLines(id, { w: want(id), ...(patch[id] || {}) })), provE];
-    return { RAT, BOP4, want, head, specLine, frozenLines, provS, control, provE, res, lines };
+    const lines = (patch = {}) => [head, specLine, ...frozenLines, gatedLine, provS, control, ...ids.flatMap((id) => laneLines(id, { w: want(id), ...(patch[id] || {}) })), provE];
+    return { RAT, BOP4, want, head, specLine, frozenLines, gatedLine, provS, control, provE, res, lines };
 }
 /** J2 (TASK 3): the TOOL-OWNED judging spec of the untimed judge rows: x:f gated FASTER, x:s gated SLOWER, x:w gated
  *  WITHIN, x:r REPORTED, built by judgeSpec in the tool dialect (laneSha required, C-33). K / C are the consumer's
@@ -1910,7 +2043,7 @@ function selftest(ctx, untimedOnly) {
     row(fdOk, 'frozen-drift ' + f0.frozen + ': exit ' + fd.status + ' (want ' + fdSp.want + ') marker ' + String(fdSp.marker) + ' ' + (fdHas ? 'present' : 'ABSENT') + fdExtra +
         (fdNames ? '' : ', the STOP does not name ' + f0.frozen + ' (want ' + f0.sha256.slice(0, 8) + ')') + (fdPre ? ', stopped before the clock' : ', REACHED THE CLOCK') +
         ' verdict ' + (fd.vline === null ? '(' + fd.nV + ' VERDICT lines)' : JSON.stringify(fd.vline.slice(0, 160))) + ' (want ' + JSON.stringify(fdSp.verdict) + ')', fdOk ? null : fd.out);
-    // (6) the judge rows on the tool-owned spec, in-process (verdictOf is pure)
+    // (6) the judge rows on the tool-owned spec, in-process (verdictOf is pure + reads its own file's sha once)
     for (const [name, ls, want, prefix, inc] of jr) {
         let v;
         try { v = verdictOf(TS, ls); } catch (e) { v = { code: null, reported: '', text: 'verdictOf threw: ' + (e && e.message) }; }

@@ -1,0 +1,23 @@
+HEADER rung=ALL TIMED node v26.8.2 arch arm64 v8 14.6.202.34-node.28 cpu Apple M4 Pro K=11 C=3 ops=4096,4096 minWindow=64,64 inject=null
+HEADER spec lite-ab-gate-example lane-file /Users/zakkster/Work/Portfolio/LiteLibrariesSuite/LiteABGate/audit/2026-11-27-crossaudit-opus/work/mut/OM1-ratio-is-aa/examples/om1.gate.mjs lane-sha256=567e64b50f4760984e7a5a123ba2d51ab8b8c57ca133b6d0098b66eac04ea337 transform=ab.kernel.js:identity | tool /Users/zakkster/Work/Portfolio/LiteLibrariesSuite/LiteABGate/audit/2026-11-27-crossaudit-opus/work/mut/OM1-ratio-is-aa/ABGate.js sha256 ece10e34
+HEADER frozen ab.kernel.js ab.kernel.js sha256 533eb647 ok; live not bound (frozen only)
+HEADER columns: A = base kernel, B = candidate, AA = A twin (fresh compilation), SLOW = A + spin at the A anchor, AB = A twin (fresh compilation) timed at B's reps, present only when B's reps differ from A's (then B/AB and wordAB are printed; else n/a); K + 1 rounds per window, round 0 a warm round discarded from every column (WARM line); flags --expose-gc --allow-natives-syntax --no-concurrent-recompilation --min-semi-space-size=4 --max-semi-space-size=4 --single-threaded-gc
+HEADER lane null A=ab.kernel.js B=ab.kernel.js ops=4096 minWindow=64 spin=32 recLen=2
+HEADER lane double A=ab.kernel.js B=ab.kernel.js ops=4096 minWindow=64 spin=32 recLen=2
+HEADER rule: per OS, PASS = every gated lane reads its GATED word with its controls valid (aa median in [0.95, 1.05], slow median > 1.25 and q1 > 1.1, B/AB (B against AB = A at B's reps) reading the same word as B/A when B's reps differ from A's (else REPS-DRIFT; ab = AB / A is REPORTED, no band; equal reps print ab, B/AB, wordAB = n/a), bop A, B, AA, SLOW (+ AB when present) each in [0, 1/64), all finite); FINDING = a clean gated lane reads another word (even with other gated lanes VOID); NO VERDICT = any VOID or missing gated lane, a wrong run shape (one HEADER rung=ALL TIMED with K=11 C=3 and the shape fields, inject=null, one HEADER spec line with this lane file's lane-sha256 and transform=, one PROV start / end, one RESULT per lane) or any STOP / CRASH. NO VERDICT is never a PASS.
+HEADER GATED null=WITHIN double=WITHIN; every other lane REPORTED
+PROV start 2026-11-29T04:31:09.692Z load 1.82 3.60 9.75 busy-node [] quiet-lock quiet
+CONTROL gc-window: empty clean; forced gc flips major (1) -- ok
+SETTLE lane=null passes=1 pass-bytes=0 settled=yes
+WINDOW lane=null tool-bytes=0 scavenges=0
+RESULT lane=null (gated) A=4.10[4.09..4.15] B=4.18[4.16..4.30] ns/op B/A=1.002[0.997..1.030] word=WITHIN B-A=0.09[0.06..0.14]ns aa=1.002[0.997..1.030] slow=3.108[3.043..3.139] ab=n/a B/AB=n/a wordAB=n/a bop=A:0.0000,AA:0.0000,SLOW:0.0000,B:0.0000 win=2048 reps=A:256,B:256 spin=32 warm=1
+RAW lane=null B/A=1.0204,1.0194,1.0705,1.0241,1.0134,0.9831,1.0121,1.0168,1.0469,1.0261,1.0404 AA=1.0286,1.0105,0.9948,1.0318,0.9999,0.9937,1.0011,1.0310,1.0021,1.0478,0.9785 SLOW=3.0358,3.1428,3.3132,3.1084,3.0499,2.9894,3.0774,3.0140,3.1116,3.1347,3.2790
+WARM lane=null round 0 (discarded, not in any median) A/A=1.0000 B/A=1.0105 AA/A=0.9763 SLOW/A=3.1591
+SETTLE lane=double passes=1 pass-bytes=0 settled=yes
+WINDOW lane=double tool-bytes=0 scavenges=0
+RESULT lane=double (gated) A=4.35[4.17..4.42] B=7.19[7.16..7.27] ns/op B/A=0.977[0.964..1.009] word=WITHIN B-A=2.91[2.76..3.07]ns aa=0.977[0.964..1.009] slow=3.027[2.919..3.067] ab=n/a B/AB=n/a wordAB=n/a bop=AA:0.0000,A:0.0000,B:0.0000,SLOW:0.0000 win=2048 reps=A:256,B:256 spin=32 warm=1
+RAW lane=double B/A=1.6404,1.6430,1.7507,1.6328,1.7161,1.7280,1.7591,1.6188,1.7032,1.6690,1.6190 AA=0.9676,0.9768,1.0419,0.9773,1.0042,1.0138,1.0044,0.9592,0.9597,1.0265,0.9605 SLOW=3.0266,2.9209,3.1154,2.9293,3.0760,3.0586,3.0531,2.9089,2.9161,3.1496,2.8670
+WARM lane=double round 0 (discarded, not in any median) A/A=1.0000 B/A=1.7651 AA/A=0.9607 SLOW/A=3.0079
+PROV end 2026-11-29T04:31:14.922Z load 1.99 3.60 9.72 busy-node [] quiet-lock quiet
+REPORTED (never read by the verdict) 
+VERDICT PASS gated=2/2 clean, every word as expected | cpu Apple M4 Pro | arch arm64 | node v26.8.2

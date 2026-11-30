@@ -19,6 +19,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { judgeSpec, verdictOf } from '../ABGate.js';
 
@@ -28,6 +29,14 @@ const GATED = { 'y:g': 'WITHIN' };
 const SHA = 'cd'.repeat(32);
 const SPEC = () => judgeSpec({ laneIds: IDS, gated: GATED, K, C, laneSha: SHA });
 const col = (v, n) => new Array(n).fill(v).join(',');
+// FX-4B (C-75): the HEADER spec tool tail carries the tool's own sha256 prefix, read here from the file under test
+const OWN8 = createHash('sha256').update(readFileSync(new URL('../ABGate.js', import.meta.url))).digest('hex').slice(0, 8);
+// FX-4B (C-74): n RAW values whose type-7 med / q1 / q3 ARE the RESULT stat [med, q1, q3], by construction (never ABGate's
+// quantiles): type 7 reads sorted x[floor(h)], x[floor(h) + 1], h = (n - 1) p; so q1 fills x0..x[floor((n-1)/4)+1], q3
+// x[floor(3(n-1)/4)]..x[n-1], med the rest (K = 11: q1 x0..x3 (h = 2.5), med x4..x6 (h = 5), q3 x7..x10 (h = 7.5))
+const blocks = ([med, q1, q3], n) => { const i1 = Math.floor((n - 1) / 4) + 1, i3 = Math.floor(3 * (n - 1) / 4); return Array.from({ length: n }, (_, i) => (i <= i1 ? q1 : i >= i3 ? q3 : med).toFixed(4)); };
+// the RESULT stats log() prints: B/A = aa = 1.000[0.990..1.010], slow = 2.000[1.900..2.100], ab = 1.800[1.790..1.810]
+const STAT = { 'B/A': [1, 0.99, 1.01], AA: [1, 0.99, 1.01], SLOW: [2, 1.9, 2.1], AB: [1.8, 1.79, 1.81] };
 
 /** A clean TOOL-dialect log (C-27 tool checks, C-28 warm=1 / one WARM line / RAW of K values, C-11 when o.ab):
  *  o.ab = reps differ (A:4,B:1,AB:1: an AB column in RESULT bop, RAW and WARM); o.abN = values in the RAW AB column;
@@ -38,8 +47,9 @@ const col = (v, n) => new Array(n).fill(v).join(',');
  *  that lane's RESULT reps value (verbatim). */
 function log(o = {}) {
     const out = ['HEADER rung=ALL TIMED node v26.8.2 arch arm64 v8 14.6 cpu Synthetic K=' + K + ' C=' + C + ' inject=null',
-        'HEADER spec extra lane-file /x/gate.mjs lane-sha256=' + SHA + ' transform=k.js:identity | tool /x/ABGate.js',
+        'HEADER spec extra lane-file /x/gate.mjs lane-sha256=' + SHA + ' transform=k.js:identity | tool /x/ABGate.js sha256 ' + OWN8,
         'HEADER frozen k.js /x/frozen/k.js sha256 00000000 ok; live not bound (frozen only)',   // FX-4 (C-73): one per spec transform= entry
+        'HEADER GATED y:g=WITHIN; every other lane REPORTED',   // FX-4B (C-75): GATED as runGate prints it
         'PROV start ' + (o.provStart ?? '2026-11-25T10:00:00.000Z') + ' load 1.00 1.00 1.00 busy-node [] quiet-lock none',
         'CONTROL gc-window: empty clean; forced gc flips major (1) -- ok'];
     for (const id of IDS) {
@@ -51,8 +61,8 @@ function log(o = {}) {
             (ab ? ' ab=1.800[1.790..1.810] B/AB=1.000[0.990..1.010] wordAB=WITHIN bop=A:0.0000,B:0.0000,AA:0.0000,SLOW:0.0000,AB:0.0000 win=64'
                 : ' ab=n/a B/AB=n/a wordAB=n/a bop=A:0.0000,B:0.0000,AA:0.0000,SLOW:0.0000 win=64') + ' reps=' + reps + ' spin=8 warm=1');
         const rawAB = o.rawAB?.[id] ?? ab, warmAB = o.warmAB?.[id] ?? ab;
-        const rc = (c, v, n) => { const a = new Array(n).fill(v); if (o.bad !== undefined && o.bad[0] === c && id === 'y:g') a[n >> 1] = o.bad[1]; return a.join(','); };
-        out.push('RAW lane=' + id + ' B/A=' + rc('B/A', '1.0000', K) + ' AA=' + rc('AA', '1.0000', K) + ' SLOW=' + rc('SLOW', '2.0000', K) + (rawAB ? ' AB=' + rc('AB', '1.8000', o.abN ?? K) : ''));
+        const rc = (c, n) => { const a = blocks(STAT[c], n); if (o.bad !== undefined && o.bad[0] === c && id === 'y:g') a[n >> 1] = o.bad[1]; return a.join(','); };
+        out.push('RAW lane=' + id + ' B/A=' + rc('B/A', K) + ' AA=' + rc('AA', K) + ' SLOW=' + rc('SLOW', K) + (rawAB ? ' AB=' + rc('AB', o.abN ?? K) : ''));
         out.push(id === 'y:g' && o.warm !== undefined ? o.warm
             : 'WARM lane=' + id + ' round 0 (discarded, not in any median) A/A=1.0000 B/A=1.0000 AA/A=1.0000 SLOW/A=2.0000' + (warmAB ? ' AB/A=1.8000' : ''));
     }
@@ -65,6 +75,8 @@ const NVS = 'VERDICT NO VERDICT (run shape)';
 const onR = (ls, f) => ls.map((l) => (l.startsWith('RESULT lane=y:r ') ? f(l) : l));
 const onW = (ls, f) => ls.map((l) => (l.startsWith('WARM lane=y:r ') ? f(l) : l));
 const onRaw = (ls, f) => ls.map((l) => (l.startsWith('RAW lane=y:r ') ? f(l) : l));
+// FX-4B (C-74): a row that edits y:r's RESULT B/A also lays its RAW B/A column out from the new stat, so only the row's own rule fires
+const rawBA = (ls, st) => onRaw(ls, (l) => l.replace(' B/A=' + blocks(STAT['B/A'], K).join(',') + ' ', ' B/A=' + blocks(st, K).join(',') + ' '));
 // C-48 (U9E): runLane prints SETTLE + WINDOW before a lane's RESULT and its VOID lines after WARM; settled=no -> the
 // RESULT VOID=[TIER-SETTLE ..] tail + a 'VOID TIER-SETTLE lane=<id>: ..' line (the grammar of C-48 / A14)
 const TSV = 'TIER-SETTLE pass-bytes 7968,7968,7968 (cap 3, none read exactly 0)';
@@ -294,9 +306,9 @@ const ROWS = [
     ['C-54c REPORTED lane printed word=SLOWER over a WITHIN B/A is run shape', 'C-54 (word = the word its B/A reads)',
         () => onR(log(), (l) => l.replace(' word=WITHIN ', ' word=SLOWER ')), 2, NVS, 'RESULT lane=y:r printed word=SLOWER but B/A reads WITHIN (C-54'],
     ['C-54c REPORTED lane B/A median exactly 1.050 (WITHIN) printed SLOWER is run shape', 'C-54 + C-5 (boundary 1.050)',
-        () => onR(log(), (l) => l.replace(' B/A=1.000[0.990..1.010] word=WITHIN ', ' B/A=1.050[1.010..1.090] word=SLOWER ')), 2, NVS, 'RESULT lane=y:r printed word=SLOWER but B/A reads WITHIN (C-54'],
+        () => rawBA(onR(log(), (l) => l.replace(' B/A=1.000[0.990..1.010] word=WITHIN ', ' B/A=1.050[1.010..1.090] word=SLOWER ')), [1.05, 1.01, 1.09]), 2, NVS, 'RESULT lane=y:r printed word=SLOWER but B/A reads WITHIN (C-54'],
     ['C-54c REPORTED lane B/A median exactly 0.950 (WITHIN) printed FASTER is run shape', 'C-54 + C-5 (boundary 0.950)',
-        () => onR(log(), (l) => l.replace(' B/A=1.000[0.990..1.010] word=WITHIN ', ' B/A=0.950[0.910..0.990] word=FASTER ')), 2, NVS, 'RESULT lane=y:r printed word=FASTER but B/A reads WITHIN (C-54'],
+        () => rawBA(onR(log(), (l) => l.replace(' B/A=1.000[0.990..1.010] word=WITHIN ', ' B/A=0.950[0.910..0.990] word=FASTER ')), [0.95, 0.91, 0.99]), 2, NVS, 'RESULT lane=y:r printed word=FASTER but B/A reads WITHIN (C-54'],
     ['C-54d REPORTED lane win=64.5 is run shape', 'C-54 (win an integer)',
         () => onR(log(), (l) => l.replace(' win=64 ', ' win=64.5 ')), 2, NVS, 'RESULT lane=y:r win=64.5 not an integer (C-54'],
     ['C-54d REPORTED lane spin=-8 is run shape', 'C-54 (spin a count: digits only)',
@@ -332,7 +344,8 @@ const ROWS = [
     ['C-56e REPORTED lane B-A q3 of 310 digits is run shape', 'C-56 (every C-54 number finite)',
         () => onR(log(), (l) => l.replace(' B-A=0.00[0.00..0.00]ns ', ' B-A=0.00[0.00..1' + '0'.repeat(309) + ']ns ')), 2, NVS, 'RESULT lane=y:r B-A=0.00[0.00..1000'],
     ['C-56 control: REPORTED lane A median of 309 digits (1e308, finite) reads PASS', 'C-56 (finite boundary control)',
-        () => onR(log(), (l) => l.replace(' A=1.00[', ' A=1' + '0'.repeat(308) + '[')), 0, 'VERDICT PASS gated=1/1', null],
+        // FX-4B (C-74: quartiles ordered): q3 is the same 309-digit value, so A reads med <= q3 and the row still isolates C-56
+        () => onR(log(), (l) => l.replace(' A=1.00[1.00..1.00]', ' A=1' + '0'.repeat(308) + '[1.00..1' + '0'.repeat(308) + ']')), 0, 'VERDICT PASS gated=1/1', null],
     // U5c review r1 (blocker 1 + gate teeth): ns/op is a bare token (a keyed ns/op=1 is not it); law-8 / branch rows for the
     // C-55 negative boundary, the C-54 word on a NaN B/A, the C-54 whole-triple NaN, the C-56 single VOID tail, and the
     // C-51 Infinity literal (a signed -Infinity is not the allocBop value).

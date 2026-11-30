@@ -308,24 +308,34 @@ const SHA = 'ab'.repeat(32);
 const SPEC = () => judgeSpec({ laneIds: IDS, gated: GATED, shape: SHAPE, K, C, laneSha: SHA });
 const head = 'HEADER rung=ALL TIMED node v26.8.2 arch arm64 v8 14.6.202.34-node.28 cpu Synthetic CPU K=' + K + ' C=' + C +
     SHAPE.map(([k, v]) => ' ' + k + '=' + v).join('') + ' inject=null';
-const specLine = 'HEADER spec synth-spec lane-file /synthetic/lane.mjs lane-sha256=' + SHA + ' transform=k.js:edited | tool /synthetic/ABGate.js';
+const specLine = 'HEADER spec synth-spec lane-file /synthetic/lane.mjs lane-sha256=' + SHA + ' transform=k.js:edited | tool /synthetic/ABGate.js sha256 ' +
+    createHash('sha256').update(readFileSync(ABGATE)).digest('hex').slice(0, 8);   // FX-4B (C-75): the tool's own sha, read here
+// FX-4B (C-75): the one HEADER GATED line, as runGate prints it (spec order), after the HEADER spec / HEADER frozen lines
+const GATED_LINE = 'HEADER GATED ' + Object.keys(GATED).map((id) => id + '=' + GATED[id]).join(' ') + '; every other lane REPORTED';
 const FROZEN = 'HEADER frozen k.js /synthetic/frozen/k.js sha256 00000000 ok; live not bound (frozen only)';
 const CONTROL = 'CONTROL gc-window: empty clean; forced gc flips major (1) -- ok';
 const PROV_S = 'PROV start 2026-11-24T05:59:30.367Z load 1.61 1.63 1.79 busy-node [] quiet-lock quiet';
 const PROV_E = 'PROV end 2026-11-24T05:59:31.075Z load 1.61 1.63 1.79 busy-node [] quiet-lock quiet';
 const BOP4 = 'A:0.0000,B:0.0000,AA:0.0000,SLOW:0.0000';
-const vec = (base, n) => Array.from({ length: n }, (_, i) => (base + (i - (n >> 1)) * 0.001).toFixed(4)).join(',');
+// FX-4B (C-74): K RAW values whose type-7 med / q1 / q3 ARE the RESULT stat text's, by construction (never ABGate's quantiles):
+// type 7 reads sorted x[floor(h)], x[floor(h) + 1], h = (n - 1) p; K = 11 -> q1 on x0..x3 (h = 2.5), med x4..x6 (h = 5), q3 x7..x10
+// (h = 7.5). Every EDGE_ROWS / CLEAN stat is finite and ordered, so the RAW columns agree with RESULT on every row
+const blocks = (t, n) => {
+    const [med, q1, q3] = /^(\d+\.\d+)\[(\d+\.\d+)\.\.(\d+\.\d+)\]$/.exec(t).slice(1).map(Number);
+    const i1 = Math.floor((n - 1) / 4) + 1, i3 = Math.floor(3 * (n - 1) / 4);
+    return Array.from({ length: n }, (_, i) => (i <= i1 ? q1 : i >= i3 ? q3 : med).toFixed(4)).join(',');
+};
 function laneLines(id, ba, word) {
     const lead = Number(ba.slice(0, ba.indexOf('[')));
     return ['SETTLE lane=' + id + ' passes=1 pass-bytes=0 settled=yes', 'WINDOW lane=' + id + ' tool-bytes=0 scavenges=0',   // FX-4 (C-73)
         'RESULT lane=' + id + (GATED[id] ? ' (gated)' : ' (reported)') + ' A=1.00[1.00..1.00] B=1.00[1.00..1.00] ns/op B/A=' + ba +
         ' word=' + word + ' B-A=0.00[0.00..0.00]ns aa=1.000[0.990..1.010] slow=2.000[1.900..2.100] ab=n/a B/AB=n/a wordAB=n/a bop=' + BOP4 +
         ' win=1 reps=A:1,B:1 spin=16 warm=1',
-    'RAW lane=' + id + ' B/A=' + vec(lead, K) + ' AA=' + vec(1, K) + ' SLOW=' + vec(2, K),
+    'RAW lane=' + id + ' B/A=' + blocks(ba, K) + ' AA=' + blocks('1.000[0.990..1.010]', K) + ' SLOW=' + blocks('2.000[1.900..2.100]', K),
     'WARM lane=' + id + ' round 0 (discarded, not in any median) A/A=1.0000 B/A=' + lead.toFixed(4) + ' AA/A=1.0000 SLOW/A=2.0000'];
 }
 const CLEAN = { 'x:f': ['0.500[0.490..0.510]', 'FASTER'], 'x:s': ['1.500[1.490..1.510]', 'SLOWER'], 'x:w': ['1.000[0.990..1.010]', 'WITHIN'] };
-const log = (id, ba, word) => [head, specLine, FROZEN, PROV_S, CONTROL, ...IDS.flatMap((i) => laneLines(i, ...(i === id ? [ba, word] : CLEAN[i]))), PROV_E];
+const log = (id, ba, word) => [head, specLine, FROZEN, GATED_LINE, PROV_S, CONTROL, ...IDS.flatMap((i) => laneLines(i, ...(i === id ? [ba, word] : CLEAN[i]))), PROV_E];
 test('T6 control: the clean synthetic log reads PASS (exit 0), so every row below can go green', () => {
     const v = verdictOf(SPEC(), log('x:w', ...CLEAN['x:w']));
     assert.equal(v.code, 0, v.text);

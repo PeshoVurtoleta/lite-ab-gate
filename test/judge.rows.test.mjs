@@ -8,7 +8,15 @@
 // x:r reported. Each row is a string edit of it: [name, lines, exit, VERDICT prefix, substring | null].
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { judgeSpec, verdictOf } from '../ABGate.js';
+
+// FX-4B (C-75): the HEADER spec tool tail carries the tool's own sha256 prefix, read here from the file under test (so the
+// clean log prints no 'another build' note). TOOL_OWN8 sits OUTSIDE the table slice test/torture.mjs evaluates (only
+// judgeSpec in scope there); the slice reads it through typeof (see OWN8 below)
+const TOOL_OWN8 = createHash('sha256').update(readFileSync(fileURLToPath(new URL('../ABGate.js', import.meta.url)))).digest('hex').slice(0, 8);
 
 const K = 11, C = 3;
 const IDS = ['x:f', 'x:s', 'x:w', 'x:r'];
@@ -18,6 +26,9 @@ const SHA = 'ab'.repeat(32);
 const g0 = 'x:f', gN = 'x:w';            // first / last gated lane (as in the R1 rows)
 const wN = GATED[gN];
 const SPEC = () => judgeSpec({ laneIds: IDS, gated: GATED, shape: SHAPE, K, C, laneSha: SHA });
+// inside the torture slice TOOL_OWN8 is undeclared unless torture passes it: a well-formed foreign sha only appends the
+// C-75 'another build' note after ' | cpu ', never a shape reason, so every row's exit code is the same either way
+const OWN8 = typeof TOOL_OWN8 === 'string' ? TOOL_OWN8 : '00000000';
 
 // word bands by C-5 (FASTER: median < 0.95 and q3 < 1; SLOWER: median > 1.05 and q1 > 1; else WITHIN)
 const RAT = { FASTER: '0.500[0.490..0.510]', SLOWER: '1.500[1.490..1.510]', WITHIN: '1.000[0.990..1.010]' };
@@ -26,7 +37,9 @@ const want = (id) => GATED[id] ?? 'WITHIN';
 
 const head = 'HEADER rung=ALL TIMED node v26.8.2 arch arm64 v8 14.6.202.34-node.28 cpu Synthetic CPU K=' + K + ' C=' + C +
     SHAPE.map(([k, v]) => ' ' + k + '=' + v).join('') + ' inject=null';
-const specLine = 'HEADER spec synth-spec lane-file /synthetic/lane.mjs lane-sha256=' + SHA + ' transform=k.js:edited | tool /synthetic/ABGate.js';
+const specLine = 'HEADER spec synth-spec lane-file /synthetic/lane.mjs lane-sha256=' + SHA + ' transform=k.js:edited | tool /synthetic/ABGate.js sha256 ' + OWN8;
+// FX-4B (C-75): the one HEADER GATED line, as runGate prints it (spec order), after the HEADER spec / HEADER frozen lines
+const GATED_LINE = 'HEADER GATED ' + Object.keys(GATED).map((id) => id + '=' + GATED[id]).join(' ') + '; every other lane REPORTED';
 const FROZEN = 'HEADER frozen k.js /synthetic/frozen/k.js sha256 00000000 ok; live not bound (frozen only)';
 const CONTROL = 'CONTROL gc-window: empty clean; forced gc flips major (1) -- ok';
 const PROV_S = 'PROV start 2026-11-24T05:59:30.367Z load 1.61 1.63 1.79 busy-node [] quiet-lock quiet';
@@ -38,6 +51,19 @@ function vec(base, n) {   // n values around the base (rounded, 4 decimals); RAW
     return out.join(',');
 }
 const lead = (s) => Number(s.slice(0, s.indexOf('[')));
+// FX-4B (C-74): n RAW values whose type-7 med / q1 / q3 ARE the RESULT stat text's, by construction (never ABGate's quantiles).
+// Type 7 reads x[floor(h)] and x[floor(h) + 1] of the sorted values, h = (n - 1) p; so q1 fills x0..x[floor((n-1)/4)+1], q3
+// fills x[floor(3(n-1)/4)]..x[n-1], med the rest. K = 11: q1 x0..x3 (h = 2.5), med x4..x6 (h = 5), q3 x7..x10 (h = 7.5).
+// A stat text that is not finite med[q1..q3] in order -> null (the caller keeps its pre-FX-4B column: the judge skips C-74 there)
+const STAT_TXT = /^(\d+\.\d+)\[(\d+\.\d+)\.\.(\d+\.\d+)\]$/;
+function blocks(t, n) {
+    const m = STAT_TXT.exec(t ?? '');
+    if (m === null) return null;
+    const med = Number(m[1]), q1 = Number(m[2]), q3 = Number(m[3]);
+    if (!(q1 <= med && med <= q3)) return null;
+    const i1 = Math.floor((n - 1) / 4) + 1, i3 = Math.floor(3 * (n - 1) / 4);
+    return Array.from({ length: n }, (_, i) => (i <= i1 ? q1 : i >= i3 ? q3 : med).toFixed(4)).join(',');
+}
 function laneLines(id, o) {
     const ba = o.ba ?? RAT[o.w], aa = o.aa ?? '1.000[0.990..1.010]', slow = o.slow ?? '2.000[1.900..2.100]';
     const res = 'RESULT lane=' + id + (GATED[id] ? ' (gated)' : ' (reported)') + ' A=1.00[1.00..1.00] B=1.00[1.00..1.00] ns/op B/A=' + ba +
@@ -45,7 +71,9 @@ function laneLines(id, o) {
         ' B/AB=' + (o.bab ?? 'n/a') + ' wordAB=' + (o.wab ?? 'n/a') + ' bop=' + (o.bop ?? BOP4) + ' win=1 reps=' + (o.reps ?? 'A:1,B:1') +
         ' spin=16' + (o.warm ?? ' warm=1') + (o.tail ?? '');
     const n = o.rawN ?? K;
-    const raw = 'RAW lane=' + id + ' B/A=' + vec(lead(RAT[o.w]), n) + ' AA=' + vec(1, n) + ' SLOW=' + vec(2, n) + (o.rawAB ? ' AB=' + vec(1.8, n) : '');
+    // FX-4B (C-74): each RAW column laid out from its RESULT stat (B/A, aa, slow, ab); the old vec column only where blocks() is null
+    const raw = 'RAW lane=' + id + ' B/A=' + (blocks(ba, n) ?? vec(lead(RAT[o.w]), n)) + ' AA=' + (blocks(aa, n) ?? vec(1, n)) + ' SLOW=' + (blocks(slow, n) ?? vec(2, n)) +
+        (o.rawAB ? ' AB=' + (blocks(o.ab, n) ?? vec(1.8, n)) : '');
     const warm = 'WARM lane=' + id + ' round 0 (discarded, not in any median) A/A=1.0000 B/A=' + lead(RAT[o.w]).toFixed(4) +
         ' AA/A=1.0000 SLOW/A=2.0000' + (o.rawAB ? ' AB/A=1.0000' : '');
     // FX-4 (C-73): SETTLE + WINDOW before the RESULT; VOIDXCHK (C-83): one VOID <KIND> line per tail item, after WARM
@@ -54,7 +82,7 @@ function laneLines(id, o) {
     return ['SETTLE lane=' + id + ' passes=1 pass-bytes=0 settled=yes', 'WINDOW lane=' + id + ' tool-bytes=0 scavenges=0', res, raw, warm, ...voids];
 }
 // the synthetic log (patch[id] overrides that lane's fields); the clean log is patch = {}
-const lines = (patch = {}) => [head, specLine, FROZEN, PROV_S, CONTROL, ...IDS.flatMap((id) => laneLines(id, { w: want(id), ...(patch[id] || {}) })), PROV_E];
+const lines = (patch = {}) => [head, specLine, FROZEN, GATED_LINE, PROV_S, CONTROL, ...IDS.flatMap((id) => laneLines(id, { w: want(id), ...(patch[id] || {}) })), PROV_E];
 const P = (o) => ({ [gN]: o });
 const resOf = (ls, id) => ls.findIndex((l) => l.startsWith('RESULT lane=' + id + ' '));
 const mapLine = (ls, from, f) => ls.map((l) => (l === from ? f(l) : l));

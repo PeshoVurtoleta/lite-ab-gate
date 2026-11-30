@@ -1,5 +1,5 @@
 {
-  "note": "U7 / G-B B4 (plan-GB TASK 8, ASSERTION A3). Each mutant: an EXACT-ONCE replacement (find -> replace) in a temp copy of ABGate.js; files = the test files that must turn >= 1 test red (default: the 114 judge rows + their API tests + judge.extra). A3 note, recorded honestly: \"proto 74f1a3d4's judge reads PASS on the forged-AB row\" is FALSE -- that row (reps A:4,B:1,AB:1/4) is green on E1 because the reps regex is anchored; C11h unanchors it to show the row has teeth. FX-4A B2 (fx4a-judge, C-84 A44 / A45 / A46, plan-FX4A TASK 6): 41 mutants over windowShape, voidXchk, laneStateG's WINDOW tool-bytes label, SETTLE_RE / WINDOW_RE and the 4 new JUDGED_HEADS entries HEADER frozen / CONTROL / SETTLE / WINDOW; killer test/judge.fx4.test.mjs. NOT registered (equivalent or text-only, named by the FX-4A reviewers): ps.length === 1 -> true / >= 1 (the early filter); the settled yes/no ternary -> sm[3] !== 'no' (SETTLE_RE admits yes|no only); ctl.length !== ctlOk -> ctl.length > 1 in the CONTROL CONDITION (equivalent once ctlOk === 1); settle.get(id).length === 1 -> >= 1 (wantOne already refuses any count but 1: text-only); tr !== null && TR_RE.test(tr) -> tr !== null (an unparsed transform= only adds HEADER frozen reasons: stricter, never fail-open).",
+  "note": "U7 / G-B B4 (plan-GB TASK 8, ASSERTION A3). Each mutant: an EXACT-ONCE replacement (find -> replace) in a temp copy of ABGate.js; files = the test files that must turn >= 1 test red (default: the 114 judge rows + their API tests + judge.extra). A3 note, recorded honestly: \"proto 74f1a3d4's judge reads PASS on the forged-AB row\" is FALSE -- that row (reps A:4,B:1,AB:1/4) is green on E1 because the reps regex is anchored; C11h unanchors it to show the row has teeth. FX-4A B2 (fx4a-judge, C-84 A44 / A45 / A46, plan-FX4A TASK 6): 41 mutants over windowShape, voidXchk, laneStateG's WINDOW tool-bytes label, SETTLE_RE / WINDOW_RE and the 4 new JUDGED_HEADS entries HEADER frozen / CONTROL / SETTLE / WINDOW; killer test/judge.fx4.test.mjs. NOT registered (equivalent or text-only, named by the FX-4A reviewers): ps.length === 1 -> true / >= 1 (the early filter); the settled yes/no ternary -> sm[3] !== 'no' (SETTLE_RE admits yes|no only); ctl.length !== ctlOk -> ctl.length > 1 in the CONTROL CONDITION (equivalent once ctlOk === 1); settle.get(id).length === 1 -> >= 1 (wantOne already refuses any count but 1: text-only); tr !== null && TR_RE.test(tr) -> tr !== null (an unparsed transform= only adds HEADER frozen reasons: stricter, never fail-open). FX-4B B2 (fx4-judge, C-74 / C-75 / C-84 A47, plan-FX4B TASK 7): 106 mutants from an anchor probe over every regex anchor, quantifier, class, alternation and literal of GATED_LINE_RE / GATED_ENTRY_RE / TOOL_SHA_RE, every STAT_RAW / STAT_ORDER / STAT_POS entry, every comparator in statsShape / the HEADER GATED and tool-sha checks / judgeBelt HASOWN, quantG / summ3G, RAW_TOL, RAW_EPS, the ownSha8 compare and the note append (the plan's 14 included; killer test/judge.fx4.test.mjs, the 2 HASOWN inh mutants test/judge.fx3.test.mjs). NOT registered (equivalent or text-only, each probed against judge.fx4 + judge.rows + judge.extra + judge.fx3 + teeth + parity.abgate and survived): rawOff <= -> < (differs only at an exact double tie with RAW_TOL + RAW_EPS, which RAW_EPS keeps off the 3- / 4-decimal grid); quantG i + 1 < n -> <= (p <= 0.75 and K >= 11 never reach the last index); statsShape length !== 1 -> < 1 on res (a lane with 2+ RESULT lines is already several RESULT lines), raws / warms length === 1 -> >= 1 (2 RAW / WARM lines are already C-12), the vs.length !== K and every-finite skips dropped (a wrong count / non-finite RAW is already C-12 / C-28 / C-34), RAW and WARM > 0 without the isFinite guard and the WARM head / WARM_COLS_RE guard dropped (non-finite or malformed values are already C-34 / C-40): text-only, an extra reason on a log already refused; med > 0 -> >= 0 and q3 > 0 -> >= 0 (implied by q1 > 0 with q1 <= med <= q3; out of order is already its own reason); body (.+) or \\S* (every entry must still match the anchored GATED_ENTRY_RE, so an empty, tab- or ;-holding entry is unparsed either way); sl.length === 1 -> >= 1 (2 HEADER spec lines are already refused); ownSha8 without the memo (same value, cost only); judgeBelt own() through the prototype chain (an inherited laneIds / shape / gated returns the HASOWN text before own() values are read).",
   "mutants": [
     {
       "id": "F1-wordMedHi",
@@ -329,8 +329,8 @@
       "id": "B1-belt",
       "group": "belt",
       "why": "C-14: an empty gated map is never PASS, in every dialect (belt row)",
-      "find": "Object.keys(sp.gated).length === 0) return 'gated is empty",
-      "replace": "Object.keys(sp.gated).length < 0) return 'gated is empty",
+      "find": "Object.keys(gated).length === 0) return 'gated is empty",
+      "replace": "Object.keys(gated).length < 0) return 'gated is empty",
       "files": [
         "test/parity.abgate.test.mjs",
         "test/judge.rows.test.mjs",
@@ -2148,7 +2148,7 @@
     {
       "id": "X3r-specCopy",
       "group": "fx3-judge",
-      "why": "FX-3 M15 review r1: verdictOf keeps judging the caller's object, not the judgeSpec copy (killer: judge.fx3 N8c spec inheriting K)",
+      "why": "FX-3 M15 review r1: verdictOf keeps judging the caller's object, not the judgeSpec copy (killer: judge.fx3 `A1 M15 own-keys spec with K / C / run omitted ...`; N8c no longer reaches `sp = belt` since A47 refuses an inherited key in the belt)",
       "find": "    sp = belt;",
       "replace": "    void belt;",
       "files": [
@@ -2439,8 +2439,8 @@
       "id": "X4zb-lateSettle",
       "group": "fx4a-judge",
       "why": "FX-4 C-73 (M14-light): JUDGED_HEADS loses 'SETTLE ', so a SETTLE line after PROV end passes the order check (killer: judge.fx4 A1 a SETTLE line after PROV end)",
-      "find": "'CONTROL ', 'SETTLE ', 'WINDOW ']",
-      "replace": "'CONTROL ', 'WINDOW ']",
+      "find": "'CONTROL ', 'SETTLE ', 'WINDOW ', 'HEADER GATED ']",
+      "replace": "'CONTROL ', 'WINDOW ', 'HEADER GATED ']",
       "files": [
         "test/judge.fx4.test.mjs"
       ]
@@ -2449,8 +2449,8 @@
       "id": "X4zc-lateWindow",
       "group": "fx4a-judge",
       "why": "FX-4 C-73 (M14-light): JUDGED_HEADS loses 'WINDOW ', so a WINDOW line after PROV end passes the order check (killer: judge.fx4 A1 a WINDOW line after PROV end)",
-      "find": "'SETTLE ', 'WINDOW ']);",
-      "replace": "'SETTLE ']);",
+      "find": "'SETTLE ', 'WINDOW ', 'HEADER GATED ']);",
+      "replace": "'SETTLE ', 'HEADER GATED ']);",
       "files": [
         "test/judge.fx4.test.mjs"
       ]
@@ -2561,6 +2561,1066 @@
       "why": "FX-4 C-73 HEADER frozen (B2 review r1): FROZEN_RE's sha widened from exactly 8 hex to 8 or more, so a 9-hex sha parses (killer: judge.fx4 FX4A-G HEADER frozen k.js with a 9-hex sha)",
       "find": "sha256 [0-9a-f]{8} ok; ",
       "replace": "sha256 [0-9a-f]{8,} ok; ",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-P01-tol",
+      "group": "fx4-judge",
+      "why": "FX-4B C-74: RAW_TOL 0.00055 -> 0.00065, so a RAW med 0.0006 off its print agrees (killer: judge.fx4 FX4B-A1 RAW B/A med 1.0006 against a 1.000 print)",
+      "find": "RAW_TOL = 0.00055,",
+      "replace": "RAW_TOL = 0.00065,",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-P02-medOnly",
+      "group": "fx4-judge",
+      "why": "FX-4B C-74: only med is compared with RAW, so a q1 / q3 0.0006 off its print agrees (killer: judge.fx4 FX4B-A2 RAW B/A q1 +0.0006 off the 1.000[0.990..1.010] print)",
+      "find": "if (rawOff(d.med, s.med) || rawOff(d.q1, s.q1) || rawOff(d.q3, s.q3))",
+      "replace": "if (rawOff(d.med, s.med))",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-P03-round",
+      "group": "fx4-judge",
+      "why": "FX-4B C-74: quantG floors -> rounds the index (not type-7), so the re-derived quartiles move off a laid-out print (killer: judge.fx4 FX4B control: the builder log (RAW laid out for every RESULT stat, one HEADER GATED, own tool sha))",
+      "find": "const h = (s.length - 1) * p, i = Math.floor(h);",
+      "replace": "const h = (s.length - 1) * p, i = Math.round(h);",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-P04-abSkip",
+      "group": "fx4-judge",
+      "why": "FX-4B C-74: ab leaves STAT_RAW (the plan's `ab skipped`), so RESULT ab is never re-derived from RAW AB (killer: judge.fx4 FX4B-r1 reps-differ x:r RAW AB med 1.8006 under ab=1.800)",
+      "find": ", ['slow', 'SLOW'], ['ab', 'AB']]",
+      "replace": ", ['slow', 'SLOW']]",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-P05-order",
+      "group": "fx4-judge",
+      "why": "FX-4B C-74: the quartile-order check removed, so an inverted B/A print agrees (killer: judge.fx4 neon-4a inverted quartiles on x:w (B/A=1.500[2.000..0.100]) read 2, `quartiles out of order`)",
+      "find": "if (fin3(s) && !(s.q1 <= s.med && s.med <= s.q3)) shape.push",
+      "replace": "if (false) shape.push",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-P06-ge0",
+      "group": "fx4-judge",
+      "why": "FX-4B C-74: RESULT `> 0` -> `>= 0`, so a 0.000[0.000..0.000] ratio agrees (killer: judge.fx4 FX4B-A2 x:r B/A=0.000[0.000..0.000])",
+      "find": "!(s.med > 0 && s.q1 > 0 && s.q3 > 0)",
+      "replace": "!(s.med >= 0 && s.q1 >= 0 && s.q3 >= 0)",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-P07-rawPos",
+      "group": "fx4-judge",
+      "why": "FX-4B C-74: the RAW > 0 check removed, so a RAW value 0.0000 agrees (killer: judge.fx4 FX4B-A2 one RAW B/A value 0.0000)",
+      "find": "if (v !== undefined) shape.push('RAW lane=' + id + ' ' + col + ' value '",
+      "replace": "if (false) shape.push('RAW lane=' + id + ' ' + col + ' value '",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-P08-warmPos",
+      "group": "fx4-judge",
+      "why": "FX-4B C-74: the WARM > 0 check removed, so a WARM value 0.0000 agrees (killer: judge.fx4 FX4B-A2 WARM A/A=0.0000)",
+      "find": "if (wp.length > 0) shape.push",
+      "replace": "if (false) shape.push",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-P09-bareTok",
+      "group": "fx4-judge",
+      "why": "FX-4B C-74: the RAW token-without-= check removed, so a bare ` AB` RAW token agrees (killer: judge.fx4 FX4B-A1 a bare ` AB` RAW token on equal reps)",
+      "find": "if (!t.includes('=')) shape.push('RAW lane=' + id + ' token '",
+      "replace": "if (false) shape.push('RAW lane=' + id + ' token '",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-P10-gatedGt1",
+      "group": "fx4-judge",
+      "why": "FX-4B C-75: HEADER GATED count `!== 1` -> `> 1`, so a log with no HEADER GATED line agrees (killer: judge.fx4 FX4B-A1 no HEADER GATED line)",
+      "find": "if (gl.length !== 1) shape.push",
+      "replace": "if (gl.length > 1) shape.push",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-P11-mapCmp",
+      "group": "fx4-judge",
+      "why": "FX-4B C-75: the HEADER GATED lane -> word map compare removed, so x:w=SLOWER against a WITHIN spec agrees (killer: judge.fx4 FX4B-A1 HEADER GATED x:w=SLOWER against a WITHIN spec)",
+      "find": "if (got !== want) shape.push",
+      "replace": "if (false) shape.push",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-P12-absentSha",
+      "group": "fx4-judge",
+      "why": "FX-4B C-75 / C-84 Q-FX4-TOOLSHA (a): an absent HEADER spec tool sha no longer refused, so a log with no `| tool` tail agrees (killer: judge.fx4 neon-7b minimal HEADER spec (no tool sha))",
+      "find": "if (tm === null) shape.push('HEADER spec tool sha256 missing (want | tool <path> sha256 <8 hex>, C-75)');",
+      "replace": "if (tm === null) void 0;",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-P13-noteDrop",
+      "group": "fx4-judge",
+      "why": "FX-4B C-75: the tool-sha mismatch note dropped, so a foreign tool sha prints nothing (killer: judge.fx4 FX4B-A2 a foreign tool sha (deadbeef))",
+      "find": "else if (tm[1] !== ownSha8()) toolNote =",
+      "replace": "else if (false) toolNote =",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-P14-nsop",
+      "group": "fx4-judge",
+      "why": "FX-4B C-84 Q-FX4-NSOP (a): A and B (ns/op) leave STAT_POS, so negative ns/op agrees (killer: judge.fx4 neon-4c negative ns/op on x:w)",
+      "find": "const STAT_POS = Object.freeze(['A', 'B', 'B/A', 'aa', 'slow', 'ab', 'B/AB']);",
+      "replace": "const STAT_POS = Object.freeze(['B/A', 'aa', 'slow', 'ab', 'B/AB']);",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-SR-BA",
+      "group": "fx4-judge",
+      "why": "FX-4B C-74: B/A leaves STAT_RAW, so RESULT B/A is never re-derived from RAW B/A (killer: judge.fx4 FX4B-A1 RAW B/A med 1.0006 against a 1.000 print)",
+      "find": "const STAT_RAW = Object.freeze([['B/A', 'B/A'], ['aa', 'AA'], ['slow', 'SLOW'], ['ab', 'AB']]);",
+      "replace": "const STAT_RAW = Object.freeze([['aa', 'AA'], ['slow', 'SLOW'], ['ab', 'AB']]);",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-SR-aa",
+      "group": "fx4-judge",
+      "why": "FX-4B C-74: aa leaves STAT_RAW, so RESULT aa is never re-derived from RAW AA (killer: judge.fx4 FX4B-r1 x:w RAW AA med 1.0006 under aa=1.000)",
+      "find": "const STAT_RAW = Object.freeze([['B/A', 'B/A'], ['aa', 'AA'], ['slow', 'SLOW'], ['ab', 'AB']]);",
+      "replace": "const STAT_RAW = Object.freeze([['B/A', 'B/A'], ['slow', 'SLOW'], ['ab', 'AB']]);",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-SR-slow",
+      "group": "fx4-judge",
+      "why": "FX-4B C-74: slow leaves STAT_RAW, so RESULT slow is never re-derived from RAW SLOW (killer: judge.fx4 FX4B-r1 x:w RAW SLOW med 2.0006 under slow=2.000)",
+      "find": "const STAT_RAW = Object.freeze([['B/A', 'B/A'], ['aa', 'AA'], ['slow', 'SLOW'], ['ab', 'AB']]);",
+      "replace": "const STAT_RAW = Object.freeze([['B/A', 'B/A'], ['aa', 'AA'], ['ab', 'AB']]);",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-SR-aaToSlow",
+      "group": "fx4-judge",
+      "why": "FX-4B C-74: RESULT aa re-derived from RAW SLOW (wrong column) (killer: judge.fx4 FX4B control: the builder log (RAW laid out for every RESULT stat, one HEADER GATED, own tool sha))",
+      "find": "['aa', 'AA']",
+      "replace": "['aa', 'SLOW']",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-SO-A",
+      "group": "fx4-judge",
+      "why": "FX-4B C-74: A leaves STAT_ORDER, so A=1.00[1.01..1.02] agrees (killer: judge.fx4 FX4B-r1 x:w A=1.00[1.01..1.02])",
+      "find": "const STAT_ORDER = Object.freeze(['A', 'B', 'B/A', 'B-A', 'aa', 'slow', 'ab', 'B/AB']);",
+      "replace": "const STAT_ORDER = Object.freeze(['B', 'B/A', 'B-A', 'aa', 'slow', 'ab', 'B/AB']);",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-SO-B",
+      "group": "fx4-judge",
+      "why": "FX-4B C-74: B leaves STAT_ORDER (reviewer A12e), so B=1.00[1.01..1.02] agrees (killer: judge.fx4 FX4B-B2 x:w B=1.00[1.01..1.02])",
+      "find": "const STAT_ORDER = Object.freeze(['A', 'B', 'B/A', 'B-A', 'aa', 'slow', 'ab', 'B/AB']);",
+      "replace": "const STAT_ORDER = Object.freeze(['A', 'B/A', 'B-A', 'aa', 'slow', 'ab', 'B/AB']);",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-SO-BA",
+      "group": "fx4-judge",
+      "why": "FX-4B C-74: B/A leaves STAT_ORDER, so an inverted B/A agrees (killer: judge.fx4 neon-4a inverted quartiles on x:w (B/A=1.500[2.000..0.100]) read 2, `quartiles out of order`)",
+      "find": "const STAT_ORDER = Object.freeze(['A', 'B', 'B/A', 'B-A', 'aa', 'slow', 'ab', 'B/AB']);",
+      "replace": "const STAT_ORDER = Object.freeze(['A', 'B', 'B-A', 'aa', 'slow', 'ab', 'B/AB']);",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-SO-B-A",
+      "group": "fx4-judge",
+      "why": "FX-4B C-74: B-A leaves STAT_ORDER, so B-A=0.00[0.01..0.02]ns agrees (killer: judge.fx4 FX4B-r1 x:w B-A=0.00[0.01..0.02]ns)",
+      "find": "const STAT_ORDER = Object.freeze(['A', 'B', 'B/A', 'B-A', 'aa', 'slow', 'ab', 'B/AB']);",
+      "replace": "const STAT_ORDER = Object.freeze(['A', 'B', 'B/A', 'aa', 'slow', 'ab', 'B/AB']);",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-SO-aa",
+      "group": "fx4-judge",
+      "why": "FX-4B C-74: aa leaves STAT_ORDER, so aa=1.000[1.010..0.990] reads no order reason (killer: judge.fx4 FX4B-B2 x:w aa=1.000[1.010..0.990])",
+      "find": "const STAT_ORDER = Object.freeze(['A', 'B', 'B/A', 'B-A', 'aa', 'slow', 'ab', 'B/AB']);",
+      "replace": "const STAT_ORDER = Object.freeze(['A', 'B', 'B/A', 'B-A', 'slow', 'ab', 'B/AB']);",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-SO-slow",
+      "group": "fx4-judge",
+      "why": "FX-4B C-74: slow leaves STAT_ORDER, so slow=2.000[2.100..1.900] reads no order reason (killer: judge.fx4 FX4B-B2 x:w slow=2.000[2.100..1.900])",
+      "find": "const STAT_ORDER = Object.freeze(['A', 'B', 'B/A', 'B-A', 'aa', 'slow', 'ab', 'B/AB']);",
+      "replace": "const STAT_ORDER = Object.freeze(['A', 'B', 'B/A', 'B-A', 'aa', 'ab', 'B/AB']);",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-SO-ab",
+      "group": "fx4-judge",
+      "why": "FX-4B C-74: ab leaves STAT_ORDER, so ab=1.800[1.810..1.790] reads no order reason (killer: judge.fx4 FX4B-B2 reps-differ x:r ab=1.800[1.810..1.790])",
+      "find": "const STAT_ORDER = Object.freeze(['A', 'B', 'B/A', 'B-A', 'aa', 'slow', 'ab', 'B/AB']);",
+      "replace": "const STAT_ORDER = Object.freeze(['A', 'B', 'B/A', 'B-A', 'aa', 'slow', 'B/AB']);",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-SO-BAB",
+      "group": "fx4-judge",
+      "why": "FX-4B C-74: B/AB leaves STAT_ORDER, so B/AB=1.000[1.010..0.990] agrees (killer: judge.fx4 FX4B-r1 reps-differ x:r B/AB=1.000[1.010..0.990])",
+      "find": "const STAT_ORDER = Object.freeze(['A', 'B', 'B/A', 'B-A', 'aa', 'slow', 'ab', 'B/AB']);",
+      "replace": "const STAT_ORDER = Object.freeze(['A', 'B', 'B/A', 'B-A', 'aa', 'slow', 'ab']);",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-SPOS-A",
+      "group": "fx4-judge",
+      "why": "FX-4B C-84 Q-FX4-NSOP (a): A leaves STAT_POS, so a negative A ns/op agrees (killer: judge.fx4 neon-4c negative ns/op on x:w)",
+      "find": "const STAT_POS = Object.freeze(['A', 'B', 'B/A', 'aa', 'slow', 'ab', 'B/AB']);",
+      "replace": "const STAT_POS = Object.freeze(['B', 'B/A', 'aa', 'slow', 'ab', 'B/AB']);",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-SPOS-B",
+      "group": "fx4-judge",
+      "why": "FX-4B C-84 Q-FX4-NSOP (a): B leaves STAT_POS, so a negative B ns/op agrees (killer: judge.fx4 neon-4c negative ns/op on x:w)",
+      "find": "const STAT_POS = Object.freeze(['A', 'B', 'B/A', 'aa', 'slow', 'ab', 'B/AB']);",
+      "replace": "const STAT_POS = Object.freeze(['A', 'B/A', 'aa', 'slow', 'ab', 'B/AB']);",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-SPOS-BA",
+      "group": "fx4-judge",
+      "why": "FX-4B C-74: B/A leaves STAT_POS, so a negative B/A agrees (killer: judge.fx4 neon-4b negative B/A on x:w (word=FASTER))",
+      "find": "const STAT_POS = Object.freeze(['A', 'B', 'B/A', 'aa', 'slow', 'ab', 'B/AB']);",
+      "replace": "const STAT_POS = Object.freeze(['A', 'B', 'aa', 'slow', 'ab', 'B/AB']);",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-SPOS-aa",
+      "group": "fx4-judge",
+      "why": "FX-4B C-74: aa leaves STAT_POS (reviewer A13c), so aa=0.000[0.000..0.000] reads no RESULT > 0 reason (killer: judge.fx4 FX4B-B2 x:r aa=0.000[0.000..0.000])",
+      "find": "const STAT_POS = Object.freeze(['A', 'B', 'B/A', 'aa', 'slow', 'ab', 'B/AB']);",
+      "replace": "const STAT_POS = Object.freeze(['A', 'B', 'B/A', 'slow', 'ab', 'B/AB']);",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-SPOS-slow",
+      "group": "fx4-judge",
+      "why": "FX-4B C-74: slow leaves STAT_POS, so slow=0.000[0.000..0.000] reads no RESULT > 0 reason (killer: judge.fx4 FX4B-B2 x:r slow=0.000[0.000..0.000])",
+      "find": "const STAT_POS = Object.freeze(['A', 'B', 'B/A', 'aa', 'slow', 'ab', 'B/AB']);",
+      "replace": "const STAT_POS = Object.freeze(['A', 'B', 'B/A', 'aa', 'ab', 'B/AB']);",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-SPOS-ab",
+      "group": "fx4-judge",
+      "why": "FX-4B C-74: ab leaves STAT_POS, so ab=0.000[0.000..0.000] reads no RESULT > 0 reason (killer: judge.fx4 FX4B-B2 reps-differ x:r ab=0.000[0.000..0.000])",
+      "find": "const STAT_POS = Object.freeze(['A', 'B', 'B/A', 'aa', 'slow', 'ab', 'B/AB']);",
+      "replace": "const STAT_POS = Object.freeze(['A', 'B', 'B/A', 'aa', 'slow', 'B/AB']);",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-SPOS-BAB",
+      "group": "fx4-judge",
+      "why": "FX-4B C-74: B/AB leaves STAT_POS, so B/AB=0.000[0.000..0.000] agrees (killer: judge.fx4 FX4B-r1 reps-differ x:r B/AB=0.000[0.000..0.000] wordAB=FASTER)",
+      "find": "const STAT_POS = Object.freeze(['A', 'B', 'B/A', 'aa', 'slow', 'ab', 'B/AB']);",
+      "replace": "const STAT_POS = Object.freeze(['A', 'B', 'B/A', 'aa', 'slow', 'ab']);",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-EPS-0",
+      "group": "fx4-judge",
+      "why": "FX-4B C-74: RAW_EPS 1e-9 -> 0, so a quartile exactly 0.00055 off (0.00055000000000005 in doubles) is refused (killer: judge.fx4 FX4B-r1 control: RAW B/A q1 exactly 0.00055 off the 0.990 print)",
+      "find": "RAW_EPS = 1e-9;",
+      "replace": "RAW_EPS = 0;",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-EPS-big",
+      "group": "fx4-judge",
+      "why": "FX-4B C-74: RAW_EPS 1e-9 -> 1e-4, so the tolerance widens to 0.00065 and a 0.0006 offset agrees (killer: judge.fx4 FX4B-A1 RAW B/A med 1.0006 against a 1.000 print)",
+      "find": "RAW_EPS = 1e-9;",
+      "replace": "RAW_EPS = 1e-4;",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-EPS-minus",
+      "group": "fx4-judge",
+      "why": "FX-4B C-74: RAW_TOL - RAW_EPS, so the inclusive 0.00055 edge is refused (killer: judge.fx4 FX4B-r1 control: RAW B/A q1 exactly 0.00055 off the 0.990 print)",
+      "find": "RAW_TOL + RAW_EPS)",
+      "replace": "RAW_TOL - RAW_EPS)",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-CMP-noMed",
+      "group": "fx4-judge",
+      "why": "FX-4B C-74: med dropped from the RAW compare, so a RAW med 0.0006 off agrees (killer: judge.fx4 FX4B-A1 RAW B/A med 1.0006 against a 1.000 print)",
+      "find": "rawOff(d.med, s.med) || rawOff(d.q1, s.q1) ||",
+      "replace": "rawOff(d.q1, s.q1) ||",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-CMP-noQ1",
+      "group": "fx4-judge",
+      "why": "FX-4B C-74: q1 dropped from the RAW compare, so a RAW q1 0.0006 off agrees (killer: judge.fx4 FX4B-A2 RAW B/A q1 +0.0006 off the 1.000[0.990..1.010] print)",
+      "find": "|| rawOff(d.q1, s.q1) ||",
+      "replace": "||",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-CMP-noQ3",
+      "group": "fx4-judge",
+      "why": "FX-4B C-74: q3 dropped from the RAW compare, so a RAW q3 0.0006 off agrees (killer: judge.fx4 FX4B-A2 RAW B/A q3 +0.0006 off the 1.000[0.990..1.010] print)",
+      "find": "|| rawOff(d.q3, s.q3)) shape",
+      "replace": ") shape",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-FMT5-4",
+      "group": "fx4-judge",
+      "why": "FX-4B C-74: the re-derived quartiles print with 4 decimals, not 5 (reason text) (killer: judge.fx4 FX4B-A1 RAW B/A med 1.0006 against a 1.000 print)",
+      "find": "' reads ' + fmtS(d, 5) + ' (C-74",
+      "replace": "' reads ' + fmtS(d, 4) + ' (C-74",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-Q-nMinus1",
+      "group": "fx4-judge",
+      "why": "FX-4B C-74: quantG h = n x p (not (n - 1) x p), so the re-derived quartiles move (killer: judge.fx4 FX4B-A1 opus T5.log (double B/A printed 0.977 while RAW B/A)",
+      "find": "const h = (s.length - 1) * p,",
+      "replace": "const h = s.length * p,",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-Q-interpSign",
+      "group": "fx4-judge",
+      "why": "FX-4B C-74: quantG interpolates backwards ((i - h) x step), so an interpolated quartile moves (killer: judge.fx4 FX4B-A1 opus T5.log (double B/A printed 0.977 while RAW B/A)",
+      "find": "(h - i) * (s[i + 1] - s[i])",
+      "replace": "(i - h) * (s[i + 1] - s[i])",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-Q-ceil",
+      "group": "fx4-judge",
+      "why": "FX-4B C-74: quantG ceils the index, so the re-derived quartiles move off a laid-out print (killer: judge.fx4 FX4B control: the builder log (RAW laid out for every RESULT stat, one HEADER GATED, own tool sha))",
+      "find": "(s.length - 1) * p, i = Math.floor(h);",
+      "replace": "(s.length - 1) * p, i = Math.ceil(h);",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-S-sortDesc",
+      "group": "fx4-judge",
+      "why": "FX-4B C-74: summ3G sorts descending, so q1 and q3 swap (killer: judge.fx4 FX4B control: the builder log (RAW laid out for every RESULT stat, one HEADER GATED, own tool sha))",
+      "find": "vs.slice().sort((x, y) => x - y)",
+      "replace": "vs.slice().sort((x, y) => y - x)",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-S-sortLex",
+      "group": "fx4-judge",
+      "why": "FX-4B C-74: summ3G sorts as text (default sort), so RAW across 9.x / 10.x re-derives wrong quartiles (killer: judge.fx4 FX4B-B2 control: x:w slow=10.000[9.500..10.500] with RAW SLOW laid out across the 9 -> 10 digit boundary)",
+      "find": "vs.slice().sort((x, y) => x - y)",
+      "replace": "vs.slice().sort()",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-S-q1p",
+      "group": "fx4-judge",
+      "why": "FX-4B C-74: summ3G q1 at p 0.3, not 0.25 (killer: judge.fx4 FX4B-A1 opus T5.log (double B/A printed 0.977 while RAW B/A)",
+      "find": "q1: quantG(s, 0.25)",
+      "replace": "q1: quantG(s, 0.3)",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-S-q3p",
+      "group": "fx4-judge",
+      "why": "FX-4B C-74: summ3G q3 at p 0.7, not 0.75 (killer: judge.fx4 FX4B-A1 opus T5.log (double B/A printed 0.977 while RAW B/A)",
+      "find": "q3: quantG(s, 0.75)",
+      "replace": "q3: quantG(s, 0.7)",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-S-medp",
+      "group": "fx4-judge",
+      "why": "FX-4B C-74: summ3G med at p 0.45, not 0.5 (killer: judge.fx4 FX4B-A1 opus T5.log (double B/A printed 0.977 while RAW B/A)",
+      "find": "med: quantG(s, 0.5)",
+      "replace": "med: quantG(s, 0.45)",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-SS-noFin3",
+      "group": "fx4-judge",
+      "why": "FX-4B C-74: the RAW compare runs on a non-finite (NaN) RESULT stat, so a clean NaN lane with its VOID NAN is refused (killer: judge.fx4 neon-5c control: the same NaN x:r log with its 2 matching VOID lines (tail order, before PROV end))",
+      "find": "if (!fin3(s) || ct === null) continue;",
+      "replace": "if (ct === null) continue;",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-SS-bmNs",
+      "group": "fx4-judge",
+      "why": "FX-4B C-74: B-A keeps its ns suffix, so its stat never parses and its order is never checked (killer: judge.fx4 FX4B-r1 x:w B-A=0.00[0.01..0.02]ns)",
+      "find": "k === 'B-A' && t !== null && t.endsWith('ns') ? t.slice(0, -2) : t",
+      "replace": "t",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-ORD-noQ1",
+      "group": "fx4-judge",
+      "why": "FX-4B C-74: the q1 <= med half of the order check removed (killer: judge.fx4 FX4B-A2 q1 = med + 0.001 (B/A=1.000[1.001..1.010]))",
+      "find": "fin3(s) && !(s.q1 <= s.med && s.med <= s.q3)",
+      "replace": "fin3(s) && !(s.med <= s.q3)",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-ORD-noQ3",
+      "group": "fx4-judge",
+      "why": "FX-4B C-74: the med <= q3 half of the order check removed (killer: judge.fx4 FX4B-A2 q3 = med - 0.001 (B/A=1.000[0.990..0.999]))",
+      "find": "fin3(s) && !(s.q1 <= s.med && s.med <= s.q3)",
+      "replace": "fin3(s) && !(s.q1 <= s.med)",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-ORD-noFin3",
+      "group": "fx4-judge",
+      "why": "FX-4B C-74: the order check runs on NaN stats, so a clean log reads out of order (killer: judge.fx4 FX4B control: the builder log (RAW laid out for every RESULT stat, one HEADER GATED, own tool sha))",
+      "find": "if (fin3(s) && !(s.q1 <= s.med",
+      "replace": "if (!(s.q1 <= s.med",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-POS-q1Ge",
+      "group": "fx4-judge",
+      "why": "FX-4B C-74: q1 > 0 -> q1 >= 0, so B/A=0.010[0.000..0.020] agrees (killer: judge.fx4 FX4B-B2 x:r B/A=0.010[0.000..0.020] word=FASTER (only q1 at 0))",
+      "find": "!(s.med > 0 && s.q1 > 0 && s.q3 > 0)",
+      "replace": "!(s.med > 0 && s.q1 >= 0 && s.q3 > 0)",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-POS-noFin3",
+      "group": "fx4-judge",
+      "why": "FX-4B C-74: the > 0 check runs on NaN stats, so a clean log reads not > 0 (killer: judge.fx4 FX4B control: the builder log (RAW laid out for every RESULT stat, one HEADER GATED, own tool sha))",
+      "find": "if (fin3(s) && !(s.med > 0",
+      "replace": "if (!(s.med > 0",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-RAWP-ge",
+      "group": "fx4-judge",
+      "why": "FX-4B C-74: RAW value `> 0` -> `>= 0`, so a RAW 0.0000 agrees (killer: judge.fx4 FX4B-A2 one RAW B/A value 0.0000)",
+      "find": "&& !(num(x) > 0));",
+      "replace": "&& !(num(x) >= 0));",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-RAWP-BAonly",
+      "group": "fx4-judge",
+      "why": "FX-4B C-74: RAW > 0 checks only the B/A column, so a RAW AA 0.0000 agrees (killer: judge.fx4 FX4B-r1 x:w RAW AA first value 0.0000)",
+      "find": "            for (const col of RAW_COLS) {\n                const ct = field(raw, col), v =",
+      "replace": "            for (const col of ['B/A']) {\n                const ct = field(raw, col), v =",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-RAWP-noSlowAB",
+      "group": "fx4-judge",
+      "why": "FX-4B C-74: RAW > 0 skips SLOW and AB, so a RAW SLOW 0.0000 agrees (killer: judge.fx4 FX4B-B2 x:w RAW SLOW first value 0.0000)",
+      "find": "            for (const col of RAW_COLS) {\n                const ct = field(raw, col), v =",
+      "replace": "            for (const col of ['B/A', 'AA']) {\n                const ct = field(raw, col), v =",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-RAWP-noAB",
+      "group": "fx4-judge",
+      "why": "FX-4B C-74: RAW > 0 skips AB, so a RAW AB 0.0000 agrees (killer: judge.fx4 FX4B-B2 reps-differ x:r RAW AB first value 0.0000)",
+      "find": "            for (const col of RAW_COLS) {\n                const ct = field(raw, col), v =",
+      "replace": "            for (const col of ['B/A', 'AA', 'SLOW']) {\n                const ct = field(raw, col), v =",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-WARMP-ge",
+      "group": "fx4-judge",
+      "why": "FX-4B C-74: WARM value `> 0` -> `>= 0`, so a WARM 0.0000 agrees (killer: judge.fx4 FX4B-A2 WARM A/A=0.0000)",
+      "find": "return Number.isFinite(x) && !(x > 0); });",
+      "replace": "return Number.isFinite(x) && !(x >= 0); });",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-GL-noDollar",
+      "group": "fx4-judge",
+      "why": "FX-4B C-75: GATED_LINE_RE loses `$`, so junk after `REPORTED` parses (killer: judge.fx4 FX4B-r1 HEADER GATED with junk after the suffix (`REPORTED x`))",
+      "find": "; every other lane REPORTED$/;",
+      "replace": "; every other lane REPORTED/;",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-GL-suffixLoose",
+      "group": "fx4-judge",
+      "why": "FX-4B C-75: GATED_LINE_RE suffix `; every other lane REPORTED` -> `;.*`, so any suffix parses (killer: judge.fx4 FX4B-r1 HEADER GATED with junk after the suffix (`REPORTED x`))",
+      "find": "; every other lane REPORTED$/;",
+      "replace": ";.*$/;",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-GL-suffixI",
+      "group": "fx4-judge",
+      "why": "FX-4B C-75: GATED_LINE_RE case-insensitive, so `every other lane reported` parses (killer: judge.fx4 FX4B-r1 HEADER GATED with a lower-case suffix (`every other lane reported`))",
+      "find": "; every other lane REPORTED$/;",
+      "replace": "; every other lane REPORTED$/i;",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-GL-noCaret",
+      "group": "fx4-judge",
+      "why": "FX-4B C-75: GATED_LINE_RE loses `^`; startsWith checks only the prefix, so `HEADER GATED  HEADER GATED x:w=WITHIN; every other lane REPORTED` matches its later well-formed tail and reads PASS (killer: judge.fx4 FX4B-B2 HEADER GATED  HEADER GATED x:w=WITHIN (double space, a well-formed GATED tail))",
+      "find": "const GATED_LINE_RE = /^HEADER",
+      "replace": "const GATED_LINE_RE = /HEADER",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-GL-oneOrTwo",
+      "group": "fx4-judge",
+      "why": "FX-4B C-75: GATED_LINE_RE body `\\S+(?: \\S+)*` -> at most 2 entries, so a 3-entry line is unparsed, not a map mismatch (killer: judge.fx4 FX4B-B2 HEADER GATED with a duplicated entry (x:w=WITHIN x:r=WITHIN x:r=WITHIN))",
+      "find": "GATED (\\S+(?: \\S+)*);",
+      "replace": "GATED (\\S+(?: \\S+)?);",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-GE-noCaret",
+      "group": "fx4-judge",
+      "why": "FX-4B C-75: GATED_ENTRY_RE loses `^`, so `!x:w=WITHIN` parses (map mismatch, not unparsed) (killer: judge.fx4 FX4B-B2 HEADER GATED entry with a leading non-id character (!x:w=WITHIN))",
+      "find": "const GATED_ENTRY_RE = /^[",
+      "replace": "const GATED_ENTRY_RE = /[",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-GE-noDollar",
+      "group": "fx4-judge",
+      "why": "FX-4B C-75: GATED_ENTRY_RE loses `$`, so `x:w=WITHINX` parses (map mismatch, not unparsed) (killer: judge.fx4 FX4B-B2 HEADER GATED entry with trailing junk on the word (x:w=WITHINX))",
+      "find": "(?:FASTER|SLOWER|WITHIN)$/;",
+      "replace": "(?:FASTER|SLOWER|WITHIN)/;",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-GE-noAnchors",
+      "group": "fx4-judge",
+      "why": "FX-4B C-75: GATED_ENTRY_RE loses both anchors (killer: judge.fx4 FX4B-B2 HEADER GATED entry with trailing junk on the word (x:w=WITHINX))",
+      "find": "const GATED_ENTRY_RE = /^[A-Za-z0-9:._-]+=(?:FASTER|SLOWER|WITHIN)$/;",
+      "replace": "const GATED_ENTRY_RE = /[A-Za-z0-9:._-]+=(?:FASTER|SLOWER|WITHIN)/;",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-GE-anyId",
+      "group": "fx4-judge",
+      "why": "FX-4B C-75: GATED_ENTRY_RE id class -> \\S+, so `!x:w` parses as an id (killer: judge.fx4 FX4B-B2 HEADER GATED entry with a leading non-id character (!x:w=WITHIN))",
+      "find": "/^[A-Za-z0-9:._-]+=(?:",
+      "replace": "/^\\S+=(?:",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-GE-noColon",
+      "group": "fx4-judge",
+      "why": "FX-4B C-75: GATED_ENTRY_RE id class loses `:`, so every x:<id> entry is unparsed (killer: judge.fx4 FX4B control: the builder log (RAW laid out for every RESULT stat, one HEADER GATED, own tool sha))",
+      "find": "/^[A-Za-z0-9:._-]+=(?:",
+      "replace": "/^[A-Za-z0-9._-]+=(?:",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-GE-anyWord",
+      "group": "fx4-judge",
+      "why": "FX-4B C-75: GATED_ENTRY_RE word alternation -> \\S+, so x:w=MAYBE parses (killer: judge.fx4 FX4B-A1 HEADER GATED x:w=MAYBE)",
+      "find": "=(?:FASTER|SLOWER|WITHIN)$/;",
+      "replace": "=\\S+$/;",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-GE-noFaster",
+      "group": "fx4-judge",
+      "why": "FX-4B C-75: GATED_ENTRY_RE loses FASTER, so a FASTER gated entry is unparsed (killer: judge.fx4 FX4B-B2 control: 2-lane spec x:w WITHIN + x:r FASTER, HEADER GATED x:w=WITHIN x:r=FASTER, x:r B/A=0.500 FASTER)",
+      "find": "=(?:FASTER|SLOWER|WITHIN)$/;",
+      "replace": "=(?:SLOWER|WITHIN)$/;",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-GE-noSlower",
+      "group": "fx4-judge",
+      "why": "FX-4B C-75: GATED_ENTRY_RE loses SLOWER, so x:w=SLOWER reads unparsed, not the map mismatch (killer: judge.fx4 FX4B-A1 HEADER GATED x:w=SLOWER against a WITHIN spec)",
+      "find": "=(?:FASTER|SLOWER|WITHIN)$/;",
+      "replace": "=(?:FASTER|WITHIN)$/;",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-GE-noWithin",
+      "group": "fx4-judge",
+      "why": "FX-4B C-75: GATED_ENTRY_RE loses WITHIN, so every WITHIN entry is unparsed (killer: judge.fx4 FX4B control: the builder log (RAW laid out for every RESULT stat, one HEADER GATED, own tool sha))",
+      "find": "=(?:FASTER|SLOWER|WITHIN)$/;",
+      "replace": "=(?:FASTER|SLOWER)$/;",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-GE-maybe",
+      "group": "fx4-judge",
+      "why": "FX-4B C-75: GATED_ENTRY_RE admits MAYBE (killer: judge.fx4 FX4B-A1 HEADER GATED x:w=MAYBE)",
+      "find": "=(?:FASTER|SLOWER|WITHIN)$/;",
+      "replace": "=(?:FASTER|SLOWER|WITHIN|MAYBE)$/;",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-GE-plusStar",
+      "group": "fx4-judge",
+      "why": "FX-4B C-75: GATED_ENTRY_RE id `+` -> `*`, so `=WITHIN` (empty id) parses (killer: judge.fx4 FX4B-B2 HEADER GATED entry with an empty lane id (=WITHIN))",
+      "find": "/^[A-Za-z0-9:._-]+=",
+      "replace": "/^[A-Za-z0-9:._-]*=",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-TS-noLead",
+      "group": "fx4-judge",
+      "why": "FX-4B C-75: TOOL_SHA_RE loses the space before the bar, so ` x| tool .. sha256 <8hex>` reads a sha (killer: judge.fx4 FX4B-B2 HEADER spec tail \" x| tool /tmp/ABGate.js sha256 deadbeef\" (no space before the bar))",
+      "find": "const TOOL_SHA_RE = / \\| tool",
+      "replace": "const TOOL_SHA_RE = /\\| tool",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-TS-anySep",
+      "group": "fx4-judge",
+      "why": "FX-4B C-75: TOOL_SHA_RE bar -> any character, so ` ; tool .. sha256 <8hex>` reads a sha (killer: judge.fx4 FX4B-B2 HEADER spec tail \" ; tool /tmp/ABGate.js sha256 deadbeef\")",
+      "find": "const TOOL_SHA_RE = / \\| tool",
+      "replace": "const TOOL_SHA_RE = / . tool",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-TS-noToolWord",
+      "group": "fx4-judge",
+      "why": "FX-4B C-75: TOOL_SHA_RE loses the word tool, so ` | <path> sha256 <8hex>` reads a sha (killer: judge.fx4 FX4B-B2 HEADER spec tail \" | /tmp/ABGate.js sha256 deadbeef\")",
+      "find": "const TOOL_SHA_RE = / \\| tool .+ sha256 ",
+      "replace": "const TOOL_SHA_RE = / \\| .+ sha256 ",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-TS-noToolPart",
+      "group": "fx4-judge",
+      "why": "FX-4B C-75: TOOL_SHA_RE loses ` | tool <path>`, so a bare ` sha256 <8hex>` reads a sha (killer: judge.fx4 FX4B-r1 HEADER spec tail \" sha256 deadbeef\")",
+      "find": "const TOOL_SHA_RE = / \\| tool .+ sha256 ",
+      "replace": "const TOOL_SHA_RE = / sha256 ",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-TS-noSha256Word",
+      "group": "fx4-judge",
+      "why": "FX-4B C-75: TOOL_SHA_RE loses the word sha256 (killer: judge.fx4 FX4B-r1 HEADER spec tail \" | tool /tmp/ABGate.js deadbeef\")",
+      "find": "const TOOL_SHA_RE = / \\| tool .+ sha256 ",
+      "replace": "const TOOL_SHA_RE = / \\| tool .+ ",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-TS-pathStar",
+      "group": "fx4-judge",
+      "why": "FX-4B C-75: TOOL_SHA_RE path `.+` -> `.*`, so an empty path reads a sha (killer: judge.fx4 FX4B-B2 HEADER spec tail \" | tool  sha256 deadbeef\")",
+      "find": " \\| tool .+ sha256 ",
+      "replace": " \\| tool .* sha256 ",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-TS-noDollar",
+      "group": "fx4-judge",
+      "why": "FX-4B C-75: TOOL_SHA_RE loses `$`, so a 9-hex or trailing-junk sha reads its first 8 (killer: judge.fx4 FX4B-r1 HEADER spec tail \" | tool /tmp/ABGate.js sha256 deadbeef1\")",
+      "find": "sha256 ([0-9a-f]{8})$/;",
+      "replace": "sha256 ([0-9a-f]{8})/;",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-TS-8plus",
+      "group": "fx4-judge",
+      "why": "FX-4B C-75: TOOL_SHA_RE {8} -> {8,}, so a 9-hex sha parses (killer: judge.fx4 FX4B-r1 HEADER spec tail \" | tool /tmp/ABGate.js sha256 deadbeef1\")",
+      "find": "sha256 ([0-9a-f]{8})$/;",
+      "replace": "sha256 ([0-9a-f]{8,})$/;",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-TS-7to8",
+      "group": "fx4-judge",
+      "why": "FX-4B C-75: TOOL_SHA_RE {8} -> {7,8}, so a 7-hex sha parses (killer: judge.fx4 FX4B-A1 a 7-hex tool sha (deadbee))",
+      "find": "sha256 ([0-9a-f]{8})$/;",
+      "replace": "sha256 ([0-9a-f]{7,8})$/;",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-TS-upper",
+      "group": "fx4-judge",
+      "why": "FX-4B C-75: TOOL_SHA_RE admits upper-case hex (killer: judge.fx4 FX4B-r1 HEADER spec tail \" | tool /tmp/ABGate.js sha256 DEADBEEF\")",
+      "find": "sha256 ([0-9a-f]{8})$/;",
+      "replace": "sha256 ([0-9a-fA-F]{8})$/;",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-TS-anyChar",
+      "group": "fx4-judge",
+      "why": "FX-4B C-75: TOOL_SHA_RE hex class -> \\S, so a non-hex sha parses (killer: judge.fx4 FX4B-r1 HEADER spec tail \" | tool /tmp/ABGate.js sha256 DEADBEEF\")",
+      "find": "sha256 ([0-9a-f]{8})$/;",
+      "replace": "sha256 (\\S{8})$/;",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-GV-lt1",
+      "group": "fx4-judge",
+      "why": "FX-4B C-75: HEADER GATED count `!== 1` -> `< 1`, so two HEADER GATED lines agree (killer: judge.fx4 FX4B-A1 two HEADER GATED lines (both equal to the spec) read 2, `2 HEADER GATED lines (want 1, C-75)`)",
+      "find": "if (gl.length !== 1) shape.push",
+      "replace": "if (gl.length < 1) shape.push",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-GV-noEntryChk",
+      "group": "fx4-judge",
+      "why": "FX-4B C-75: the per-entry GATED_ENTRY_RE check removed, so x:w=MAYBE reads a map mismatch, not unparsed (killer: judge.fx4 FX4B-A1 HEADER GATED x:w=MAYBE)",
+      "find": "if (ge === null || !ge.every((e) => GATED_ENTRY_RE.test(e))) shape",
+      "replace": "if (ge === null) shape",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-GV-gotNoSort",
+      "group": "fx4-judge",
+      "why": "FX-4B C-75: the log entries compared unsorted, so a reordered 2-lane HEADER GATED is refused (killer: judge.fx4 FX4B-A2 control: 2-lane spec, HEADER GATED in spec order)",
+      "find": "const got = ge.slice().sort().join",
+      "replace": "const got = ge.slice().join",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-GV-wantNoSort",
+      "group": "fx4-judge",
+      "why": "FX-4B C-75: the spec entries compared unsorted, so a 2-lane HEADER GATED in spec order is refused (killer: judge.fx4 FX4B-A2 control: 2-lane spec, HEADER GATED in spec order)",
+      "find": "sp.gated[id]).sort().join(' ');\n",
+      "replace": "sp.gated[id]).join(' ');\n",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-TV-eq",
+      "group": "fx4-judge",
+      "why": "FX-4B C-75: the tool-sha compare inverted, so the judge's own sha prints the note and a foreign one does not (killer: judge.fx4 FX4B control: the builder log (RAW laid out for every RESULT stat, one HEADER GATED, own tool sha))",
+      "find": "else if (tm[1] !== ownSha8()) toolNote",
+      "replace": "else if (tm[1] === ownSha8()) toolNote",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-TV-const",
+      "group": "fx4-judge",
+      "why": "FX-4B C-75: the tool sha compared with a constant, not ownSha8(), so every log prints the note (killer: judge.fx4 FX4B control: the builder log (RAW laid out for every RESULT stat, one HEADER GATED, own tool sha))",
+      "find": "else if (tm[1] !== ownSha8()) toolNote",
+      "replace": "else if (tm[1] !== 'zzzzzzzz') toolNote",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-TV-noteText",
+      "group": "fx4-judge",
+      "why": "FX-4B C-75: the note loses the log sha (killer: judge.fx4 FX4B-A2 a foreign tool sha (deadbeef))",
+      "find": "toolNote = ' | tool ' + tm[1] + ' (judge '",
+      "replace": "toolNote = ' | tool (judge '",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-TV-noteTail",
+      "group": "fx4-judge",
+      "why": "FX-4B C-75: the note never reaches the VERDICT tail (killer: judge.fx4 FX4B-A2 a foreign tool sha (deadbeef))",
+      "find": "' | node ' + nodeV + toolNote;",
+      "replace": "' | node ' + nodeV;",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-OS-slice7",
+      "group": "fx4-judge",
+      "why": "FX-4B C-75: ownSha8 keeps 7 hex, so the judge's own sha reads foreign (killer: judge.fx4 FX4B control: the builder log (RAW laid out for every RESULT stat, one HEADER GATED, own tool sha))",
+      "find": ".digest('hex').slice(0, 8); } catch",
+      "replace": ".digest('hex').slice(0, 7); } catch",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-OS-memoNeg",
+      "group": "fx4-judge",
+      "why": "FX-4B C-75: ownSha8 never reads its file (memo test inverted), so every sha reads foreign (killer: judge.fx4 FX4B control: the builder log (RAW laid out for every RESULT stat, one HEADER GATED, own tool sha))",
+      "find": "if (ownSha8Memo === null) {",
+      "replace": "if (ownSha8Memo !== null) {",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-JH-noGated",
+      "group": "fx4-judge",
+      "why": "FX-4B C-75: JUDGED_HEADS loses `HEADER GATED `, so a HEADER GATED line after PROV end passes the order check (killer: judge.fx4 FX4B-r1 the only HEADER GATED line after PROV end)",
+      "find": "'WINDOW ', 'HEADER GATED ']);",
+      "replace": "'WINDOW ']);",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-HO-inhOther",
+      "group": "fx4-judge",
+      "why": "FX-4B C-84 A47: an inherited JUDGE_KEYS key other than laneIds / shape / gated / laneSha (K) is no longer refused (killer: judge.fx3 A1 N8c spec inheriting K (Object.create({K:1}), own other fields) on a K=1 log)",
+      "find": "    if (inh.length > 0) return inhTxt;\n",
+      "replace": "\n",
+      "files": [
+        "test/judge.fx3.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-HO-inhNever",
+      "group": "fx4-judge",
+      "why": "FX-4B C-84 A47 Q-FX4B-HASOWN (a): no inherited key is ever detected, so an inherited laneIds / shape / gated is judged (killer: judge.fx4 FX4B-A1 HASOWN a judging spec whose laneIds sits only on the prototype chain)",
+      "find": "const inh = JUDGE_KEYS.filter((k) => !Object.hasOwn(sp, k) && k in sp);",
+      "replace": "const inh = [];",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-HO-inhNoIn",
+      "group": "fx4-judge",
+      "why": "FX-4B C-84 A47: every ABSENT JUDGE_KEYS key reads inherited, so an own-keys spec omitting K / C / run is refused (killer: judge.fx3 A1 M15 own-keys spec with K / C / run omitted is judged as its judgeSpec result: the clean log)",
+      "find": "!Object.hasOwn(sp, k) && k in sp);",
+      "replace": "!Object.hasOwn(sp, k));",
+      "files": [
+        "test/judge.fx3.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-HO-noLaneIds",
+      "group": "fx4-judge",
+      "why": "FX-4B C-84 A47: an inherited laneIds no longer returns the HASOWN text (killer: judge.fx4 FX4B-A1 HASOWN a judging spec whose laneIds sits only on the prototype chain)",
+      "find": "if (inh.includes('laneIds') || inh.includes('shape') || inh.includes('gated')) return inhTxt;",
+      "replace": "if (inh.includes('shape') || inh.includes('gated')) return inhTxt;",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-HO-noShape",
+      "group": "fx4-judge",
+      "why": "FX-4B C-84 A47: an inherited shape no longer returns the HASOWN text (killer: judge.fx4 FX4B-A1 HASOWN a judging spec whose shape sits only on the prototype chain)",
+      "find": "if (inh.includes('laneIds') || inh.includes('shape') || inh.includes('gated')) return inhTxt;",
+      "replace": "if (inh.includes('laneIds') || inh.includes('gated')) return inhTxt;",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-HO-noGated",
+      "group": "fx4-judge",
+      "why": "FX-4B C-84 A47: an inherited gated no longer returns the HASOWN text (killer: judge.fx4 FX4B-A1 HASOWN a judging spec whose gated sits only on the prototype chain)",
+      "find": "if (inh.includes('laneIds') || inh.includes('shape') || inh.includes('gated')) return inhTxt;",
+      "replace": "if (inh.includes('laneIds') || inh.includes('shape')) return inhTxt;",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-ORD-q1lt",
+      "group": "fx4-judge",
+      "why": "FX-4B C-74: q1 <= med -> q1 < med, so equal quartiles read out of order (killer: judge.fx4 FX4B control: the builder log (RAW laid out for every RESULT stat, one HEADER GATED, own tool sha))",
+      "find": "fin3(s) && !(s.q1 <= s.med && s.med <= s.q3)",
+      "replace": "fin3(s) && !(s.q1 < s.med && s.med <= s.q3)",
+      "files": [
+        "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X4B-ORD-q3lt",
+      "group": "fx4-judge",
+      "why": "FX-4B C-74: med <= q3 -> med < q3, so equal quartiles read out of order (killer: judge.fx4 FX4B control: the builder log (RAW laid out for every RESULT stat, one HEADER GATED, own tool sha))",
+      "find": "fin3(s) && !(s.q1 <= s.med && s.med <= s.q3)",
+      "replace": "fin3(s) && !(s.q1 <= s.med && s.med < s.q3)",
       "files": [
         "test/judge.fx4.test.mjs"
       ]
