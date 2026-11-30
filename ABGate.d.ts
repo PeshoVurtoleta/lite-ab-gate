@@ -2,7 +2,7 @@
 // MIT (c) Zahary Shinikchiev <shinikchiev@yahoo.com>
 // ASCII only. Matches ABGate.js export for export (names, optionality, readonly, literal types).
 // judgeSpec / verdictOf match rung J1 (C-13, C-14, C-27, C-28, C-33).
-// Tool dialect only (the legacy dialect skips these): C-34, C-40..C-42, C-47, C-50, C-51, C-54..C-56.
+// Tool dialect only (the legacy dialect skips these): C-34, C-40..C-42, C-47, C-50, C-51, C-54..C-56, C-83 (FX-3 log rules; the M15 judgeSpec hand-off runs in both dialects).
 
 /** A verdict word printed per lane: B/A against the A/A band (C-5). (LaneRow.word and wordAB also admit 'NONE' = a non-finite median.) */
 export type Word = 'FASTER' | 'SLOWER' | 'WITHIN';
@@ -142,7 +142,7 @@ export interface JudgeSpecInput {
     readonly run?: string;
     /** The gate file's sha256 (64 lowercase hex) the HEADER spec line must carry: required in the tool dialect (C-33); judgeSpec throws if omitted. The legacy dialect ignores it. NOTE: it covers the top gate file only. */
     readonly laneSha?: string;
-    /** The one judge-only dialect: skips the 4 tool-only checks (HEADER spec line, reps / AB / n-a, warm (RESULT warm=1, WARM line, RAW of K values), PROV grammar (PROV start / end, HEADER arch)). API only, never from a gate file or the CLI. Tool-dialect checks only (C-34, C-40..C-42, C-47, C-50, C-51, C-54..C-56); the legacy dialect skips them. */
+    /** The one judge-only dialect: skips the 4 original tool-only checks and every later tool-dialect rule (see the header list) (HEADER spec line, reps / AB / n-a, warm (RESULT warm=1, WARM line, RAW of K values), PROV grammar (PROV start / end, HEADER arch)). API only, never from a gate file or the CLI. Tool-dialect checks only (C-34, C-40..C-42, C-47, C-50, C-51, C-54..C-56); the legacy dialect skips them. */
     readonly dialect?: 'ab-gate@7e0f9262';
 }
 
@@ -220,14 +220,21 @@ export declare function defineGate(spec: GateSpec): Readonly<GateSpec>;
  * Build a validated, frozen judging spec. Throws an Error naming the first bad input: a non-plain object or an unknown key
  * (with a did-you-mean hint), an unknown dialect, bad / duplicated lane ids, an empty gated map, a gated id not in laneIds,
  * a bad word, K / C out of range, a bad shape or run, and in the tool dialect a laneSha that is missing or not 64 lowercase
- * hex (C-33). Note: lane-sha256 covers the top gate file only (its imports stay module-cached).
+ * hex (C-33). Note: lane-sha256 covers the top gate file only (its imports stay module-cached). verdictOf hands a spec's own judgeSpec keys
+ * to this function; what it throws there reads code 2 `judgeSpec refused it: <msg>` (FX-3).
  */
 export declare function judgeSpec(o: JudgeSpecInput): JudgeSpec;
 
 /**
  * The pure verdict of a saved log (the live run and `--verdict-file` use the same function). No module state. A spec object
  * not built by judgeSpec whose gated map is empty, whose tool-dialect laneSha is not 64 lowercase hex, or whose dialect is
- * unknown reads code 2 (NO VERDICT, never 0). A non-object spec or a non-array `lines` throws a TypeError.
+ * unknown reads code 2 (NO VERDICT, never 0), and so does a spec judgeSpec refuses on its own judgeSpec keys (laneIds, gated, shape, K, C, run, laneSha, dialect; any other own key is ignored) (both dialects; text `judgeSpec refused it: <msg>`);
+ * the log is judged with the frozen judgeSpec copy only, never the caller's object (an inherited value is never judged; the belt's laneIds / shape / gated checks still read through the prototype chain, so an inherited `shape` lets a spec with no own `shape` past the belt, judged with `shape` []). Tool dialect,
+ * run shape (code 2, C-83): RESULT fields are read from the text before ` VOID=[`; win / spin and the reps A / B parts are canonical
+ * integers >= 1 (reps compared as text, the AB part equal to B); an empty VOID tail, a tail item that is not `<KIND> <text>`, a VOID
+ * line that is not `VOID <KIND> lane=<id>: <text>` or names a lane not in the spec; a HEADER cpu holding ` K=` or ` inject=`; PROV end
+ * before PROV start; a HEADER rung= / HEADER spec / PROV start / RESULT / WARM / RAW / VOID line after PROV end; a line holding a CR.
+ * The RESULT-tail vs VOID-line cross-check is not done yet (FX-4). A non-object spec or a non-array `lines` throws a TypeError.
  */
 export declare function verdictOf(spec: JudgeSpec, lines: readonly string[]): Judgement;
 

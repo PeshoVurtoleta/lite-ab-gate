@@ -21,6 +21,12 @@ gated words and shape as declared data (C-9). Nothing in this package edits Lite
   64 lowercase hex. The legacy dialect ignores laneSha; `ABGate.d.ts` keeps `laneSha?` optional for that reason (C-33).
 - The later tool-dialect rules (C-34, C-40..C-42, C-47, C-50, C-51, C-54..C-56) apply to the tool dialect only; the
   legacy dialect skips them.
+- FX-3 (C-83) log rules are tool dialect only too: RESULT fields are read before ` VOID=[`; win / spin and reps A / B are
+  canonical integers >= 1 (reps compared as text); an empty VOID tail, a tail item off `<KIND> <text>`, a VOID line off
+  `VOID <KIND> lane=<id>: <text>` or on an unknown lane; a HEADER cpu holding ` K=` or ` inject=`; PROV end before
+  PROV start; a judged line after PROV end; a CR: all run shape (code 2). `verdictOf` also refuses (code 2, both dialects) a spec
+  `judgeSpec` refuses on its own judgeSpec keys (laneIds, gated, shape, K, C, run, laneSha, dialect; any other own key is ignored) and judges the frozen copy, never the caller's object. The tail vs VOID-line
+  cross-check is FX-4's (Q-FX3-VOIDXCHK).
 
 ## Consequences
 

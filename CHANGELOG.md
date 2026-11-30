@@ -34,6 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - FX-1: `test/teeth.test.mjs` (116 untimed DETERMINISTIC rows written from the SPEC, every child `--oracle-only` under the clock trap or a source slice) and 11 audit mutants in `test/mutants.json` (group `fx1-teeth`, 133 -> 144, all killed); `test/docs.test.mjs` MANIFEST gains reproof.cold, teeth, reproof.record and 2 D11 mutant rows (C-79, MERGE M19 / M25 / M26).
 - FX-8a: `test/reproof.record.test.mjs` (8 rows, DETERMINISTIC): the `research/u9` hold dirs, SHA256SUMS and judge.log re-run are checked, with must-fail controls on temp copies; `bench/reproof.mjs` is not edited (C-71, Q-X-REPROOF (a), MERGE M27).
 - FX-2: `test/producer.contract.test.mjs` (37 rows: 29 red plus 8 controls on the pre-FX-2 build) with 3 preload fixtures, and mutants group `fx2-contract` (29; 173 in `test/mutants.json`, all killed); `npm test` 941 (C-83).
+- FX-3: `test/judge.fx3.test.mjs` (49 rows, 39 red on the pre-FX-3 build; a pure row suite with its own log builder), `test/judge.fx3.retention.test.mjs` (2 rows), `test/judge.fx4.todo.test.mjs` (5 `todo` rows, owner FX-4), and mutants group `fx3-judge` (18; 191 in `test/mutants.json`, all killed); `npm test` 1015 (1010 pass, 5 todo) (C-83).
 
 ### Changed
 
@@ -52,9 +53,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - M8 / M12: a `workFloor` reason with a control character (0x00-0x1f, 0x7f), `; ` or `]` is STOP HARNESS (Q-FX2-BRACKET (a)).
   - M31: a `QUIET_LOCK_HOST` that is not one non-space token is STOP CLI.
   - M21: a `foldOf` constant over every op while the ref records differ is STOP HARNESS, via a pre-clock probe after the workFloor sweep and in buildLane for `--oracle-only`; `make()` now runs twice per run. A constant fold over identical records stays legal (Q-FX2-FOLD (a) narrowed by Q-FX2-BLIND (a), A43).
+- FX-3, stricter except M12 and the M15 defaults (both read some logs the old build refused; see Fixed), tool dialect only except the judgeSpec hand-off, cold judge region, hot body byte-identical (C-83, MERGE M10 M11 M12 M14 M15). See Fixed for each rule the old build read as PASS where it should have refused; the rules below are the grammar `verdictOf` now enforces:
+  - M15 (both dialects): `verdictOf` hands the spec's own JUDGE_KEYS to `judgeSpec`; a spec it refuses reads code 2 (judge spec) with `judgeSpec refused it: <msg>`, and the log is judged with the frozen copy, never the caller's object. A spec object that omits `K`, `C` or `run` now takes judgeSpec's defaults (11, 3, `ALL`); the pre-FX-3 build read it NO VERDICT (`K=11 (want undefined)`).
+  - M12: every RESULT field is read from the text before ` VOID=[`.
+  - M10: `win` / `spin` and the reps A / B parts are canonical integers >= 1; reps are compared as text; the AB part must equal B's text.
+  - M11 (Q-FX3-TAILKIND (a)): an empty `VOID=[]` tail, a `; ` tail item that is not `<KIND> <text>`, a VOID line that is not `VOID <KIND> lane=<id>: <text>` or names a lane not in the spec read code 2 (run shape).
+  - M14-light: a HEADER cpu holding ` K=` or ` inject=`, PROV end before PROV start, a HEADER rung= / HEADER spec / PROV start / RESULT / WARM / RAW / VOID line after PROV end, and a line holding a CR read code 2 (run shape).
+  - Not done (FX-4, Q-FX3-VOIDXCHK (a)): the RESULT VOID tail vs VOID line cross-check. The legacy dialect `'ab-gate@7e0f9262'` reads its logs by the same grammar as before; only the M15 spec hand-off applies to it.
 
 ### Fixed
 
+- FX-3, `verdictOf` (tool dialect) read these logs as PASS (code 0) on the pre-FX-3 build, a fail-open now closed to NO VERDICT (code 2): a VOID line off `VOID <KIND> lane=<id>: <text>` or on an unknown lane (N1a-N1c, F12); an empty `VOID=[]` tail or a tail item that is not `<KIND> <text>` (N1d, N1e, N1g); `win` / `spin` / reps `0` or a non-canonical integer (N4d, N4g); reps A:2^53,B:2^53 + 1 or two 310-digit integers compared equal through Number (N4e, N4f); a HEADER cpu holding ` K=` or ` inject=` (N7a, N7b); PROV end before PROV start, a log reversed, a judged line after PROV end (N7c, N7d); a spec with an own `K` / `C` out of range, in either dialect (N8a); a spec whose `laneIds` / `gated` / `shape` / `K` / `C` / `run` were inherited beside an own `laneSha` (N8b), or whose `K` alone was inherited (N8c); a CR inside a tail and its VOID line (C-83).
+- FX-3, M12: a reported lane's VOID tail text such as ` VOID=[LOW-WORK win=8 below floor]` or `warm=0` was read as a RESULT field, so the old build read NO VERDICT (and a wrong-gated FINDING elsewhere in the log was masked as NO VERDICT); fields are now read before ` VOID=[`, so the log reads PASS / FINDING (N5a, N5b, warm preVoid; C-83).
 - Selftest row `ab-drift`: the child forces B's reps (`reps >>> 1`, 1 -> 2) when sizing gave A's, so the AB column and REPS-DRIFT run on any lane and host (C-62 (1)).
 - Selftest row `warm-skew`: the child primes AA's spin arm before TF (the injection had deopted AA inside the window), every column in that child carries one same-shape guard (only AA's flag is ever set), and the row also requires VOID NOT-TF absent (C-62 (2), (3)).
 - Selftest row `warm-skew` runs K = 3 (median of 3 counted rounds; round 0 is still discarded and checked) (C-62 (4)).

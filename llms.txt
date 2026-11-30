@@ -11,9 +11,9 @@ runtime dependencies, Node >= 22.
 4 functions and 9 constants. No exported classes; the only module state is a compile counter (NONCE), the natives-probe handles (optStatus, forceOpt) and fixed scratch typed arrays, plus the globalThis.__lab* arrays armNatives creates on first use; none read by verdictOf; importing the module does nothing.
 
 - `defineGate` (spec) -> deep-frozen spec; throws on an unknown key, an empty `gated` map, K < 11, C < 3
-- `judgeSpec` (input) -> frozen judging spec; throws on a bad input; tool dialect requires `laneSha` (64 lowercase hex)
+- `judgeSpec` (input) -> frozen judging spec; throws on a bad input; tool dialect requires `laneSha` (64 lowercase hex); `verdictOf` also runs it on the spec's own judgeSpec keys (laneIds, gated, shape, K, C, run, laneSha, dialect; any other own key is ignored) (code 2 on a refusal)
 - `runGate` (gateFile, opts?) -> Promise<0 | 1 | 2 | 3>; opts { run, K, oracleOnly, out }, a plain object; needs REQUIRED_FLAGS
-- `verdictOf` (spec, lines) -> { code, reported, text }; pure; code 0 | 2 | 3
+- `verdictOf` (spec, lines) -> { code, reported, text }; pure; code 0 | 2 | 3. In both dialects a spec `judgeSpec` refuses on its own judgeSpec keys (laneIds, gated, shape, K, C, run, laneSha, dialect; any other own key is ignored) reads code 2 (`judgeSpec refused it: <msg>`); the frozen `judgeSpec` copy is judged, never the caller's object. Tool dialect, run shape (code 2): RESULT fields read before ` VOID=[`; win / spin / reps A, B canonical integers >= 1 (reps compared as text); empty VOID tail, a tail item not `<KIND> <text>`, a VOID line not `VOID <KIND> lane=<id>: <text>` on a spec lane; HEADER cpu holding ` K=` or ` inject=`; PROV end before start; a judged line after PROV end; a CR (C-83). Tail vs VOID-line cross-check: not yet (FX-4).
 - `AA_HI` 1.05 (A/A band high edge)
 - `AA_LO` 0.95 (A/A band low edge)
 - `ALLOC_MAX` 0.015625 (bytes per op limit, 1/64)
@@ -38,7 +38,7 @@ runtime dependencies, Node >= 22.
 - workFloor is checked pre-clock only when its answer depends on (start, n) alone; otherwise the per-lane check is a backstop and can STOP after clock reads.
 - FINDING wins over VOID in a complete run; a missing lane or a `--run <ids>` subset is NO VERDICT (HEADER rung=ALL only for a literal `--run ALL`; a list naming every lane prints the ids and is NO VERDICT too, C-83). A NO VERDICT run gets ONE re-dispatch; a FINDING is never re-run. No in-job re-run exists.
 - Frozen / live paths: relative = against the gate file's directory; absolute = local only (STOP HARNESS when GITHUB_ACTIONS=true).
-- Legacy dialect `'ab-gate@7e0f9262'` (judgeSpec only, never from a gate file or the CLI) skips exactly 4 tool-only checks.
+- Legacy dialect `'ab-gate@7e0f9262'` (judgeSpec only, never from a gate file or the CLI) skips the 4 original tool-only checks and every later tool-dialect rule (C-34, C-40..C-42, C-47, C-50, C-51, C-54..C-56, the C-83 FX-3 log rules).
 
 ## Allocation
 
