@@ -1,0 +1,39 @@
+{
+  "suite": "cli",
+  "mode": "selftest",
+  "class": "selftest",
+  "kind": "same",
+  "claim": "--selftest-untimed on a live-bound gate runs the live-drift child row pre-clock and prints SELFTEST all ok (README:177; row text source ABGate.js selftest)",
+  "tags": [
+    "selftest",
+    "live-binding"
+  ],
+  "node_flags": "required",
+  "argv": [
+    "{gate}",
+    "--selftest-untimed"
+  ],
+  "expect": {
+    "verdict": "OK",
+    "text": [
+      {
+        "all": [
+          "SELFTEST live-drift a: exit 1 (want 1)"
+        ]
+      },
+      {
+        "all": [
+          "SELFTEST all ok"
+        ]
+      }
+    ],
+    "forbid": [
+      "FAIL"
+    ]
+  },
+  "files": {
+    "gate": "gate.mjs",
+    "kernel": "kernel.js",
+    "live": "live.js"
+  }
+}

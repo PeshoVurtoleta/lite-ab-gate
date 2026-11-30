@@ -1,0 +1,35 @@
+{
+  "suite": "oracle",
+  "class": "ieee754-oracle",
+  "kind": "guard",
+  "claim": "B returning +0 where the ref writes -0 at op 5 is not a reproduced record (README:93 one() must reproduce ref); the compare is on the Float64 bit pattern although +0 === -0 (source ABGate.js record compare)",
+  "tags": [
+    "ieee754",
+    "neg-zero",
+    "oracle"
+  ],
+  "argv": [
+    "{gate}",
+    "--oracle-only"
+  ],
+  "expect": {
+    "verdict": "STOP",
+    "text": {
+      "all": [
+        "STOP ORACLE:",
+        "zero B#",
+        "op 5 field 0"
+      ]
+    },
+    "forbid": [
+      "ORACLE-ONLY ALL:",
+      "STOP HARNESS:",
+      "STOP ANCHOR:",
+      "CRASH "
+    ]
+  },
+  "files": {
+    "gate": "gate.mjs",
+    "kernel": "kernel.js"
+  }
+}

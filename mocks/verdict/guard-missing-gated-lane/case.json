@@ -1,0 +1,32 @@
+{
+  "suite": "verdict",
+  "class": "shape",
+  "kind": "guard",
+  "claim": "gated lane double has no SETTLE / WINDOW / RESULT / RAW / WARM lines (a missing lane) -> NO VERDICT (README:120)",
+  "tags": [
+    "shape"
+  ],
+  "files": {
+    "gate": "gate.mjs",
+    "log": "log.txt"
+  },
+  "argv": [
+    "{gate}",
+    "--verdict-file",
+    "{log}"
+  ],
+  "expect": {
+    "verdict": "NO-VERDICT",
+    "text": {
+      "all": [
+        "VERDICT NO VERDICT (run shape)",
+        "no RESULT for 1 lane(s) double"
+      ]
+    },
+    "forbid": [
+      "(gated lane not clean)",
+      "VERDICT PASS",
+      "VERDICT FINDING"
+    ]
+  }
+}

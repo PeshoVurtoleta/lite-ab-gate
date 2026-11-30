@@ -1,0 +1,45 @@
+{
+  "suite": "cli",
+  "mode": "verdict",
+  "class": "env",
+  "kind": "guard",
+  "claim": "an unknown AB_GATE_INJECT value should be STOP CLI even under --verdict-file (README:179 untimed, no flags; MERGE M20 \"inject env reaches --verdict-file\", source ABGate.js:1755-1757); HEAD ignores it and judges the log",
+  "tags": [
+    "env",
+    "cli",
+    "fx6"
+  ],
+  "known": "FX-6/M20-inject-verdict-file",
+  "known_got": "PASS",
+  "known_text": {
+    "all": [
+      "VERDICT PASS"
+    ]
+  },
+  "node_flags": "none",
+  "env": {
+    "AB_GATE_INJECT": "bogus-garbage"
+  },
+  "argv": [
+    "{gate}",
+    "--verdict-file",
+    "{log}"
+  ],
+  "expect": {
+    "verdict": "STOP",
+    "text": {
+      "all": [
+        "STOP CLI:",
+        "AB_GATE_INJECT"
+      ]
+    },
+    "forbid": [
+      "STOP FLAGS:",
+      "CRASH "
+    ]
+  },
+  "files": {
+    "gate": "gate.mjs",
+    "log": "log.txt"
+  }
+}

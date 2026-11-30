@@ -1,0 +1,42 @@
+{
+  "suite": "verdict",
+  "class": "raw-crosscheck",
+  "kind": "guard",
+  "claim": "RAW B/A laid out for 1.800[1.792..1.809] under RESULT B/A=1.001[0.996..1.005] should read run shape (SPEC C-74 re-derive within 0.00055); HEAD reads PASS",
+  "tags": [
+    "fx4",
+    "raw-crosscheck"
+  ],
+  "known": "FX-4/M9:neon-7a",
+  "known_got": "PASS",
+  "files": {
+    "gate": "gate.mjs",
+    "log": "log.txt"
+  },
+  "argv": [
+    "{gate}",
+    "--verdict-file",
+    "{log}"
+  ],
+  "expect": {
+    "verdict": "NO-VERDICT",
+    "text": {
+      "all": [
+        "VERDICT NO VERDICT (run shape)",
+        "RESULT lane=null B/A=1.001[0.996..1.005] but RAW B/A reads"
+      ]
+    },
+    "forbid": [
+      "VERDICT PASS",
+      "VERDICT FINDING"
+    ]
+  },
+  "known_text": {
+    "all": [
+      "VERDICT PASS gated=2/2 clean, every word as expected"
+    ],
+    "forbid": [
+      "shape=["
+    ]
+  }
+}

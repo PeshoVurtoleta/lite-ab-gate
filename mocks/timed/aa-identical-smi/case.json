@@ -1,0 +1,33 @@
+{
+  "suite": "timed",
+  "class": "aa-null",
+  "kind": "aa",
+  "claim": "identical zero-GC Int32 kernels A and B read WITHIN with clean controls and the gated lane passes (README:68 word band, README:125 verdicts)",
+  "tags": [
+    "v8-tf",
+    "aa-null",
+    "int32"
+  ],
+  "argv": [
+    "{gate}",
+    "--run",
+    "ALL"
+  ],
+  "expect": {
+    "verdict": "PASS",
+    "text": {
+      "all": [
+        "VERDICT PASS gated=1/1"
+      ]
+    },
+    "forbid": [
+      "VERDICT FINDING",
+      "STOP HARNESS:",
+      "CRASH "
+    ]
+  },
+  "files": {
+    "gate": "gate.mjs",
+    "kernel": "kernel.js"
+  }
+}

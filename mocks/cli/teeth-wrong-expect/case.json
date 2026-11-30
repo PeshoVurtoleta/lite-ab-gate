@@ -1,0 +1,34 @@
+{
+  "suite": "cli",
+  "mode": "oracle",
+  "class": "teeth",
+  "kind": "teeth",
+  "claim": "negative control: a gate run with no V8 flags hits STOP FLAGS; paired with the wrong expect CLEAN it is TEETH-OK only for that reason",
+  "tags": [
+    "teeth"
+  ],
+  "teeth_got": "STOP",
+  "teeth_text": {
+    "all": [
+      "STOP FLAGS: needs --expose-gc"
+    ]
+  },
+  "node_flags": "none",
+  "argv": [
+    "{gate}",
+    "--oracle-only"
+  ],
+  "expect": {
+    "verdict": "CLEAN",
+    "forbid": [
+      "STOP HARNESS:",
+      "STOP ANCHOR:",
+      "STOP ORACLE:",
+      "CRASH "
+    ]
+  },
+  "files": {
+    "gate": "gate.mjs",
+    "kernel": "kernel.js"
+  }
+}

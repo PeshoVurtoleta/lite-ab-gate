@@ -1,0 +1,34 @@
+{
+  "suite": "oracle",
+  "class": "baseline",
+  "kind": "same",
+  "claim": "a clean Int32Array kernel whose one() records match the independent BigInt ref passes --oracle-only (README:176 oracle + fold + TF, no clock; README:93 one() vs ref)",
+  "tags": [
+    "v8-tf",
+    "int32",
+    "baseline"
+  ],
+  "argv": [
+    "{gate}",
+    "--oracle-only"
+  ],
+  "expect": {
+    "verdict": "CLEAN",
+    "text": {
+      "all": [
+        "ORACLE-ONLY ALL: lanes=1"
+      ]
+    },
+    "forbid": [
+      "STOP HARNESS:",
+      "STOP ANCHOR:",
+      "STOP ORACLE:",
+      "-> VOID on a gated lane",
+      "CRASH "
+    ]
+  },
+  "files": {
+    "gate": "gate.mjs",
+    "kernel": "kernel.js"
+  }
+}

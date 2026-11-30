@@ -1,0 +1,34 @@
+{
+  "suite": "verdict",
+  "class": "grammar",
+  "kind": "guard",
+  "claim": "word=SLOWER / reps=A:1,B:1 inside the REPORTED lane VOID=[LOW-WORK ..] tail never shadow its RESULT fields (FX-3 M12 preVoid, 0003-dialect:24); the gated FINDING stands",
+  "tags": [
+    "grammar",
+    "pre-void",
+    "fx3"
+  ],
+  "files": {
+    "gate": "gate.mjs",
+    "log": "log.txt"
+  },
+  "argv": [
+    "{gate}",
+    "--verdict-file",
+    "{log}"
+  ],
+  "expect": {
+    "verdict": "FINDING",
+    "text": [
+      "VERDICT FINDING wrong-gated=[null SLOWER 1.200[1.192..1.209] expected WITHIN]",
+      "REPORTED (never read by the verdict) rep WITHIN 0.998[0.994..1.003] NOT-CLEAN VOID(LOW-WORK) + VOID-line(LOW-WORK)"
+    ],
+    "forbid": [
+      "printed word=null",
+      "reps null unparsed",
+      "shape=[",
+      "VERDICT PASS",
+      "VERDICT NO VERDICT"
+    ]
+  }
+}

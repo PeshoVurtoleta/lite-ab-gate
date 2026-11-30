@@ -1,0 +1,33 @@
+{
+  "suite": "oracle",
+  "class": "anchor",
+  "kind": "guard",
+  "claim": "an anchor text that occurs nowhere in the source is STOP ANCHOR (README:92 anchor is unique text; the tool words both cases \"not unique\", source ABGate.js:173)",
+  "tags": [
+    "anchor",
+    "unique"
+  ],
+  "argv": [
+    "{gate}",
+    "--oracle-only"
+  ],
+  "expect": {
+    "verdict": "STOP",
+    "text": {
+      "all": [
+        "STOP ANCHOR:",
+        "noSuchEntry(x, op, out) {"
+      ]
+    },
+    "forbid": [
+      "ORACLE-ONLY ALL:",
+      "STOP HARNESS:",
+      "STOP ORACLE:",
+      "CRASH "
+    ]
+  },
+  "files": {
+    "gate": "gate.mjs",
+    "kernel": "kernel.js"
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "suite": "oracle",
+  "class": "typed-array-isolation",
+  "kind": "guard",
+  "claim": "B writing 0xEE at relative byte 3 of its DataView copy is caught as STOP ORACLE on data.dv at relative byte 3 (README:97 a DataView is compared byte for byte; reason text source ABGate.js checkArr)",
+  "tags": [
+    "dataview",
+    "isolation",
+    "c-83"
+  ],
+  "argv": [
+    "{gate}",
+    "--oracle-only"
+  ],
+  "expect": {
+    "verdict": "STOP",
+    "text": {
+      "all": [
+        "STOP ORACLE:",
+        "data.dv",
+        "differs from the lane data at byte 3"
+      ]
+    },
+    "forbid": [
+      "ORACLE-ONLY ALL:",
+      "STOP HARNESS:",
+      "STOP ANCHOR:",
+      "CRASH "
+    ]
+  },
+  "files": {
+    "gate": "gate.mjs",
+    "kernel": "kernel.js"
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "suite": "verdict",
+  "class": "grammar",
+  "kind": "guard",
+  "claim": "win=0 is not a canonical integer >= 1 -> run shape (0003-dialect:24-25, M10)",
+  "tags": [
+    "grammar",
+    "fx3"
+  ],
+  "files": {
+    "gate": "gate.mjs",
+    "log": "log.txt"
+  },
+  "argv": [
+    "{gate}",
+    "--verdict-file",
+    "{log}"
+  ],
+  "expect": {
+    "verdict": "NO-VERDICT",
+    "text": {
+      "all": [
+        "VERDICT NO VERDICT (run shape)",
+        "RESULT lane=null win=0 not an integer (C-54)"
+      ]
+    },
+    "forbid": [
+      "(gated lane not clean)",
+      "VERDICT PASS",
+      "VERDICT FINDING"
+    ]
+  }
+}

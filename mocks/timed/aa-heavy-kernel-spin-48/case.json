@@ -1,0 +1,32 @@
+{
+  "suite": "timed",
+  "class": "validity-gate",
+  "kind": "aa",
+  "claim": "twin of change-slow-dead-void: the SAME heavy kernel with an adequate declared spin (48) is not SLOW-DEAD and the identical A = B lane passes (README:245 too small a spin reads VOID SLOW-DEAD)",
+  "tags": [
+    "validity-gate",
+    "slow-dead",
+    "twin"
+  ],
+  "argv": [
+    "{gate}",
+    "--run",
+    "ALL"
+  ],
+  "expect": {
+    "verdict": "PASS",
+    "text": {
+      "all": [
+        "VERDICT PASS gated=1/1"
+      ]
+    },
+    "forbid": [
+      "STOP HARNESS:",
+      "CRASH "
+    ]
+  },
+  "files": {
+    "gate": "gate.mjs",
+    "kernel": "kernel.js"
+  }
+}

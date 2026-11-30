@@ -1,0 +1,31 @@
+{
+  "suite": "verdict",
+  "class": "boundary",
+  "kind": "same",
+  "claim": "aa median exactly 1.050 is inside the inclusive A/A band [0.95, 1.05] -> PASS (README:65)",
+  "tags": [
+    "boundary",
+    "aa"
+  ],
+  "files": {
+    "gate": "gate.mjs",
+    "log": "log.txt"
+  },
+  "argv": [
+    "{gate}",
+    "--verdict-file",
+    "{log}"
+  ],
+  "expect": {
+    "verdict": "PASS",
+    "text": "VERDICT PASS gated=2/2 clean, every word as expected",
+    "forbid": [
+      "shape=[",
+      "not-clean=[",
+      "wrong-gated=[",
+      "VERDICT FINDING",
+      "VERDICT NO VERDICT",
+      "AA-DRIFT"
+    ]
+  }
+}

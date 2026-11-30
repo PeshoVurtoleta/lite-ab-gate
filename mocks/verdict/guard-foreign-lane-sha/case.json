@@ -1,0 +1,32 @@
+{
+  "suite": "verdict",
+  "class": "header",
+  "kind": "guard",
+  "claim": "HEADER spec lane-sha256 of another gate file -> run shape (d.ts:143, C-33)",
+  "tags": [
+    "header"
+  ],
+  "files": {
+    "gate": "gate.mjs",
+    "log": "log.txt"
+  },
+  "argv": [
+    "{gate}",
+    "--verdict-file",
+    "{log}"
+  ],
+  "expect": {
+    "verdict": "NO-VERDICT",
+    "text": {
+      "all": [
+        "VERDICT NO VERDICT (run shape)",
+        "lane-sha256=c6c09c63 (want d08325d0)"
+      ]
+    },
+    "forbid": [
+      "(gated lane not clean)",
+      "VERDICT PASS",
+      "VERDICT FINDING"
+    ]
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "suite": "verdict",
+  "class": "validity-gate",
+  "kind": "change",
+  "claim": "gated lane SETTLE passes=3 pass-bytes=16,16,16 settled=no with VOID TIER-SETTLE (tail + VOID line) -> NO VERDICT (README:125, README:120)",
+  "tags": [
+    "judge",
+    "tier-settle",
+    "c-48"
+  ],
+  "files": {
+    "gate": "gate.mjs",
+    "log": "log.txt"
+  },
+  "argv": [
+    "{gate}",
+    "--verdict-file",
+    "{log}"
+  ],
+  "expect": {
+    "verdict": "NO-VERDICT",
+    "text": {
+      "all": [
+        "VERDICT NO VERDICT (gated lane not clean) not-clean=[null",
+        "null VOID(TIER-SETTLE) + VOID-line(TIER-SETTLE)]",
+        "gated-clean=1/2"
+      ]
+    },
+    "forbid": [
+      "shape=[",
+      "(run shape)",
+      "wrong-gated=[",
+      "VERDICT PASS",
+      "VERDICT FINDING"
+    ]
+  }
+}

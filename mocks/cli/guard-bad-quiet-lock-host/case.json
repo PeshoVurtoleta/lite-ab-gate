@@ -1,0 +1,37 @@
+{
+  "suite": "cli",
+  "mode": "oracle",
+  "class": "env",
+  "kind": "guard",
+  "claim": "a QUIET_LOCK_HOST that is set and holds whitespace is STOP CLI before any HEADER (README:182 \"one token with no whitespace\")",
+  "tags": [
+    "env",
+    "fx2"
+  ],
+  "node_flags": "required",
+  "env": {
+    "QUIET_LOCK_HOST": "host with space"
+  },
+  "argv": [
+    "{gate}",
+    "--oracle-only"
+  ],
+  "expect": {
+    "verdict": "STOP",
+    "text": {
+      "all": [
+        "STOP CLI: QUIET_LOCK_HOST",
+        "must be one token with no whitespace"
+      ]
+    },
+    "forbid": [
+      "ORACLE-ONLY ALL:",
+      "STOP FLAGS:",
+      "CRASH "
+    ]
+  },
+  "files": {
+    "gate": "gate.mjs",
+    "kernel": "kernel.js"
+  }
+}

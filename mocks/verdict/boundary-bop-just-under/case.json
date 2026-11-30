@@ -1,0 +1,31 @@
+{
+  "suite": "verdict",
+  "class": "boundary",
+  "kind": "same",
+  "claim": "bop B:0.0156 (4-dp print) is < 1/64 = 0.015625 -> clean, PASS (README:153 ALLOC_MAX). (A bop -0.0000 is unproducible: allocBop prints >= 0, C-55; not a case.)",
+  "tags": [
+    "boundary",
+    "alloc"
+  ],
+  "files": {
+    "gate": "gate.mjs",
+    "log": "log.txt"
+  },
+  "argv": [
+    "{gate}",
+    "--verdict-file",
+    "{log}"
+  ],
+  "expect": {
+    "verdict": "PASS",
+    "text": "VERDICT PASS gated=2/2 clean, every word as expected",
+    "forbid": [
+      "shape=[",
+      "not-clean=[",
+      "wrong-gated=[",
+      "VERDICT FINDING",
+      "VERDICT NO VERDICT",
+      "ALLOC"
+    ]
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "suite": "oracle",
+  "class": "hosted-safety",
+  "kind": "guard",
+  "claim": "an absolute frozen path under GITHUB_ACTIONS=true is STOP HARNESS pre-clock (README:91, ABGate.d.ts:70, C-25)",
+  "tags": [
+    "hosted",
+    "c-25"
+  ],
+  "env": {
+    "GITHUB_ACTIONS": "true"
+  },
+  "argv": [
+    "{gate}",
+    "--oracle-only"
+  ],
+  "expect": {
+    "verdict": "STOP",
+    "text": {
+      "all": [
+        "STOP HARNESS: spec:",
+        "is absolute; a hosted run (GITHUB_ACTIONS=true)"
+      ]
+    },
+    "forbid": [
+      "ORACLE-ONLY ALL:",
+      "STOP ORACLE:",
+      "STOP ANCHOR:",
+      "CRASH "
+    ]
+  },
+  "files": {
+    "gate": "gate.mjs",
+    "kernel": "kernel.js"
+  }
+}

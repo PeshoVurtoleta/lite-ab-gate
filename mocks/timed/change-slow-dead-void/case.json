@@ -1,0 +1,33 @@
+{
+  "suite": "timed",
+  "class": "validity-gate",
+  "kind": "change",
+  "claim": "a lane declaring spin=1 for a heavy entry has too small a spin and reads VOID SLOW-DEAD (README:245 \"too small reads VOID SLOW-DEAD\", C-6)",
+  "tags": [
+    "validity-gate",
+    "slow-dead",
+    "c-6"
+  ],
+  "argv": [
+    "{gate}",
+    "--run",
+    "ALL"
+  ],
+  "expect": {
+    "verdict": "NO-VERDICT",
+    "text": {
+      "all": [
+        "VOID SLOW-DEAD lane=slowdead:"
+      ]
+    },
+    "forbid": [
+      "VERDICT PASS",
+      "STOP HARNESS:",
+      "CRASH "
+    ]
+  },
+  "files": {
+    "gate": "gate.mjs",
+    "kernel": "kernel.js"
+  }
+}

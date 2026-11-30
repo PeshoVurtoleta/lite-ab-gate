@@ -1,0 +1,44 @@
+{
+  "suite": "cli",
+  "mode": "oracle",
+  "class": "cli-run",
+  "kind": "guard",
+  "claim": "--run a,b naming every lane prints HEADER rung=a,b, not the literal rung=ALL (README:174-175, C-83)",
+  "tags": [
+    "cli",
+    "fx2",
+    "m18"
+  ],
+  "node_flags": "required",
+  "argv": [
+    "{gate}",
+    "--oracle-only",
+    "--run",
+    "a,b"
+  ],
+  "expect": {
+    "verdict": "CLEAN",
+    "text": [
+      {
+        "all": [
+          "HEADER rung=a,b ORACLE-ONLY (no clock)"
+        ]
+      },
+      {
+        "all": [
+          "ORACLE-ONLY a,b: lanes=2"
+        ]
+      }
+    ],
+    "forbid": [
+      "HEADER rung=ALL ORACLE-ONLY",
+      "ORACLE-ONLY ALL:",
+      "STOP HARNESS:",
+      "CRASH "
+    ]
+  },
+  "files": {
+    "gate": "gate.mjs",
+    "kernel": "kernel.js"
+  }
+}

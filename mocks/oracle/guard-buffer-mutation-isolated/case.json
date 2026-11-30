@@ -1,0 +1,35 @@
+{
+  "suite": "oracle",
+  "class": "typed-array-isolation",
+  "kind": "guard",
+  "claim": "B writing 0xEE into byte 0 of its Buffer copy leaves lane.data intact and the oracle reports STOP ORACLE on data.buf at byte 0 (README:97 \"compares every view byte for byte\"; reason text source ABGate.js checkArr)",
+  "tags": [
+    "buffer",
+    "isolation",
+    "c-83"
+  ],
+  "argv": [
+    "{gate}",
+    "--oracle-only"
+  ],
+  "expect": {
+    "verdict": "STOP",
+    "text": {
+      "all": [
+        "STOP ORACLE:",
+        "data.buf",
+        "differs from the lane data at byte 0"
+      ]
+    },
+    "forbid": [
+      "ORACLE-ONLY ALL:",
+      "STOP HARNESS:",
+      "STOP ANCHOR:",
+      "CRASH "
+    ]
+  },
+  "files": {
+    "gate": "gate.mjs",
+    "kernel": "kernel.js"
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "suite": "verdict",
+  "class": "teeth",
+  "kind": "teeth",
+  "claim": "negative control: the finding-slower log paired with a wrong expect=PASS proves the runner fails a mismatch; teeth_text pins the FINDING it must see",
+  "tags": [
+    "teeth"
+  ],
+  "teeth_got": "FINDING",
+  "files": {
+    "gate": "gate.mjs",
+    "log": "log.txt"
+  },
+  "argv": [
+    "{gate}",
+    "--verdict-file",
+    "{log}"
+  ],
+  "expect": {
+    "verdict": "PASS"
+  },
+  "teeth_text": {
+    "all": [
+      "VERDICT FINDING wrong-gated=[null SLOWER 1.200[1.192..1.209] expected WITHIN]"
+    ],
+    "forbid": [
+      "shape=[",
+      "VERDICT NO VERDICT"
+    ]
+  }
+}

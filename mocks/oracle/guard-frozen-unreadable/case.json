@@ -1,0 +1,32 @@
+{
+  "suite": "oracle",
+  "class": "anchor",
+  "kind": "guard",
+  "claim": "a frozen path that does not exist is STOP ANCHOR frozen-unreadable naming the declared path (source ABGate.js:178, C-21)",
+  "tags": [
+    "anchor",
+    "c-21"
+  ],
+  "argv": [
+    "{gate}",
+    "--oracle-only"
+  ],
+  "expect": {
+    "verdict": "STOP",
+    "text": {
+      "all": [
+        "STOP ANCHOR: frozen-unreadable missing-kernel.js",
+        "ENOENT"
+      ]
+    },
+    "forbid": [
+      "ORACLE-ONLY ALL:",
+      "STOP HARNESS:",
+      "STOP ORACLE:",
+      "CRASH "
+    ]
+  },
+  "files": {
+    "gate": "gate.mjs"
+  }
+}

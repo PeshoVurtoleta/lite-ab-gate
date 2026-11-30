@@ -1,0 +1,34 @@
+{
+  "suite": "oracle",
+  "class": "typed-array-isolation",
+  "kind": "same",
+  "claim": "a pooled Node Buffer in data is copied into a fresh Buffer outside the allocation pool and the oracle passes (README:97 C-83 copy rules)",
+  "tags": [
+    "buffer",
+    "copy",
+    "c-83"
+  ],
+  "argv": [
+    "{gate}",
+    "--oracle-only"
+  ],
+  "expect": {
+    "verdict": "CLEAN",
+    "text": {
+      "all": [
+        "ORACLE-ONLY ALL: lanes=1"
+      ]
+    },
+    "forbid": [
+      "STOP HARNESS:",
+      "STOP ANCHOR:",
+      "STOP ORACLE:",
+      "-> VOID on a gated lane",
+      "CRASH "
+    ]
+  },
+  "files": {
+    "gate": "gate.mjs",
+    "kernel": "kernel.js"
+  }
+}

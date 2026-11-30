@@ -1,0 +1,36 @@
+{
+  "suite": "verdict",
+  "class": "validity-gate",
+  "kind": "change",
+  "claim": "gated lane VOID NOT-TF A#1 (tail + VOID line) -> NO VERDICT (README:125, README:120)",
+  "tags": [
+    "judge",
+    "not-tf"
+  ],
+  "files": {
+    "gate": "gate.mjs",
+    "log": "log.txt"
+  },
+  "argv": [
+    "{gate}",
+    "--verdict-file",
+    "{log}"
+  ],
+  "expect": {
+    "verdict": "NO-VERDICT",
+    "text": {
+      "all": [
+        "VERDICT NO VERDICT (gated lane not clean) not-clean=[null",
+        "null VOID(NOT-TF) + VOID-line(NOT-TF)]",
+        "gated-clean=1/2"
+      ]
+    },
+    "forbid": [
+      "shape=[",
+      "(run shape)",
+      "wrong-gated=[",
+      "VERDICT PASS",
+      "VERDICT FINDING"
+    ]
+  }
+}

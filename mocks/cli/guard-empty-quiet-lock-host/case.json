@@ -1,0 +1,38 @@
+{
+  "suite": "cli",
+  "mode": "oracle",
+  "class": "env",
+  "kind": "guard",
+  "claim": "an EMPTY QUIET_LOCK_HOST is accepted: only a value that is set, non-empty and not one token is STOP CLI (README:182)",
+  "tags": [
+    "env",
+    "fx2"
+  ],
+  "node_flags": "required",
+  "env": {
+    "QUIET_LOCK_HOST": ""
+  },
+  "argv": [
+    "{gate}",
+    "--oracle-only"
+  ],
+  "expect": {
+    "verdict": "CLEAN",
+    "text": {
+      "all": [
+        "ORACLE-ONLY ALL:"
+      ]
+    },
+    "forbid": [
+      "STOP HARNESS:",
+      "STOP ANCHOR:",
+      "STOP ORACLE:",
+      "-> VOID on a gated lane",
+      "CRASH "
+    ]
+  },
+  "files": {
+    "gate": "gate.mjs",
+    "kernel": "kernel.js"
+  }
+}

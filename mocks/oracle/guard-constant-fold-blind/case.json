@@ -1,0 +1,33 @@
+{
+  "suite": "oracle",
+  "class": "fold-contract",
+  "kind": "guard",
+  "claim": "foldOf () => 7 over ref records that differ across ops is STOP HARNESS pre-clock (README:98 blind foldOf is refused)",
+  "tags": [
+    "fold",
+    "c-83"
+  ],
+  "argv": [
+    "{gate}",
+    "--oracle-only"
+  ],
+  "expect": {
+    "verdict": "STOP",
+    "text": {
+      "all": [
+        "STOP HARNESS:",
+        "foldOf is constant (7)"
+      ]
+    },
+    "forbid": [
+      "ORACLE-ONLY ALL:",
+      "STOP ORACLE:",
+      "STOP ANCHOR:",
+      "CRASH "
+    ]
+  },
+  "files": {
+    "gate": "gate.mjs",
+    "kernel": "kernel.js"
+  }
+}

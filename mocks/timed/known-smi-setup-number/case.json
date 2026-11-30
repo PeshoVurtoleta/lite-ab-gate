@@ -1,0 +1,40 @@
+{
+  "suite": "timed",
+  "class": "v8-deopt",
+  "kind": "guard",
+  "tags": [
+    "v8-deopt",
+    "m17",
+    "fx5"
+  ],
+  "claim": "a lane whose setup(d) returns a number is refused pre-clock as STOP HARNESS (SPEC C-70, RULINGS Q-X-HOT (a), MERGE M17); HEAD instead deopts timedRounds and reads VOID NOT-TF tool",
+  "known": "FX-5/M17-setup-number",
+  "known_got": "NO-VERDICT",
+  "known_text": {
+    "all": [
+      "NOT-TF tool timedRounds"
+    ]
+  },
+  "argv": [
+    "{gate}",
+    "--run",
+    "ALL"
+  ],
+  "expect": {
+    "verdict": "STOP",
+    "text": {
+      "all": [
+        "STOP HARNESS:",
+        "setup"
+      ]
+    },
+    "forbid": [
+      "VERDICT PASS",
+      "CRASH "
+    ]
+  },
+  "files": {
+    "gate": "gate.mjs",
+    "kernel": "kernel.js"
+  }
+}

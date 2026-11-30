@@ -1,0 +1,42 @@
+{
+  "suite": "verdict",
+  "class": "numeric-sanity",
+  "kind": "guard",
+  "claim": "gated B/A=1.001[1.005..0.996] (q1 > med > q3, RAW unchanged) should read run shape (SPEC C-74 \"q1 <= med <= q3\"; plan-FX4B TASK 1 text); HEAD reads PASS",
+  "tags": [
+    "fx4",
+    "numeric-sanity"
+  ],
+  "known": "FX-4/M9:neon-4a",
+  "known_got": "PASS",
+  "files": {
+    "gate": "gate.mjs",
+    "log": "log.txt"
+  },
+  "argv": [
+    "{gate}",
+    "--verdict-file",
+    "{log}"
+  ],
+  "expect": {
+    "verdict": "NO-VERDICT",
+    "text": {
+      "all": [
+        "VERDICT NO VERDICT (run shape)",
+        "RESULT lane=null B/A=1.001[1.005..0.996] quartiles out of order (C-74"
+      ]
+    },
+    "forbid": [
+      "VERDICT PASS",
+      "VERDICT FINDING"
+    ]
+  },
+  "known_text": {
+    "all": [
+      "VERDICT PASS gated=2/2 clean, every word as expected"
+    ],
+    "forbid": [
+      "shape=["
+    ]
+  }
+}

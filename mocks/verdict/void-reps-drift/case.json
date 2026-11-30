@@ -1,0 +1,37 @@
+{
+  "suite": "verdict",
+  "class": "reps-ab",
+  "kind": "change",
+  "claim": "reps differ, ab=0.900 makes B/AB=1.112 read SLOWER while B/A reads WITHIN: VOID REPS-DRIFT -> NO VERDICT (README:95)",
+  "tags": [
+    "judge",
+    "reps-drift",
+    "c-11"
+  ],
+  "files": {
+    "gate": "gate.mjs",
+    "log": "log.txt"
+  },
+  "argv": [
+    "{gate}",
+    "--verdict-file",
+    "{log}"
+  ],
+  "expect": {
+    "verdict": "NO-VERDICT",
+    "text": {
+      "all": [
+        "VERDICT NO VERDICT (gated lane not clean) not-clean=[null",
+        "REPS-DRIFT B/AB 1.112[1.101..1.122] reads SLOWER but B/A 1.001[0.996..1.005] reads WITHIN",
+        "gated-clean=1/2"
+      ]
+    },
+    "forbid": [
+      "shape=[",
+      "(run shape)",
+      "wrong-gated=[",
+      "VERDICT PASS",
+      "VERDICT FINDING"
+    ]
+  }
+}

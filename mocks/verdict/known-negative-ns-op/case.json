@@ -1,0 +1,42 @@
+{
+  "suite": "verdict",
+  "class": "numeric-sanity",
+  "kind": "guard",
+  "claim": "gated A / B ns/op negative (-10.00 / -10.01, B/A and RAW unchanged) should read run shape (SPEC C-84 Q-FX4-NSOP (a) \"A and B ns/op med, q1 and q3 must each be > 0\"); HEAD reads PASS",
+  "tags": [
+    "fx4",
+    "numeric-sanity"
+  ],
+  "known": "FX-4/C-84:neon-4c",
+  "known_got": "PASS",
+  "files": {
+    "gate": "gate.mjs",
+    "log": "log.txt"
+  },
+  "argv": [
+    "{gate}",
+    "--verdict-file",
+    "{log}"
+  ],
+  "expect": {
+    "verdict": "NO-VERDICT",
+    "text": {
+      "all": [
+        "VERDICT NO VERDICT (run shape)",
+        "A=-10.00[-10.08..-9.95] not > 0"
+      ]
+    },
+    "forbid": [
+      "VERDICT PASS",
+      "VERDICT FINDING"
+    ]
+  },
+  "known_text": {
+    "all": [
+      "VERDICT PASS gated=2/2 clean, every word as expected"
+    ],
+    "forbid": [
+      "shape=["
+    ]
+  }
+}

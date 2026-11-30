@@ -1,0 +1,32 @@
+{
+  "suite": "timed",
+  "class": "teeth",
+  "kind": "teeth",
+  "claim": "negative control: the 2x-work FINDING paired with the wrong expect PASS is TEETH-OK only because the reason is VERDICT FINDING on the double lane",
+  "tags": [
+    "teeth"
+  ],
+  "teeth_got": "FINDING",
+  "teeth_text": {
+    "all": [
+      "VERDICT FINDING",
+      "double SLOWER"
+    ]
+  },
+  "argv": [
+    "{gate}",
+    "--run",
+    "ALL"
+  ],
+  "expect": {
+    "verdict": "PASS",
+    "forbid": [
+      "VERDICT NO VERDICT",
+      "STOP HARNESS:"
+    ]
+  },
+  "files": {
+    "gate": "gate.mjs",
+    "kernel": "kernel.js"
+  }
+}

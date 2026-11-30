@@ -1,0 +1,33 @@
+{
+  "suite": "timed",
+  "class": "v8-gc-alloc",
+  "kind": "change",
+  "claim": "a 40000-element array parked every 1024 ops leaves allocBop without a valid window (a GC fires inside the window, so allocWindow returns null and allocBop reads Infinity, source ABGate.js allocWindow/allocBop): VOID ALLOC, NO VERDICT; no host-dependent secondary VOID is pinned",
+  "tags": [
+    "v8-gc",
+    "large-object-space",
+    "alloc"
+  ],
+  "argv": [
+    "{gate}",
+    "--run",
+    "ALL"
+  ],
+  "expect": {
+    "verdict": "NO-VERDICT",
+    "text": {
+      "all": [
+        "VOID ALLOC lane=los: ALLOC B"
+      ]
+    },
+    "forbid": [
+      "VERDICT PASS",
+      "STOP HARNESS:",
+      "CRASH "
+    ]
+  },
+  "files": {
+    "gate": "gate.mjs",
+    "kernel": "kernel.js"
+  }
+}

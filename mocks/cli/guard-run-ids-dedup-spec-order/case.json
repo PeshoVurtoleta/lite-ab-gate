@@ -1,0 +1,37 @@
+{
+  "suite": "cli",
+  "mode": "oracle",
+  "class": "cli-run",
+  "kind": "guard",
+  "claim": "--run b,a,a prints HEADER rung=a,b: spec order, duplicates removed (README:175)",
+  "tags": [
+    "cli",
+    "m18"
+  ],
+  "node_flags": "required",
+  "argv": [
+    "{gate}",
+    "--oracle-only",
+    "--run",
+    "b,a,a"
+  ],
+  "expect": {
+    "verdict": "CLEAN",
+    "text": {
+      "all": [
+        "HEADER rung=a,b ORACLE-ONLY (no clock)"
+      ]
+    },
+    "forbid": [
+      "rung=b,a",
+      "rung=a,b,a",
+      "HEADER rung=ALL ORACLE-ONLY",
+      "STOP HARNESS:",
+      "CRASH "
+    ]
+  },
+  "files": {
+    "gate": "gate.mjs",
+    "kernel": "kernel.js"
+  }
+}

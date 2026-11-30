@@ -1,0 +1,44 @@
+{
+  "suite": "timed",
+  "class": "v8-gc-alloc",
+  "kind": "change",
+  "claim": "B allocates an object per op only when start > 0; allocBop measures at start 0 and sees nothing, so the lane is not VOID ALLOC at HEAD (MERGE M1 \"start > 0\" class); C-72 (FX-5) measures at window starts too, so the fixed tool reads VOID ALLOC",
+  "tags": [
+    "v8-gc",
+    "alloc-window",
+    "m1",
+    "fx5"
+  ],
+  "known": "FX-5/M1",
+  "known_got": "NO-VERDICT",
+  "known_text": {
+    "all": [
+      "VOID TIER-SETTLE lane=startgt0:"
+    ],
+    "forbid": [
+      "VOID ALLOC lane=startgt0:"
+    ]
+  },
+  "argv": [
+    "{gate}",
+    "--run",
+    "ALL"
+  ],
+  "expect": {
+    "verdict": "NO-VERDICT",
+    "text": {
+      "all": [
+        "VOID ALLOC lane=startgt0: ALLOC B"
+      ]
+    },
+    "forbid": [
+      "VERDICT PASS",
+      "STOP HARNESS:",
+      "CRASH "
+    ]
+  },
+  "files": {
+    "gate": "gate.mjs",
+    "kernel": "kernel.js"
+  }
+}

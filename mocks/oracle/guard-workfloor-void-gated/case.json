@@ -1,0 +1,39 @@
+{
+  "suite": "oracle",
+  "class": "workfloor",
+  "kind": "change",
+  "claim": "a legal workFloor reason on a gated lane makes --oracle-only exit 2 with a VOID LOW-WORK line (README:107 reason becomes that lane's VOID item; README:125 VOID on a gated lane; exit map source ABGate.js:26)",
+  "tags": [
+    "workfloor",
+    "oracle-void"
+  ],
+  "argv": [
+    "{gate}",
+    "--oracle-only"
+  ],
+  "expect": {
+    "verdict": "VOID",
+    "text": [
+      {
+        "all": [
+          "VOID LOW-WORK lane=a:"
+        ]
+      },
+      {
+        "all": [
+          "ORACLE-ONLY ALL: lanes=1"
+        ]
+      }
+    ],
+    "forbid": [
+      "STOP HARNESS:",
+      "STOP ANCHOR:",
+      "STOP ORACLE:",
+      "CRASH "
+    ]
+  },
+  "files": {
+    "gate": "gate.mjs",
+    "kernel": "kernel.js"
+  }
+}

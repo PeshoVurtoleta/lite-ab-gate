@@ -1,0 +1,29 @@
+HEADER rung=ALL TIMED node v26.8.2 arch arm64 v8 14.6.202.34-node.28 cpu Mock CPU K=11 C=3 ops=64,64,64 minWindow=8,8,8 inject=null
+HEADER spec mock-verdict lane-file /mock/verdict/gate.mjs lane-sha256=d08325d0b4be2cf0c6c8710b3276cbdf3cd1731a6eeb43f7f43084d39cd8ee69 transform=k.js:identity | tool /mock/ABGate.js sha256 e1bfb474
+HEADER frozen k.js k.js sha256 00000000 ok; live not bound (frozen only)
+HEADER columns: A = base kernel, B = candidate, AA = A twin (fresh compilation), SLOW = A + spin at the A anchor, AB = A twin (fresh compilation) timed at B's reps, present only when B's reps differ from A's (then B/AB and wordAB are printed; else n/a); K + 1 rounds per window, round 0 a warm round discarded from every column (WARM line); flags --expose-gc --allow-natives-syntax --no-concurrent-recompilation --min-semi-space-size=4 --max-semi-space-size=4 --single-threaded-gc
+HEADER lane null A=k.js B=k.js ops=64 minWindow=8 spin=16 recLen=1
+HEADER lane double A=k.js B=k.js ops=64 minWindow=8 spin=16 recLen=1
+HEADER lane rep A=k.js B=k.js ops=64 minWindow=8 spin=16 recLen=1
+HEADER rule: per OS, PASS = every gated lane reads its GATED word with its controls valid (aa median in [0.95, 1.05], slow median > 1.25 and q1 > 1.1, B/AB (B against AB = A at B's reps) reading the same word as B/A when B's reps differ from A's (else REPS-DRIFT; ab = AB / A is REPORTED, no band; equal reps print ab, B/AB, wordAB = n/a), bop A, B, AA, SLOW (+ AB when present) each in [0, 1/64), all finite); FINDING = a clean gated lane reads another word (even with other gated lanes VOID); NO VERDICT = any VOID or missing gated lane, a wrong run shape (one HEADER rung=ALL TIMED with K=11 C=3 and the shape fields, inject=null, one HEADER spec line with this lane file's lane-sha256 and transform=, one PROV start / end, one RESULT per lane) or any STOP / CRASH. NO VERDICT is never a PASS.
+HEADER GATED null=WITHIN double=SLOWER; every other lane REPORTED
+PROV start 2026-11-30T00:00:00.000Z load 1.00 1.00 1.00 busy-node [] quiet-lock quiet
+CONTROL gc-window: empty clean; forced gc flips major (1) -- ok
+SETTLE lane=null passes=1 pass-bytes=0 settled=yes
+WINDOW lane=null tool-bytes=0 scavenges=0
+RESULT lane=null (gated) A=10.00[9.95..10.08] B=12.00[11.92..12.09] ns/op B/A=1.200[1.192..1.209] word=SLOWER B-A=2.00[1.92..2.09]ns aa=1.002[0.997..1.006] slow=2.004[1.988..2.017] ab=n/a B/AB=n/a wordAB=n/a bop=A:0.0000,B:0.0000,AA:0.0000,SLOW:0.0000 win=64 reps=A:32,B:32 spin=16 warm=1
+RAW lane=null B/A=1.2044,1.1918,1.2137,1.1838,1.2000,1.2182,1.1922,1.2088,1.1878,1.2092,1.1961 AA=1.0039,0.9968,1.0082,0.9918,1.0020,1.0102,0.9972,1.0058,0.9943,1.0062,0.9996 SLOW=2.0104,1.9878,2.0237,1.9718,2.0040,2.0302,1.9882,2.0168,1.9798,2.0172,1.9961
+WARM lane=null round 0 (discarded, not in any median) A/A=1.0000 B/A=0.9987 AA/A=1.0042 SLOW/A=1.9876
+SETTLE lane=double passes=1 pass-bytes=0 settled=yes
+WINDOW lane=double tool-bytes=0 scavenges=0
+RESULT lane=double (gated) A=10.00[9.94..10.07] B=20.01[19.93..20.10] ns/op B/A=2.001[1.993..2.009] word=SLOWER B-A=10.01[9.93..10.09]ns aa=0.999[0.994..1.004] slow=2.010[1.995..2.022] ab=n/a B/AB=n/a wordAB=n/a bop=A:0.0000,B:0.0000,AA:0.0000,SLOW:0.0000 win=64 reps=A:32,B:32 spin=16 warm=1
+RAW lane=double B/A=2.0049,1.9928,2.0132,1.9848,2.0010,2.0172,1.9932,2.0088,1.9888,2.0092,1.9971 AA=1.0014,0.9938,1.0067,0.9888,0.9990,1.0092,0.9942,1.0038,0.9913,1.0042,0.9966 SLOW=2.0159,1.9948,2.0282,1.9798,2.0100,2.0342,1.9952,2.0218,1.9873,2.0222,2.0026
+WARM lane=double round 0 (discarded, not in any median) A/A=1.0000 B/A=1.9132 AA/A=0.9968 SLOW/A=1.9917
+SETTLE lane=rep passes=1 pass-bytes=0 settled=yes
+WINDOW lane=rep tool-bytes=0 scavenges=0
+RESULT lane=rep (reported) A=12.00[11.93..12.06] B=11.98[11.91..12.05] ns/op B/A=0.998[0.994..1.003] word=WITHIN B-A=-0.02[-0.07..0.04]ns aa=1.001[0.996..1.005] slow=1.998[1.984..2.011] ab=n/a B/AB=n/a wordAB=n/a bop=A:0.0000,B:0.0000,AA:0.0000,SLOW:0.0000 win=64 reps=A:32,B:32 spin=16 warm=1
+RAW lane=rep B/A=1.0004,0.9938,1.0057,0.9898,0.9980,1.0082,0.9942,1.0028,0.9918,1.0032,0.9961 AA=1.0029,0.9958,1.0072,0.9908,1.0010,1.0092,0.9962,1.0048,0.9933,1.0052,0.9986 SLOW=2.0044,1.9838,2.0177,1.9698,1.9980,2.0242,1.9842,2.0108,1.9768,2.0112,1.9911
+WARM lane=rep round 0 (discarded, not in any median) A/A=1.0000 B/A=1.0021 AA/A=0.9993 SLOW/A=1.9768
+PROV end 2026-11-30T00:00:42.000Z load 1.00 1.00 1.00 busy-node [] quiet-lock quiet
+REPORTED (never read by the verdict) rep WITHIN 0.998[0.994..1.003]
+VERDICT PASS gated=2/2 clean, every word as expected | cpu Mock CPU | arch arm64 | node v26.8.2

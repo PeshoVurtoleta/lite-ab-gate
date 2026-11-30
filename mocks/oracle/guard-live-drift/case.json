@@ -1,0 +1,33 @@
+{
+  "suite": "oracle",
+  "class": "anchor",
+  "kind": "guard",
+  "claim": "a live twin that differs from the frozen file by ONE byte (16777619 -> 16777618) is STOP ANCHOR live-drift (README:91, ABGate.d.ts:70 byte-identical)",
+  "tags": [
+    "anchor",
+    "live-binding"
+  ],
+  "argv": [
+    "{gate}",
+    "--oracle-only"
+  ],
+  "expect": {
+    "verdict": "STOP",
+    "text": {
+      "all": [
+        "STOP ANCHOR: live-drift live.js differs from the frozen kernel.js"
+      ]
+    },
+    "forbid": [
+      "ORACLE-ONLY ALL:",
+      "STOP HARNESS:",
+      "STOP ORACLE:",
+      "CRASH "
+    ]
+  },
+  "files": {
+    "gate": "gate.mjs",
+    "kernel": "kernel.js",
+    "live": "live.js"
+  }
+}

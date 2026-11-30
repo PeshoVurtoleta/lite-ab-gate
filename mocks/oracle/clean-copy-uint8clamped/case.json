@@ -1,0 +1,34 @@
+{
+  "suite": "oracle",
+  "class": "typed-array-isolation",
+  "kind": "same",
+  "claim": "a Uint8ClampedArray in data (values clamped at 255) is copied by its slice() and the oracle passes (README:97)",
+  "tags": [
+    "uint8clamped",
+    "copy",
+    "c-83"
+  ],
+  "argv": [
+    "{gate}",
+    "--oracle-only"
+  ],
+  "expect": {
+    "verdict": "CLEAN",
+    "text": {
+      "all": [
+        "ORACLE-ONLY ALL: lanes=1"
+      ]
+    },
+    "forbid": [
+      "STOP HARNESS:",
+      "STOP ANCHOR:",
+      "STOP ORACLE:",
+      "-> VOID on a gated lane",
+      "CRASH "
+    ]
+  },
+  "files": {
+    "gate": "gate.mjs",
+    "kernel": "kernel.js"
+  }
+}

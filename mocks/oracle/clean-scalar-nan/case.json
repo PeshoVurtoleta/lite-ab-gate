@@ -1,0 +1,34 @@
+{
+  "suite": "oracle",
+  "class": "typed-array-isolation",
+  "kind": "same",
+  "claim": "a NaN scalar in data equals NaN under the oracle's Object.is scalar compare, so the lane passes (README:97 \"a NaN scalar equals NaN\")",
+  "tags": [
+    "nan",
+    "scalar",
+    "c-83"
+  ],
+  "argv": [
+    "{gate}",
+    "--oracle-only"
+  ],
+  "expect": {
+    "verdict": "CLEAN",
+    "text": {
+      "all": [
+        "ORACLE-ONLY ALL: lanes=1"
+      ]
+    },
+    "forbid": [
+      "STOP HARNESS:",
+      "STOP ANCHOR:",
+      "STOP ORACLE:",
+      "-> VOID on a gated lane",
+      "CRASH "
+    ]
+  },
+  "files": {
+    "gate": "gate.mjs",
+    "kernel": "kernel.js"
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "suite": "oracle",
+  "class": "typed-array-isolation",
+  "kind": "guard",
+  "claim": "B setting aux[0] = 1 after its run() (records and folds unchanged) is caught as STOP ORACLE on data.aux (README:97 every view compared byte for byte; reason text source ABGate.js checkArr)",
+  "tags": [
+    "typed-array",
+    "isolation"
+  ],
+  "argv": [
+    "{gate}",
+    "--oracle-only"
+  ],
+  "expect": {
+    "verdict": "STOP",
+    "text": {
+      "all": [
+        "STOP ORACLE:",
+        "data.aux (after the TF folds)",
+        "differs from the lane data at byte 0"
+      ]
+    },
+    "forbid": [
+      "ORACLE-ONLY ALL:",
+      "STOP HARNESS:",
+      "STOP ANCHOR:",
+      "CRASH "
+    ]
+  },
+  "files": {
+    "gate": "gate.mjs",
+    "kernel": "kernel.js"
+  }
+}

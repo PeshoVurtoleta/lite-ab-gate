@@ -1,0 +1,34 @@
+{
+  "suite": "cli",
+  "mode": "verdict",
+  "class": "cli-parse",
+  "kind": "guard",
+  "claim": "an unknown CLI flag --runs is STOP CLI with a did-you-mean --run hint (source ABGate.js parseCli; README:172-179 lists the flags)",
+  "tags": [
+    "cli"
+  ],
+  "node_flags": "none",
+  "argv": [
+    "{gate}",
+    "--runs",
+    "ALL"
+  ],
+  "expect": {
+    "verdict": "STOP",
+    "text": {
+      "all": [
+        "STOP CLI: unknown flag --runs",
+        "did you mean --run?"
+      ]
+    },
+    "forbid": [
+      "VERDICT PASS",
+      "CRASH ",
+      "STOP FLAGS:"
+    ]
+  },
+  "files": {
+    "gate": "gate.mjs",
+    "kernel": "kernel.js"
+  }
+}

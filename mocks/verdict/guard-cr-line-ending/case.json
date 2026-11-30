@@ -1,0 +1,34 @@
+{
+  "suite": "verdict",
+  "class": "grammar",
+  "kind": "guard",
+  "claim": "CRLF line endings (a CR on every line) -> run shape (0003-dialect:27)",
+  "tags": [
+    "grammar",
+    "crlf",
+    "fx3"
+  ],
+  "files": {
+    "gate": "gate.mjs",
+    "log": "log.txt"
+  },
+  "argv": [
+    "{gate}",
+    "--verdict-file",
+    "{log}"
+  ],
+  "expect": {
+    "verdict": "NO-VERDICT",
+    "text": {
+      "all": [
+        "VERDICT NO VERDICT (run shape)",
+        "line(s) hold a CR (the tool prints LF)"
+      ]
+    },
+    "forbid": [
+      "(gated lane not clean)",
+      "VERDICT PASS",
+      "VERDICT FINDING"
+    ]
+  }
+}

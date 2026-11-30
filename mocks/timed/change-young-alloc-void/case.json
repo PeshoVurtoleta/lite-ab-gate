@@ -1,0 +1,33 @@
+{
+  "suite": "timed",
+  "class": "v8-gc-alloc",
+  "kind": "change",
+  "claim": "an escaping object literal per op allocates in new space well above 1/64 B/op: VOID ALLOC, NO VERDICT (README:125 VOID on a gated lane; ALLOC_MAX source ABGate.js)",
+  "tags": [
+    "v8-gc",
+    "new-space",
+    "alloc"
+  ],
+  "argv": [
+    "{gate}",
+    "--run",
+    "ALL"
+  ],
+  "expect": {
+    "verdict": "NO-VERDICT",
+    "text": {
+      "all": [
+        "VOID ALLOC lane=alloc: ALLOC B"
+      ]
+    },
+    "forbid": [
+      "VERDICT PASS",
+      "STOP HARNESS:",
+      "CRASH "
+    ]
+  },
+  "files": {
+    "gate": "gate.mjs",
+    "kernel": "kernel.js"
+  }
+}

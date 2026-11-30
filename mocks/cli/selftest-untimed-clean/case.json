@@ -1,0 +1,31 @@
+{
+  "suite": "cli",
+  "mode": "selftest",
+  "class": "selftest",
+  "kind": "same",
+  "claim": "--selftest-untimed on a frozen-only gate runs the untimed rows and prints SELFTEST all ok (README:177)",
+  "tags": [
+    "selftest",
+    "untimed"
+  ],
+  "node_flags": "required",
+  "argv": [
+    "{gate}",
+    "--selftest-untimed"
+  ],
+  "expect": {
+    "verdict": "OK",
+    "text": {
+      "all": [
+        "SELFTEST all ok"
+      ]
+    },
+    "forbid": [
+      "FAIL"
+    ]
+  },
+  "files": {
+    "gate": "gate.mjs",
+    "kernel": "kernel.js"
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "suite": "verdict",
+  "class": "validity-gate",
+  "kind": "change",
+  "claim": "gated lane slow=1.250[1.150..1.400]: median 1.250 is not > SLOW_MED 1.25 (README:156; q1 1.150 > 1.1 is fine): VOID SLOW-DEAD -> NO VERDICT (README:120)",
+  "tags": [
+    "judge",
+    "slow-dead",
+    "boundary"
+  ],
+  "files": {
+    "gate": "gate.mjs",
+    "log": "log.txt"
+  },
+  "argv": [
+    "{gate}",
+    "--verdict-file",
+    "{log}"
+  ],
+  "expect": {
+    "verdict": "NO-VERDICT",
+    "text": {
+      "all": [
+        "VERDICT NO VERDICT (gated lane not clean) not-clean=[null",
+        "slow 1.250[1.150..1.400] not med > 1.25 and q1 > 1.10",
+        "gated-clean=1/2"
+      ]
+    },
+    "forbid": [
+      "shape=[",
+      "(run shape)",
+      "wrong-gated=[",
+      "VERDICT PASS",
+      "VERDICT FINDING"
+    ]
+  }
+}

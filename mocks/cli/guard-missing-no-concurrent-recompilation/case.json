@@ -1,0 +1,39 @@
+{
+  "suite": "cli",
+  "mode": "oracle",
+  "class": "flags",
+  "kind": "guard",
+  "claim": "omitting ONLY --no-concurrent-recompilation from REQUIRED_FLAGS (the other five present) stops with STOP FLAGS naming it (README:172 $FLAGS; ABGate.js REQUIRED_FLAGS)",
+  "tags": [
+    "flags",
+    "v8-flags"
+  ],
+  "node_flags": [
+    "--expose-gc",
+    "--allow-natives-syntax",
+    "--min-semi-space-size=4",
+    "--max-semi-space-size=4",
+    "--single-threaded-gc"
+  ],
+  "argv": [
+    "{gate}",
+    "--oracle-only"
+  ],
+  "expect": {
+    "verdict": "STOP",
+    "text": {
+      "all": [
+        "STOP FLAGS: needs --no-concurrent-recompilation"
+      ]
+    },
+    "forbid": [
+      "ORACLE-ONLY ALL:",
+      "STOP CLI:",
+      "CRASH "
+    ]
+  },
+  "files": {
+    "gate": "gate.mjs",
+    "kernel": "kernel.js"
+  }
+}

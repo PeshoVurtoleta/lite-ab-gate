@@ -1,0 +1,46 @@
+{
+  "suite": "cli",
+  "mode": "oracle",
+  "class": "cli-parse",
+  "kind": "guard",
+  "claim": "a non-decimal --K 0x0b should be STOP CLI; HEAD reads it as 11 (MERGE M20 \"--K 0xb\")",
+  "tags": [
+    "cli",
+    "fx6"
+  ],
+  "known": "FX-6/M20-hex-k",
+  "known_got": "CLEAN",
+  "known_text": {
+    "all": [
+      "ORACLE-ONLY ALL:"
+    ],
+    "forbid": [
+      "STOP CLI:",
+      "STOP FLAGS:"
+    ]
+  },
+  "node_flags": "required",
+  "argv": [
+    "{gate}",
+    "--oracle-only",
+    "--K",
+    "0x0b"
+  ],
+  "expect": {
+    "verdict": "STOP",
+    "text": {
+      "all": [
+        "STOP CLI:",
+        "0x0b"
+      ]
+    },
+    "forbid": [
+      "STOP FLAGS:",
+      "CRASH "
+    ]
+  },
+  "files": {
+    "gate": "gate.mjs",
+    "kernel": "kernel.js"
+  }
+}

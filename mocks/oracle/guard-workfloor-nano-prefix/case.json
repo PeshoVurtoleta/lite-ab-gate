@@ -1,0 +1,33 @@
+{
+  "suite": "oracle",
+  "class": "workfloor",
+  "kind": "guard",
+  "claim": "a workFloor reason NANO x is refused because it starts with the reserved kind NAN (README:107 \"NANO x is refused too\")",
+  "tags": [
+    "workfloor",
+    "c-59"
+  ],
+  "argv": [
+    "{gate}",
+    "--oracle-only"
+  ],
+  "expect": {
+    "verdict": "STOP",
+    "text": {
+      "all": [
+        "STOP HARNESS: spec:",
+        "starts with the tool VOID kind NAN"
+      ]
+    },
+    "forbid": [
+      "ORACLE-ONLY ALL:",
+      "STOP ORACLE:",
+      "STOP ANCHOR:",
+      "CRASH "
+    ]
+  },
+  "files": {
+    "gate": "gate.mjs",
+    "kernel": "kernel.js"
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "suite": "verdict",
+  "class": "window-line",
+  "kind": "guard",
+  "claim": "gated WINDOW tool-bytes=999999 should read NO VERDICT (gated lane not clean) (SPEC C-84 Q-FX4-WINBYTES (a) lane label); HEAD ignores WINDOW and reads PASS",
+  "tags": [
+    "fx4",
+    "window-line"
+  ],
+  "known": "FX-4/M2:neon-7c",
+  "known_got": "PASS",
+  "files": {
+    "gate": "gate.mjs",
+    "log": "log.txt"
+  },
+  "argv": [
+    "{gate}",
+    "--verdict-file",
+    "{log}"
+  ],
+  "expect": {
+    "verdict": "NO-VERDICT",
+    "text": {
+      "all": [
+        "VERDICT NO VERDICT (gated lane not clean)",
+        "not-clean=[null WINDOW tool-bytes=999999 != 0 (C-73)"
+      ]
+    },
+    "forbid": [
+      "VERDICT PASS",
+      "VERDICT FINDING",
+      "(run shape)"
+    ]
+  },
+  "known_text": {
+    "all": [
+      "VERDICT PASS gated=2/2 clean, every word as expected"
+    ],
+    "forbid": [
+      "shape=["
+    ]
+  }
+}

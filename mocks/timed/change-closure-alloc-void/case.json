@@ -1,0 +1,33 @@
+{
+  "suite": "timed",
+  "class": "v8-gc-alloc",
+  "kind": "change",
+  "claim": "an escaping closure per op allocates a JSFunction and Context above 1/64 B/op: VOID ALLOC, NO VERDICT (README:125; ALLOC_MAX source ABGate.js)",
+  "tags": [
+    "closure",
+    "v8-gc",
+    "alloc"
+  ],
+  "argv": [
+    "{gate}",
+    "--run",
+    "ALL"
+  ],
+  "expect": {
+    "verdict": "NO-VERDICT",
+    "text": {
+      "all": [
+        "VOID ALLOC lane=closure: ALLOC B"
+      ]
+    },
+    "forbid": [
+      "VERDICT PASS",
+      "STOP HARNESS:",
+      "CRASH "
+    ]
+  },
+  "files": {
+    "gate": "gate.mjs",
+    "kernel": "kernel.js"
+  }
+}

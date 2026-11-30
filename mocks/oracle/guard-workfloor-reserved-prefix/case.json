@@ -1,0 +1,33 @@
+{
+  "suite": "oracle",
+  "class": "workfloor",
+  "kind": "guard",
+  "claim": "a workFloor reason starting with the reserved tool VOID kind ALLOC is STOP HARNESS pre-clock (README:107 prefix match, C-59)",
+  "tags": [
+    "workfloor",
+    "c-59"
+  ],
+  "argv": [
+    "{gate}",
+    "--oracle-only"
+  ],
+  "expect": {
+    "verdict": "STOP",
+    "text": {
+      "all": [
+        "STOP HARNESS: spec:",
+        "starts with the tool VOID kind ALLOC"
+      ]
+    },
+    "forbid": [
+      "ORACLE-ONLY ALL:",
+      "STOP ORACLE:",
+      "STOP ANCHOR:",
+      "CRASH "
+    ]
+  },
+  "files": {
+    "gate": "gate.mjs",
+    "kernel": "kernel.js"
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "suite": "oracle",
+  "class": "spec-names",
+  "kind": "guard",
+  "claim": "two frozen entries with the same name are STOP HARNESS before any file is read (README:99 \"A frozen name is ... unique\")",
+  "tags": [
+    "spec-names",
+    "c-83"
+  ],
+  "argv": [
+    "{gate}",
+    "--oracle-only"
+  ],
+  "expect": {
+    "verdict": "STOP",
+    "text": {
+      "all": [
+        "STOP HARNESS: spec: frozen name \"kernel.js\"",
+        "unique"
+      ]
+    },
+    "forbid": [
+      "ORACLE-ONLY ALL:",
+      "STOP ORACLE:",
+      "STOP ANCHOR:",
+      "CRASH "
+    ]
+  },
+  "files": {
+    "gate": "gate.mjs",
+    "kernel": "kernel.js"
+  }
+}

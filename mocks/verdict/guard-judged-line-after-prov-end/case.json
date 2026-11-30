@@ -1,0 +1,34 @@
+{
+  "suite": "verdict",
+  "class": "grammar",
+  "kind": "guard",
+  "claim": "the REPORTED lane WARM line moved after PROV end (a judged line after PROV end) -> run shape (0003-dialect:27, M14)",
+  "tags": [
+    "grammar",
+    "prov",
+    "fx3"
+  ],
+  "files": {
+    "gate": "gate.mjs",
+    "log": "log.txt"
+  },
+  "argv": [
+    "{gate}",
+    "--verdict-file",
+    "{log}"
+  ],
+  "expect": {
+    "verdict": "NO-VERDICT",
+    "text": {
+      "all": [
+        "VERDICT NO VERDICT (run shape)",
+        "1 line(s) after PROV end (first \"WARM lane=rep"
+      ]
+    },
+    "forbid": [
+      "(gated lane not clean)",
+      "VERDICT PASS",
+      "VERDICT FINDING"
+    ]
+  }
+}

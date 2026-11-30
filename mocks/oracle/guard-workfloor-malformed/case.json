@@ -1,0 +1,34 @@
+{
+  "suite": "oracle",
+  "class": "workfloor",
+  "kind": "guard",
+  "claim": "a workFloor reason that is not \"<KIND> <text>\" (no space after the kind) is STOP HARNESS (README:107 malformed reason)",
+  "tags": [
+    "workfloor",
+    "c-59"
+  ],
+  "argv": [
+    "{gate}",
+    "--oracle-only"
+  ],
+  "expect": {
+    "verdict": "STOP",
+    "text": {
+      "all": [
+        "STOP HARNESS:",
+        "workFloor reason must be \"<KIND> <text>\"",
+        "\"LOWWORK\""
+      ]
+    },
+    "forbid": [
+      "ORACLE-ONLY ALL:",
+      "STOP ORACLE:",
+      "STOP ANCHOR:",
+      "CRASH "
+    ]
+  },
+  "files": {
+    "gate": "gate.mjs",
+    "kernel": "kernel.js"
+  }
+}

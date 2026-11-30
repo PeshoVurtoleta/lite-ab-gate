@@ -1,0 +1,42 @@
+{
+  "suite": "verdict",
+  "class": "window-line",
+  "kind": "guard",
+  "claim": "gated SETTLE settled=no without VOID TIER-SETTLE should read run shape (SPEC C-73 \"settled=no only beside VOID TIER-SETTLE\"; plan-FX4A TASK 2 text); HEAD ignores SETTLE and reads PASS",
+  "tags": [
+    "fx4",
+    "window-line"
+  ],
+  "known": "FX-4/M2:settle",
+  "known_got": "PASS",
+  "files": {
+    "gate": "gate.mjs",
+    "log": "log.txt"
+  },
+  "argv": [
+    "{gate}",
+    "--verdict-file",
+    "{log}"
+  ],
+  "expect": {
+    "verdict": "NO-VERDICT",
+    "text": {
+      "all": [
+        "VERDICT NO VERDICT (run shape)",
+        "SETTLE lane=null settled=no without VOID TIER-SETTLE (C-73)"
+      ]
+    },
+    "forbid": [
+      "VERDICT PASS",
+      "VERDICT FINDING"
+    ]
+  },
+  "known_text": {
+    "all": [
+      "VERDICT PASS gated=2/2 clean, every word as expected"
+    ],
+    "forbid": [
+      "shape=["
+    ]
+  }
+}

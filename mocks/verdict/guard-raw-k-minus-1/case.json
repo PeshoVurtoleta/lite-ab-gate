@@ -1,0 +1,33 @@
+{
+  "suite": "verdict",
+  "class": "grammar",
+  "kind": "guard",
+  "claim": "RAW B/A of K-1 = 10 values -> run shape (0003-dialect:18, C-28)",
+  "tags": [
+    "grammar",
+    "raw"
+  ],
+  "files": {
+    "gate": "gate.mjs",
+    "log": "log.txt"
+  },
+  "argv": [
+    "{gate}",
+    "--verdict-file",
+    "{log}"
+  ],
+  "expect": {
+    "verdict": "NO-VERDICT",
+    "text": {
+      "all": [
+        "VERDICT NO VERDICT (run shape)",
+        "RAW lane=null B/A holds 10 values (want K=11)"
+      ]
+    },
+    "forbid": [
+      "(gated lane not clean)",
+      "VERDICT PASS",
+      "VERDICT FINDING"
+    ]
+  }
+}

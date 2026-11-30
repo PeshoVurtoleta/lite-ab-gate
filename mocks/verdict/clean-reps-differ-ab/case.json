@@ -1,0 +1,32 @@
+{
+  "suite": "verdict",
+  "class": "reps-ab",
+  "kind": "same",
+  "claim": "reps A:32,B:4,AB:4 with ab=1.020, B/AB=0.981 (= B/A / ab) reading WITHIN like B/A, bop AB, RAW AB and WARM AB/A reads PASS (README:95)",
+  "tags": [
+    "judge",
+    "reps-ab",
+    "c-11"
+  ],
+  "files": {
+    "gate": "gate.mjs",
+    "log": "log.txt"
+  },
+  "argv": [
+    "{gate}",
+    "--verdict-file",
+    "{log}"
+  ],
+  "expect": {
+    "verdict": "PASS",
+    "text": "VERDICT PASS gated=2/2 clean, every word as expected",
+    "forbid": [
+      "shape=[",
+      "not-clean=[",
+      "wrong-gated=[",
+      "VERDICT FINDING",
+      "VERDICT NO VERDICT",
+      "REPS-DRIFT"
+    ]
+  }
+}

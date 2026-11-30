@@ -1,0 +1,33 @@
+{
+  "suite": "verdict",
+  "class": "header",
+  "kind": "guard",
+  "claim": "the gate declares K: 5, below the tool K = 11 (\"a gate may raise K ... never lower\", README:96): refused before the log is read -> STOP HARNESS (README:119)",
+  "tags": [
+    "spec",
+    "harness"
+  ],
+  "files": {
+    "gate": "gate.mjs",
+    "log": "log.txt"
+  },
+  "argv": [
+    "{gate}",
+    "--verdict-file",
+    "{log}"
+  ],
+  "expect": {
+    "verdict": "STOP",
+    "text": {
+      "all": [
+        "STOP HARNESS",
+        "K must be an integer in [11, 51]"
+      ]
+    },
+    "forbid": [
+      "VERDICT PASS",
+      "VERDICT FINDING",
+      "VERDICT-FILE"
+    ]
+  }
+}

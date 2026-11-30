@@ -1,0 +1,42 @@
+{
+  "suite": "verdict",
+  "class": "header",
+  "kind": "guard",
+  "claim": "HEADER spec keeps lane-file / lane-sha256 / transform= but drops the \"| tool <path> sha256 <8hex>\" tail: should read run shape (SPEC C-84 Q-FX4-TOOLSHA (a)); HEAD reads PASS",
+  "tags": [
+    "fx4",
+    "header"
+  ],
+  "known": "FX-4/M14:neon-7b",
+  "known_got": "PASS",
+  "files": {
+    "gate": "gate.mjs",
+    "log": "log.txt"
+  },
+  "argv": [
+    "{gate}",
+    "--verdict-file",
+    "{log}"
+  ],
+  "expect": {
+    "verdict": "NO-VERDICT",
+    "text": {
+      "all": [
+        "VERDICT NO VERDICT (run shape)",
+        "HEADER spec tool sha256 missing"
+      ]
+    },
+    "forbid": [
+      "VERDICT PASS",
+      "VERDICT FINDING"
+    ]
+  },
+  "known_text": {
+    "all": [
+      "VERDICT PASS gated=2/2 clean, every word as expected"
+    ],
+    "forbid": [
+      "shape=["
+    ]
+  }
+}

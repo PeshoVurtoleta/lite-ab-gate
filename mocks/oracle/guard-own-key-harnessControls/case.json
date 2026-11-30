@@ -1,0 +1,33 @@
+{
+  "suite": "oracle",
+  "class": "own-keys",
+  "kind": "guard",
+  "claim": "a harnessControls inherited through Object.prototype (would be a malformed value) is ignored: the optional key is read as an OWN key only (README:99); regression pin, passes on old and new code",
+  "tags": [
+    "own-keys",
+    "c-83"
+  ],
+  "argv": [
+    "{gate}",
+    "--oracle-only"
+  ],
+  "expect": {
+    "verdict": "CLEAN",
+    "text": {
+      "all": [
+        "ORACLE-ONLY ALL: lanes=1"
+      ]
+    },
+    "forbid": [
+      "STOP HARNESS:",
+      "STOP ANCHOR:",
+      "STOP ORACLE:",
+      "-> VOID on a gated lane",
+      "CRASH "
+    ]
+  },
+  "files": {
+    "gate": "gate.mjs",
+    "kernel": "kernel.js"
+  }
+}

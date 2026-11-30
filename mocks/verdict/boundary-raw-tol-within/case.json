@@ -1,0 +1,32 @@
+{
+  "suite": "verdict",
+  "class": "boundary",
+  "kind": "same",
+  "claim": "RAW B/A median 1.0014 under a printed B/A=1.001[0.996..1.005] (0.0004 off; q1 / q3 exact) reads PASS: HEAD does not re-derive, and FX-4 re-derives within 0.00055 (SPEC C-74)",
+  "tags": [
+    "boundary",
+    "raw",
+    "c-74"
+  ],
+  "files": {
+    "gate": "gate.mjs",
+    "log": "log.txt"
+  },
+  "argv": [
+    "{gate}",
+    "--verdict-file",
+    "{log}"
+  ],
+  "expect": {
+    "verdict": "PASS",
+    "text": "VERDICT PASS gated=2/2 clean, every word as expected",
+    "forbid": [
+      "shape=[",
+      "not-clean=[",
+      "wrong-gated=[",
+      "VERDICT FINDING",
+      "VERDICT NO VERDICT",
+      "but RAW"
+    ]
+  }
+}

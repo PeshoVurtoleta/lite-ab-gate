@@ -1,0 +1,34 @@
+{
+  "suite": "verdict",
+  "class": "precedence",
+  "kind": "same",
+  "claim": "a REPORTED lane VOID AA-DRIFT (aa=1.080, tail + VOID line) with both gated lanes clean reads PASS: only gated lanes decide (README:118, HEADER rule \"every gated lane\"); the REPORTED line labels it NOT-CLEAN",
+  "tags": [
+    "judge",
+    "reported",
+    "c-15"
+  ],
+  "files": {
+    "gate": "gate.mjs",
+    "log": "log.txt"
+  },
+  "argv": [
+    "{gate}",
+    "--verdict-file",
+    "{log}"
+  ],
+  "expect": {
+    "verdict": "PASS",
+    "text": [
+      "VERDICT PASS gated=2/2 clean, every word as expected",
+      "REPORTED (never read by the verdict) rep WITHIN 0.998[0.994..1.003] NOT-CLEAN VOID(AA-DRIFT)"
+    ],
+    "forbid": [
+      "shape=[",
+      "not-clean=[",
+      "wrong-gated=[",
+      "VERDICT FINDING",
+      "VERDICT NO VERDICT"
+    ]
+  }
+}

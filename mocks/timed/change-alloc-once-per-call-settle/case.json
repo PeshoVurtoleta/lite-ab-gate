@@ -1,0 +1,38 @@
+{
+  "suite": "timed",
+  "class": "v8-gc-alloc",
+  "kind": "change",
+  "claim": "a fixed allocation once per run() call cancels in allocBop (bN - b1, source ABGate.js allocBop) so B reads 0.0000 B/op, but the end-to-end settle passes still see the bytes: VOID TIER-SETTLE, NO VERDICT (MERGE M1 91, M32)",
+  "tags": [
+    "v8-gc",
+    "alloc-window",
+    "tier-settle",
+    "m32"
+  ],
+  "argv": [
+    "{gate}",
+    "--run",
+    "ALL"
+  ],
+  "expect": {
+    "verdict": "NO-VERDICT",
+    "text": {
+      "all": [
+        "VOID TIER-SETTLE lane=once:"
+      ],
+      "any": [
+        "bop=B:0.0000",
+        ",B:0.0000"
+      ]
+    },
+    "forbid": [
+      "VOID ALLOC lane=once:",
+      "VERDICT PASS",
+      "STOP HARNESS:"
+    ]
+  },
+  "files": {
+    "gate": "gate.mjs",
+    "kernel": "kernel.js"
+  }
+}

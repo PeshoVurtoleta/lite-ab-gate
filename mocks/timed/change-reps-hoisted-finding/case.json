@@ -1,0 +1,34 @@
+{
+  "suite": "timed",
+  "class": "regression",
+  "kind": "change",
+  "claim": "B hoists the reps loop and returns imul(acc, reps): the fold is right, the work is 1/reps of A, so the gated-WITHIN lane reads FASTER and is a FINDING (README:68 FASTER word); the oracle-only twin oracle/limit-reps-hoisted-fold reads CLEAN",
+  "tags": [
+    "regression",
+    "finding",
+    "reps-hoist"
+  ],
+  "argv": [
+    "{gate}",
+    "--run",
+    "ALL"
+  ],
+  "expect": {
+    "verdict": "FINDING",
+    "text": {
+      "all": [
+        "VERDICT FINDING",
+        "hoist FASTER"
+      ]
+    },
+    "forbid": [
+      "SLOWER",
+      "STOP HARNESS:",
+      "CRASH "
+    ]
+  },
+  "files": {
+    "gate": "gate.mjs",
+    "kernel": "kernel.js"
+  }
+}

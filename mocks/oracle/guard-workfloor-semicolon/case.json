@@ -1,0 +1,34 @@
+{
+  "suite": "oracle",
+  "class": "workfloor",
+  "kind": "guard",
+  "claim": "a workFloor reason holding \"; \" is STOP HARNESS pre-clock (README:108 charset; token wording source ABGate.js:672)",
+  "tags": [
+    "workfloor",
+    "c-83"
+  ],
+  "argv": [
+    "{gate}",
+    "--oracle-only"
+  ],
+  "expect": {
+    "verdict": "STOP",
+    "text": {
+      "all": [
+        "STOP HARNESS: spec:",
+        "reason \"LOW-WORK a; b\"",
+        "holds a control character"
+      ]
+    },
+    "forbid": [
+      "ORACLE-ONLY ALL:",
+      "STOP ORACLE:",
+      "STOP ANCHOR:",
+      "CRASH "
+    ]
+  },
+  "files": {
+    "gate": "gate.mjs",
+    "kernel": "kernel.js"
+  }
+}

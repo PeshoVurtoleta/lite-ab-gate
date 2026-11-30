@@ -1,0 +1,35 @@
+{
+  "suite": "verdict",
+  "class": "verdict-word",
+  "kind": "change",
+  "claim": "clean gated WITHIN lane reading SLOWER (B/A=1.200, q1 > 1) -> FINDING (README:68, README:121)",
+  "tags": [
+    "judge",
+    "finding"
+  ],
+  "files": {
+    "gate": "gate.mjs",
+    "log": "log.txt"
+  },
+  "argv": [
+    "{gate}",
+    "--verdict-file",
+    "{log}"
+  ],
+  "expect": {
+    "verdict": "FINDING",
+    "text": {
+      "all": [
+        "VERDICT FINDING wrong-gated=[null SLOWER 1.200[1.192..1.209] expected WITHIN]",
+        "gated-clean=2/2"
+      ]
+    },
+    "forbid": [
+      "shape=[",
+      "(run shape)",
+      "(gated lane not clean)",
+      "VERDICT PASS",
+      "VERDICT NO VERDICT"
+    ]
+  }
+}

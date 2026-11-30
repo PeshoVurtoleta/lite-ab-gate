@@ -1,0 +1,42 @@
+{
+  "suite": "verdict",
+  "class": "void-crosscheck",
+  "kind": "guard",
+  "claim": "REPORTED lane RESULT tail VOID=[LOW-WORK foo] with no VOID line should read run shape (C-83 Q-FX3-VOIDXCHK (a), plan-FX4A TASK 3 text); HEAD reads PASS",
+  "tags": [
+    "fx4",
+    "void-crosscheck"
+  ],
+  "known": "FX-4/C-83:neon-5c",
+  "known_got": "PASS",
+  "files": {
+    "gate": "gate.mjs",
+    "log": "log.txt"
+  },
+  "argv": [
+    "{gate}",
+    "--verdict-file",
+    "{log}"
+  ],
+  "expect": {
+    "verdict": "NO-VERDICT",
+    "text": {
+      "all": [
+        "VERDICT NO VERDICT (run shape)",
+        "RESULT lane=rep VOID tail [LOW-WORK foo] != its VOID lines [] (C-83"
+      ]
+    },
+    "forbid": [
+      "VERDICT PASS",
+      "VERDICT FINDING"
+    ]
+  },
+  "known_text": {
+    "all": [
+      "VERDICT PASS gated=2/2 clean, every word as expected"
+    ],
+    "forbid": [
+      "shape=["
+    ]
+  }
+}

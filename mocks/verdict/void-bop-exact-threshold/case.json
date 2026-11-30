@@ -1,0 +1,37 @@
+{
+  "suite": "verdict",
+  "class": "validity-gate",
+  "kind": "change",
+  "claim": "bop B:0.0157 (4-dp print, just over 1/64 = 0.015625) fails strict < 1/64: VOID ALLOC -> NO VERDICT (README:153, README:125). 0.0156 reads clean (boundary-bop-just-under); an exact 1/64 prints 0.0156 beside its VOID ALLOC",
+  "tags": [
+    "judge",
+    "alloc",
+    "boundary"
+  ],
+  "files": {
+    "gate": "gate.mjs",
+    "log": "log.txt"
+  },
+  "argv": [
+    "{gate}",
+    "--verdict-file",
+    "{log}"
+  ],
+  "expect": {
+    "verdict": "NO-VERDICT",
+    "text": {
+      "all": [
+        "VERDICT NO VERDICT (gated lane not clean) not-clean=[null",
+        "bop A:0.0000,B:0.0157,AA:0.0000,SLOW:0.0000 not A, B, AA, SLOW each < 1/64",
+        "gated-clean=1/2"
+      ]
+    },
+    "forbid": [
+      "shape=[",
+      "(run shape)",
+      "wrong-gated=[",
+      "VERDICT PASS",
+      "VERDICT FINDING"
+    ]
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "suite": "oracle",
+  "class": "anchor",
+  "kind": "guard",
+  "claim": "a declared live path that does not exist is STOP ANCHOR live-unreadable naming the declared path (source ABGate.js:178, C-21)",
+  "tags": [
+    "anchor",
+    "c-21"
+  ],
+  "argv": [
+    "{gate}",
+    "--oracle-only"
+  ],
+  "expect": {
+    "verdict": "STOP",
+    "text": {
+      "all": [
+        "STOP ANCHOR: live-unreadable missing-live.js",
+        "ENOENT"
+      ]
+    },
+    "forbid": [
+      "ORACLE-ONLY ALL:",
+      "STOP HARNESS:",
+      "STOP ORACLE:",
+      "CRASH "
+    ]
+  },
+  "files": {
+    "gate": "gate.mjs",
+    "kernel": "kernel.js"
+  }
+}

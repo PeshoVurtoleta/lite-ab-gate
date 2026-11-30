@@ -1,0 +1,34 @@
+{
+  "suite": "verdict",
+  "class": "grammar",
+  "kind": "guard",
+  "claim": "reps A:2^53 vs B:2^53+1 (equal as doubles, distinct as text) differ, so ab / B/AB / AB parts are required (C-47, FX-3 M10) -> run shape (README:95, 0003-dialect:24)",
+  "tags": [
+    "ieee754",
+    "fx3"
+  ],
+  "files": {
+    "gate": "gate.mjs",
+    "log": "log.txt"
+  },
+  "argv": [
+    "{gate}",
+    "--verdict-file",
+    "{log}"
+  ],
+  "expect": {
+    "verdict": "NO-VERDICT",
+    "text": {
+      "all": [
+        "VERDICT NO VERDICT (run shape)",
+        "reps A:9007199254740992,B:9007199254740993",
+        "C-47: reps differ"
+      ]
+    },
+    "forbid": [
+      "(gated lane not clean)",
+      "VERDICT PASS",
+      "VERDICT FINDING"
+    ]
+  }
+}

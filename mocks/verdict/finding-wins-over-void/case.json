@@ -1,0 +1,36 @@
+{
+  "suite": "verdict",
+  "class": "precedence",
+  "kind": "change",
+  "claim": "clean gated null reading SLOWER wins over VOID GC-WINDOW on gated double -> FINDING (README:123, C-15)",
+  "tags": [
+    "judge",
+    "precedence",
+    "c-15"
+  ],
+  "files": {
+    "gate": "gate.mjs",
+    "log": "log.txt"
+  },
+  "argv": [
+    "{gate}",
+    "--verdict-file",
+    "{log}"
+  ],
+  "expect": {
+    "verdict": "FINDING",
+    "text": {
+      "all": [
+        "VERDICT FINDING wrong-gated=[null SLOWER 1.200[1.192..1.209] expected WITHIN]",
+        "not-clean=[double VOID(GC-WINDOW) + VOID-line(GC-WINDOW)]",
+        "gated-clean=1/2"
+      ]
+    },
+    "forbid": [
+      "shape=[",
+      "(run shape)",
+      "VERDICT PASS",
+      "VERDICT NO VERDICT"
+    ]
+  }
+}

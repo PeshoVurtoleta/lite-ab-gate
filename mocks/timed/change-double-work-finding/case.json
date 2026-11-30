@@ -1,0 +1,32 @@
+{
+  "suite": "timed",
+  "class": "regression",
+  "kind": "change",
+  "claim": "a candidate doing twice the work, gated WITHIN, reads SLOWER outside the band: VERDICT FINDING (README:68 word band, exit 3)",
+  "tags": [
+    "v8-tf",
+    "regression",
+    "finding"
+  ],
+  "argv": [
+    "{gate}",
+    "--run",
+    "ALL"
+  ],
+  "expect": {
+    "verdict": "FINDING",
+    "text": {
+      "all": [
+        "VERDICT FINDING",
+        "double SLOWER"
+      ]
+    },
+    "forbid": [
+      "FASTER"
+    ]
+  },
+  "files": {
+    "gate": "gate.mjs",
+    "kernel": "kernel.js"
+  }
+}

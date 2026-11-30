@@ -1,0 +1,34 @@
+{
+  "suite": "oracle",
+  "class": "data-copy",
+  "kind": "guard",
+  "claim": "a plain object inside make().data is STOP HARNESS: data holds typed arrays and scalars only (ABGate.d.ts:33, README:97)",
+  "tags": [
+    "data",
+    "c-83"
+  ],
+  "argv": [
+    "{gate}",
+    "--oracle-only"
+  ],
+  "expect": {
+    "verdict": "STOP",
+    "text": {
+      "all": [
+        "STOP HARNESS:",
+        "data.o",
+        "only typed arrays and scalars"
+      ]
+    },
+    "forbid": [
+      "ORACLE-ONLY ALL:",
+      "STOP ORACLE:",
+      "STOP ANCHOR:",
+      "CRASH "
+    ]
+  },
+  "files": {
+    "gate": "gate.mjs",
+    "kernel": "kernel.js"
+  }
+}

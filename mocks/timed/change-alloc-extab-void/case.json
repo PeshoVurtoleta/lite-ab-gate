@@ -1,0 +1,34 @@
+{
+  "suite": "timed",
+  "class": "v8-gc-alloc",
+  "kind": "change",
+  "claim": "a 320 KB Float64Array parked every 2048 ops leaves allocBop without a valid window (external-memory pressure triggers a GC inside the window, so allocBop reads Infinity, source ABGate.js allocWindow/allocBop): VOID ALLOC, NO VERDICT; no host-dependent secondary VOID is pinned",
+  "tags": [
+    "v8-gc",
+    "arraybuffer",
+    "off-heap",
+    "alloc"
+  ],
+  "argv": [
+    "{gate}",
+    "--run",
+    "ALL"
+  ],
+  "expect": {
+    "verdict": "NO-VERDICT",
+    "text": {
+      "all": [
+        "VOID ALLOC lane=extab: ALLOC B"
+      ]
+    },
+    "forbid": [
+      "VERDICT PASS",
+      "STOP HARNESS:",
+      "CRASH "
+    ]
+  },
+  "files": {
+    "gate": "gate.mjs",
+    "kernel": "kernel.js"
+  }
+}

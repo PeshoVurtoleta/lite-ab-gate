@@ -1,0 +1,46 @@
+{
+  "suite": "verdict",
+  "class": "header",
+  "kind": "guard",
+  "claim": "HEADER GATED null=SLOWER double=SLOWER while the gate says null=WITHIN: should read run shape (SPEC C-75 \"HEADER GATED map equals the judging spec\"; plan-FX4B TASK 2 text `HEADER GATED <got> (want <want>, C-75)`, want holds null=WITHIN); HEAD reads PASS",
+  "tags": [
+    "fx4",
+    "header"
+  ],
+  "known": "FX-4/M13:gated",
+  "known_got": "PASS",
+  "files": {
+    "gate": "gate.mjs",
+    "log": "log.txt"
+  },
+  "argv": [
+    "{gate}",
+    "--verdict-file",
+    "{log}"
+  ],
+  "expect": {
+    "verdict": "NO-VERDICT",
+    "text": {
+      "all": [
+        "VERDICT NO VERDICT (run shape)",
+        "HEADER GATED ",
+        ", C-75)",
+        "null=WITHIN"
+      ]
+    },
+    "forbid": [
+      "VERDICT PASS",
+      "VERDICT FINDING",
+      "HEADER GATED lines (want 1",
+      "HEADER GATED line unparsed"
+    ]
+  },
+  "known_text": {
+    "all": [
+      "VERDICT PASS gated=2/2 clean, every word as expected"
+    ],
+    "forbid": [
+      "shape=["
+    ]
+  }
+}

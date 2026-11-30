@@ -1,0 +1,33 @@
+{
+  "suite": "verdict",
+  "class": "validity-gate",
+  "kind": "change",
+  "claim": "gated lane VOID NAN B as the producer prints it (B, B/A, B-A NaN[NaN..NaN], word=NONE, one RAW B/A value NaN) -> NO VERDICT (README:125, README:120); HEAD reads it as run shape because RAW must be finite (0003-dialect:18 C-28 / C-34)",
+  "tags": [
+    "judge",
+    "nan"
+  ],
+  "files": {
+    "gate": "gate.mjs",
+    "log": "log.txt"
+  },
+  "argv": [
+    "{gate}",
+    "--verdict-file",
+    "{log}"
+  ],
+  "expect": {
+    "verdict": "NO-VERDICT",
+    "text": {
+      "all": [
+        "VERDICT NO VERDICT",
+        "RAW lane=null B/A value \"NaN\" not a finite number"
+      ]
+    },
+    "forbid": [
+      "VERDICT PASS",
+      "VERDICT FINDING",
+      "wrong-gated=["
+    ]
+  }
+}

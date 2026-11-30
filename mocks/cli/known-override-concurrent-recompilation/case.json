@@ -1,0 +1,50 @@
+{
+  "suite": "cli",
+  "mode": "oracle",
+  "class": "cli-parse",
+  "kind": "guard",
+  "claim": "a trailing --concurrent-recompilation after the six required flags (undoing --no-concurrent-recompilation) should be STOP FLAGS; HEAD accepts it (MERGE M19, SPEC C-78 STOP FLAGS on a conflicting required-family flag; FX-6)",
+  "tags": [
+    "flags",
+    "fx6"
+  ],
+  "known": "FX-6/M19-flag-conflict",
+  "known_got": "CLEAN",
+  "known_text": {
+    "all": [
+      "ORACLE-ONLY ALL:"
+    ],
+    "forbid": [
+      "STOP CLI:",
+      "STOP FLAGS:"
+    ]
+  },
+  "node_flags": [
+    "@REQUIRED_FLAGS",
+    "--concurrent-recompilation"
+  ],
+  "argv": [
+    "{gate}",
+    "--oracle-only"
+  ],
+  "expect": {
+    "verdict": "STOP",
+    "text": {
+      "all": [
+        "STOP FLAGS:",
+        "--concurrent-recompilation"
+      ],
+      "forbid": [
+        "STOP FLAGS: needs "
+      ]
+    },
+    "forbid": [
+      "STOP CLI:",
+      "CRASH "
+    ]
+  },
+  "files": {
+    "gate": "gate.mjs",
+    "kernel": "kernel.js"
+  }
+}

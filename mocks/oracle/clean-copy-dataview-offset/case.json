@@ -1,0 +1,34 @@
+{
+  "suite": "oracle",
+  "class": "typed-array-isolation",
+  "kind": "same",
+  "claim": "a DataView with a non-zero byteOffset in data is copied into a new DataView over a fresh copy of its bytes and the oracle passes (README:97 C-83 copy rules)",
+  "tags": [
+    "dataview",
+    "copy",
+    "c-83"
+  ],
+  "argv": [
+    "{gate}",
+    "--oracle-only"
+  ],
+  "expect": {
+    "verdict": "CLEAN",
+    "text": {
+      "all": [
+        "ORACLE-ONLY ALL: lanes=1"
+      ]
+    },
+    "forbid": [
+      "STOP HARNESS:",
+      "STOP ANCHOR:",
+      "STOP ORACLE:",
+      "-> VOID on a gated lane",
+      "CRASH "
+    ]
+  },
+  "files": {
+    "gate": "gate.mjs",
+    "kernel": "kernel.js"
+  }
+}

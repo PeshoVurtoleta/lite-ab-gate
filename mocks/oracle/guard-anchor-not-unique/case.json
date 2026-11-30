@@ -1,0 +1,34 @@
+{
+  "suite": "oracle",
+  "class": "anchor",
+  "kind": "guard",
+  "claim": "an anchor text that occurs twice in the source is STOP ANCHOR \"not unique\" (README:92 anchor is unique text)",
+  "tags": [
+    "anchor",
+    "unique"
+  ],
+  "argv": [
+    "{gate}",
+    "--oracle-only"
+  ],
+  "expect": {
+    "verdict": "STOP",
+    "text": {
+      "all": [
+        "STOP ANCHOR:",
+        "sumMix(x, op, out) {",
+        "not unique"
+      ]
+    },
+    "forbid": [
+      "ORACLE-ONLY ALL:",
+      "STOP HARNESS:",
+      "STOP ORACLE:",
+      "CRASH "
+    ]
+  },
+  "files": {
+    "gate": "gate.mjs",
+    "kernel": "kernel.js"
+  }
+}

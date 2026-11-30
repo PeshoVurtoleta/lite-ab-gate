@@ -42,6 +42,7 @@
     "parity:r1": "node --expose-gc --allow-natives-syntax --no-concurrent-recompilation --min-semi-space-size=4 --max-semi-space-size=4 --single-threaded-gc test/parity-r1.mjs",
     "reproof": "node bench/reproof.mjs",
     "selftest:timed": "node test/selftest.timed.mjs",
+    "mocks": "node mocks/run.mjs",
     "verify": "npm test && npm run torture",
     "prepublishOnly": "npm test"
   },
