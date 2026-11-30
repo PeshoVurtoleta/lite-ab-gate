@@ -22,12 +22,13 @@ const sha256 = (b) => createHash('sha256').update(b).digest('hex');
 const escRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 // ---------------------------------------------------------------- constants
-const MANIFEST = [   // C-29 test floor: the test/*.test.mjs files that exist at U10a (14) + this one
+const MANIFEST = [   // C-29 test floor: every test/*.test.mjs in HEAD (U10a 14 + docs.test, FX-1 +3, FILLMAN +5, FX-4A +2 = 25)
     'docs.template.test.mjs', 'hotbody.parity.test.mjs', 'import.test.mjs', 'judge.extra.test.mjs', 'judge.rows.test.mjs',
     'mutants.test.mjs', 'parity.abgate.test.mjs', 'parity.proto.test.mjs', 'reproof.judge.test.mjs', 'selftest.untimed.test.mjs',
     'settle.test.mjs', 'spec.test.mjs', 'types.exports.test.mjs', 'workfloor.test.mjs', 'docs.test.mjs',
     'reproof.cold.test.mjs', 'teeth.test.mjs', 'reproof.record.test.mjs',   // FX-1: added (reproof.cold was missing from the floor)
     'judge.fx3.test.mjs', 'judge.fx3.retention.test.mjs', 'producer.contract.test.mjs', 'judge.fx4.todo.test.mjs', 'mocks-runner.test.mjs',   // FILLMAN burst 22: FX-2 / FX-3 / mocks files missing from the floor
+    'judge.fx4.test.mjs', 'judge.fx4.retention.test.mjs',   // FX-4A burst 23
 ];
 const BANNED_NUMBERS = ['44.36', '5661', '1.81', '1.19', '0.0028'];   // D10 (plus the literal '63 / 63')
 const PRE_REG = ['0.98', '1.02', '0.95', '1.05', '1.04'];   // C-36 pre-registered decimals: the only ones a PENDING text may hold

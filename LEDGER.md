@@ -583,7 +583,7 @@ LitePerfGate path (`LitePerfGate/.handoff/research/timing-ab/<same relative path
 - **Reopens with:** a calibration or counted hold whose PROV busy list holds a PIDS pid after a settled COLD line; a
   non-macOS host whose ps pcpu is not a decayed average. Must clear both reproof test files.
 
-### B19. FX-4A: the judge trusted the SETTLE line's own settled= word, so three SETTLE lines the producer cannot print read PASS *(FOUND 2026-11-30 burst 21, FX-4A review r1 DESIGN; RULED Q-FX4-SETTLEOK (a) + Q-FX4-STRAY (a), SPEC C-84 / A45; retry r2 burst 22 REJECTED (gate teeth: 1 LITERAL + 1 DESIGN), RULED Q-FX4-CTLSTRAY (a) + Q-FX4-WSHEAD (a), A46, parked .handoff/rejected/FX4A; status: OPEN, fix parked)*
+### B19. FX-4A: the judge trusted the SETTLE line's own settled= word, so three SETTLE lines the producer cannot print read PASS *(FOUND 2026-11-30 burst 21, FX-4A review r1 DESIGN; RULED Q-FX4-SETTLEOK (a) + Q-FX4-STRAY (a), SPEC C-84 / A45; retry r2 burst 22 REJECTED (gate teeth: 1 LITERAL + 1 DESIGN), RULED Q-FX4-CTLSTRAY (a) + Q-FX4-WSHEAD (a), A46, parked .handoff/rejected/FX4A; status: FIXED in the tree 2026-11-30 burst 23 (retry 2 APPROVED, ABGate.js e3988a7e; mutants fx4a-judge 41), commit pending)*
 - **What happened:** FX-4A B1 (ABGate.js 3e09ff14) parsed `SETTLE lane=<id> passes=<n> pass-bytes=<v,..> settled=yes|no`
   and accepted any settled= word whose field grammar parsed: `passes=1 pass-bytes=500 settled=yes`, `passes=2
   pass-bytes=0,0 settled=yes` and `passes=4 pass-bytes=1,1,1,0 settled=yes` read PASS; plus passes was unbounded and a
@@ -592,16 +592,23 @@ LitePerfGate path (`LitePerfGate/.handoff/research/timing-ab/<same relative path
   WINDOW lines are run shape. Retry r2 review: REJECTED, one LITERAL (no row kills the `(?: |$)` separator after
   lane=<id>: a lane whose only SETTLE / WINDOW line has a TAB after its id would read PASS under that mutant) and one
   DESIGN (the `CONTROL foo` other-line comparator had no killing row; ruled Q-FX4-CTLSTRAY (a), A46: refuse it, pin
-  it with rows on both sides).
+  it with rows on both sides). Retry 2 (tests only, engine unchanged) added the 2 TAB-after-lane=<id> STRAY rows,
+  `CONTROL foo` -> 2 and its `CONTROL<TAB>foo` -> 0 control; every new non-control row is red on e1bfb474, the mutants
+  dropping `(?: |$)` and `|| ctl.length !== ctlOk` are each killed by their rows only; review retry 2 APPROVED.
+  B2 (the fx4a-judge mutant group) review r1 REJECTED 9 LITERAL: anchor drops in SETTLE_RE / WINDOW_RE / CONTROL_RE /
+  FROZEN_RE, the TIER-SETTLE kind test and a kind-only VOIDXCHK compare each survived (6 anchor drops the full suite
+  minus mutants.test, 915 tests; the FROZEN_RE live-tail drop and the other 2 the judge.fx4 file, where they read PASS);
+  9 FX4A-G rows + 9 mutants added and X4i split into X4i1 / X4i2 (31 -> 41, tests only), r2 APPROVED.
 - **Root cause:** the judge checked a self-describing line's grammar, not its self-consistency against the producer's own
   rule (tierSettle ABGate.js:788-793, SETTLE print :895): a word the line states about its own numbers is a claim, and law
   4 says the expected value never comes from the thing it checks. The second round is law 8 per comparator again (D4):
   each new regex part needs its own killing row.
-- **Evidence:** .handoff/HISTORY.md burst 21 + burst 22; .handoff/fx4/ (r1) and .handoff/fx4/r2/ (census, mocks, review
-  probe); SPEC A45, A46.
+- **Evidence:** .handoff/HISTORY.md burst 21 + burst 22 + burst 23; .handoff/fx4/ (r1) and .handoff/fx4/r2/ (census, mocks,
+  review probe); .handoff/fx4/rt2/ and .handoff/fx4/b2/ (burst 23 reviews); SPEC A45, A46.
 - **Law:** none new (laws 4 and 8; C-75 self-consistency).
-- **Gate:** test/judge.fx4.test.mjs rows A-F (parked with the diff; 20 of 26 red on e1bfb474, the 6 controls green; 12
-  red on 3e09ff14); mutants group fx4a-judge (plan-FX4A-v1 TASK 6, not built yet).
+- **Gate:** test/judge.fx4.test.mjs 85 rows (3 builder controls, A1 40, A2 2, FX-4A retry sections A-G 40) +
+  test/judge.fx4.retention.test.mjs; mutants group fx4a-judge (41, all killed; declared text-only / equivalent skips
+  listed in test/mutants.json note).
 - **Reopens with:** a producer SETTLE / WINDOW / CONTROL line whose words the judge accepts without re-deriving them from
   the line's own numbers.
 
