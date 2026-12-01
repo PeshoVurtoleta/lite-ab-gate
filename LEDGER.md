@@ -734,6 +734,15 @@ LitePerfGate path (`LitePerfGate/.handoff/research/timing-ab/<same relative path
 - **Gate:** test/fx7.g1.test.mjs (source text + lines.json / surface.mjs row 4) with mutants MW1-MW3 (fx7-g1); the timed row is re-proved by test/selftest.timed.mjs under quiet-lock run --strict.
 - **Reopens with:** an un-injected round 0 >= 1.50, an injected round 0 below it, or a counted AA of a real warm-skew child above AA_HI on a build the gate ships.
 
+### B26. armNatives rebuilt its probes from identical source on every call; node 24 (V8 13.6) shares feedback between same-source closures, so by about the 5th arm in one process pMg carried TurboFan: a false STOP CLASSIFIER *(FOUND 2026-12-01 burst 34, FX-TF B2 review (node 24 workfloor R1); FIXED burst 35 (FX-TF B1b, ABGate.js dd97de33; review APPROVED (its C3 re-check of dd97de33 read IDENTICAL in burst 35, LEDGER C6) .handoff/evidence/fxtf/REVIEW-b1b-r1.md + REVIEW-b2b-r1.md))*
+- **What happened:** with Maglev on, armNatives forces a Maglev probe (pMg) and STOPs CLASSIFIER `Maglev probe carries TF_BIT` if it reads TurboFan. In one process, re-arming repeatedly on node 24 read 49 on arms 1-3, 305 (no TF_BIT) on arm 4, 81 from arm 5 (test/workfloor.test.mjs R1 on node 24 read `STOP CLASSIFIER: Maglev probe carries TF_BIT (status 81)` in .handoff/evidence/fxtf/b2/node24-workfloor.log). Probe in .handoff/evidence/fxtf/b2/mgprobe.log: node v24.22.3 same-source status 49,49,49,305,81,81,81,81,81,81,81,81; with ' // fact ' + i appended (unique source) 49 x12; node v26.8.2 25 x12 either way (same-source feedback is not shared on V8 14.6).
+- **Root cause:** the plan (RISK 5) and the code comment both stated "a fresh probe", but "fresh" was implemented as a fresh function object, not fresh source text; V8 13.6 keys feedback on source text, so identical text shared it. No row ran more than one arm on a sharing V8.
+- **Fix:** pTf, pIn and pMg are each built from `'// ab-gate native-probe #' + (NONCE++) + '\n' + <same body>`; bodies byte-identical.
+- **Evidence:** .handoff/evidence/fxtf/b2/mgprobe.log, .handoff/evidence/fxtf/b2/node24-workfloor.log; fix and gates: REVIEW-b1b-r1.md, REVIEW-b2b-r1.md; the full suite with the fix: .handoff/evidence/fxtf/b2b/test-node26.log (node v26.8.2, 1 run: 1536 tests, 1535 pass, 0 fail, 1 named skip).
+- **Law:** 4 (gate the property that makes the thing fresh, source identity, on a V8-independent row).
+- **Gate:** test/fxtf.nonce.test.mjs A9 (12 re-arms in one child: 0 STOP; must-fail control = the old same-source pMg line), test/fxtf.maglev.test.mjs A10 (distinct probe sources), test/torture.mjs T-TF (distinct probe sources === tracked), mutant `mgNonce` (group fx-tf-maglev). The A9 (b) control is a named NO VERDICT where sharing is false (node 26).
+- **Reopens with:** a V8 that caches feedback by something other than source text (then a distinct source no longer makes a probe fresh).
+
 ## C. Measurements (this package's own runs on ABGate.js)
 
 Placement: the U9D numbers below were measured on ABGate.js d4991c39 (frozen copy of HEAD 224bf19), so they are section C,
@@ -859,6 +868,15 @@ not X.
 - **Gate:** .handoff/research/fx5a-a7/a7diag.mjs (A7DIAG_RULE=settle-alloc) and test/fx5-realm.timed.mjs (in the tree; not run since burst 27 (last run on 74c91a33): PENDING).
 - **Reopens with:** a real per-op box whose TIER-SETTLE pass-bytes are not all > 0.
 
+### C6. FX-TF timedRounds re-checks: compiled code identical to frozen 7b741a68 after the 3 C3 normalizations (0d, B1 and B1b) *(MEASURED 2026-12-01 burst 33 (0d, B1) and burst 35 (B1b); code comparison, REPORTED, not a timing claim; scope one host)*
+- **What happened:** the FX-TF kill rule (plan-FXTF-v1 RISK 2) STOPs the batch on any timedRounds code difference. Two re-runs of the C3 method (LEDGER C3: 3 runs per build, compared to frozen run 1): 0d, frozen 7b741a68 vs 028d1a58 (frozen + tfBitFor + TF_BIT initializer + IDENT consts), and B1, frozen vs the b1 build 2f961fb7. Both read VERDICT IDENTICAL, 6 of 6 runs vs frozen run 1 after the 3 C3 normalizations: TURBOFAN_JS, 1 compile, 0 deopt lines, Instructions size 2772, Inlined functions 4 (now, wrappedFn), the inlining trace (307 lines) and the disassembly identical. ModuleContext slot of the module binding: 207 -> 207 (0d, the slot did not move), 207 -> 210 (B1).
+- **Root cause:** n/a (a check). The compare.log notes the 0d slot did not move where LEDGER C3 had expected a shift; the cause of the B1 move (207 -> 210) was not diagnosed here.
+- **Evidence:** 0d: .handoff/evidence/fxtf/c3/prov.log and compare.log (quiet-lock run, not --strict, host QUIET at lock, load1 1.16 at start 02:16:33 UTC, 1.32 at end 02:23:35 UTC, baseline 1.34, 12 cores, no busy node; darwin arm64, node v26.8.2, V8 14.6.202.34-node.28). B1: .handoff/evidence/fxtf/b1/c3/prov.log and compare.log (quiet-lock run, host PRELIMINARY at lock: load1 6.41 at start 02:45:53 UTC, 1.50 at end 02:49:28 UTC, one node pid 1976 at 6.1% at start; same node / V8; the comparison is of code, not time, so the load does not enter it). 2026-12-01.
+- **B1b (dd97de33):** VERDICT IDENTICAL, 6 of 6 runs vs frozen run 1, same metrics as B1 (ModuleContext slot 210, as B1). Evidence: .handoff/evidence/fxtf/b1b/c3/prov.log and compare.log (quiet-lock run, not --strict; host QUIET by prov.log (load1 1.42 < baseline + 1, no node >= 10%), lock line not logged; load1 1.42 at start 07:29:29 UTC, 1.44 at end 07:33:03 UTC, baseline 1.34, one node pid 18267 at 2.8% at start; same node / V8). 2026-12-01 burst 35.
+- **Law:** none new (law 3).
+- **Gate:** none (diagnosis); test/hotbody.parity.test.mjs pins the hot-body slices.
+- **Reopens with:** a timedRounds source change, a different V8, or a later build's C3 re-check reading any difference.
+
 ## D. Process lessons
 
 ### D1. A6 "no row changes" was asserted without grepping the oracle's API test *(FOUND 2026-11-25, U5 pre-coder / review r1; CORRECTED in SPEC A6; process)*
@@ -937,7 +955,7 @@ not X.
 - **Gate:** test/producer.fx5.test.mjs A60 rq-wrong / rq-ok rows (data test/fixtures/fx5/rq-wrong.gate.mjs:37, rq-ok.gate.mjs:30) + mutants.json group fx5-producer; committed 962c682 (FX-5A, APPROVED r5).
 - **Reopens with:** a new realm / copy path whose data keys are not value-diverse (full mantissa, case, padding, non-Latin1), or a lossy-copy mutant that survives rq.
 
-### D10. A control's teeth were assumed from node 24 / 26: on node 22 Maglev is off by default, so the forced-Maglev probe of Q-S4-TFBIT (a) cannot fail there *(FOUND 2026-12-01 burst 30, A63 reviewer; recorded burst 31 2026-12-01; process; status: OPEN until the FX-TF planner settles it)*
+### D10. A control's teeth were assumed from node 24 / 26: on node 22 Maglev is off by default, so the forced-Maglev probe of Q-S4-TFBIT (a) cannot fail there *(FOUND 2026-12-01 burst 30, A63 reviewer; recorded burst 31 2026-12-01; process; status: CLOSED 2026-12-01 burst 33 (FX-TF B0 0c facts; shipped in FX-TF B1 / B1b))*
 - **What happened:** the A63 reviewer probed untimed (a standalone function, local binaries node 22.23.5 and 24.22.3 under ~/.cache/lite-ab-gate-node/; no run log was kept, the numbers are the reviewer's hand-back). On node 22.23.5 Maglev is off by default: `%OptimizeMaglevOnNextCall` prints "Maglev is not enabled." and the status probe stays 0x81 (interpreted). On node 24.22.3 the probe reaches Maglev (0x31). So the C-89 check "a forced-Maglev probe must NOT carry TF_BIT" cannot fail on default node 22: it passes whatever bit was chosen. SPEC C-89 records this as the FX-TF planner RISK.
 - **Unverified:** whether the "Maglev is not enabled." message goes to stdout (it would then land in the captured child output and could break HEADER parsing on node 22) or to stderr.
 - **Root cause:** the probe's teeth were assumed from node 24 / 26 behaviour, where Maglev is on by default.
@@ -945,3 +963,21 @@ not X.
 - **Law:** law 4 (a control that cannot fail is not a control).
 - **Gate:** none yet (FX-TF is not written; C-89 must-fail rows: forcing 1 << 6 on 26 STOPs, forcing 1 << 5 on 22 / 24 STOPs); the node 22 teeth are owed by the FX-TF planner (e.g. a node 22 --maglev row, or a Q-id).
 - **Reopens with:** a node 22 build or flag set under which `%OptimizeMaglevOnNextCall` reaches Maglev by default, or the FX-TF probe landing with a row that fails when the probe is interpreted.
+
+- **Closed (burst 33, FX-TF B0 TASK 0c; the original text above is kept):** node 22.23.5 is built with `v8_enable_maglev=0` (process.config.variables; node 24.22.3 and 26.8.2 read 1), so `--maglev` is accepted but `%IsMaglevEnabled()` stays false and the forced probe stays interpreted (status 0x81) under every flag set tried; the Unverified question is answered: "Maglev is not enabled." goes to STDOUT. So the A63 premise (a "--maglev row on node 22" would give the probe teeth) was untested and false: no flag set makes Maglev exist on that build (Q-TF-MAGLEV22B, SPEC A69; folded into this close, no separate entry). The shipped fix: the tool asks `%IsMaglevEnabled()` first and never calls V8's Maglev hook when Maglev is disabled (C-92 (1) / A69), so the message cannot reach the captured output; the node 22 teeth are the TF_BIT self-check (pTf / pIn) and the A2 rows, and the Maglev-probe rows run only where `%IsMaglevEnabled()` reads true (named skips elsewhere). Evidence: .handoff/evidence/fxtf/v8-status.log. Gate: test/fxtf.test.mjs, test/fxtf.maglev.test.mjs; mutants group fx-tf / fx-tf-maglev. Only node 22.23.5 was measured; other node 22 builds may ship Maglev on (reported: 22.0.0-22.8.x, disabled in 22.9.0 by nodejs #54384; not run here), and there `%IsMaglevEnabled()` true sends them down the 24 / 26 branch. Reopens with: a node 22 build with Maglev compiled in.
+
+### D11. The fxtf throw half was untested: a THROWING `%IsMaglevEnabled` read could be taken as "Maglev off" and the Maglev probe skipped silently *(FOUND 2026-12-01 burst 33, FX-TF B1 + B3 review r1 (REJECTED, 1 LITERAL, test-only); fixed by the row below and mutant throwFalse; process)*
+- **What happened:** the C-92 (1) read of `%IsMaglevEnabled()` has two failure halves (a non-boolean value, a throw). The rows reached only the first. The reviewer's mutant `catch { mgOn = false; }` (a missing or renamed intrinsic read as "Maglev off") survived fxtf and fxtf.maglev on node 26 and 22: a fail-open (the probe skipped, no STOP).
+- **Root cause:** the plan's mutant list named the value half; the try / catch half had no row.
+- **Evidence:** .handoff/evidence/fxtf/REVIEW-b1b3-r1.md.
+- **Law:** law 4.
+- **Gate:** a toolCopy row (the single `%IsMaglevEnabled()` read renamed to a nonexistent intrinsic) in test/fxtf.test.mjs expecting exactly `STOP CLASSIFIER: IsMaglevEnabled unavailable`, no skip on any leg; mutant `throwFalse` (group fx-tf).
+- **Reopens with:** a new read of a V8 intrinsic in armNatives; each read needs a row per failure half.
+
+### D12. The skip predicate frozenTfSkipWhy was only half tested: 5 of its 6 clauses could be dropped with every A8 row still green *(FOUND 2026-12-01 burst 34, FX-TF B2 review r1 (REJECTED, 2 LITERAL, test-only); fixed in r2 (review r2 verified 7 of 7 drop mutants caught, clean 11 / 11); process)*
+- **What happened:** producer.fx5's frozen-control rows skip by name where the frozen build cannot arm (frozenTfSkipWhy). Its table (FTS_ROWS, 4 rows) exercised two clauses alone; dropping the `(f.tf & 0x20) !== 0` half, the `(f.tf & 0x40) === 0` half, the frozen-text TF_BIT count, the stop-line count or the integer check left every row green: fail-open drops in a skip rule (a skip that fires too often hides a red row).
+- **Root cause:** a skip predicate with 6 conjoined clauses was given rows that each fail 2 clauses at once (row 2: tf 0x29 fails both bit halves).
+- **Evidence:** .handoff/evidence/fxtf/REVIEW-b2-r1.md, REVIEW-b2-r2.md.
+- **Law:** law 4.
+- **Gate:** test/producer.fx5.test.mjs A8: FTS_ROWS gets a frozenText column and 7 rows expecting null (tf 0x69, tf 0x11, an extra STOP ANCHOR line, f = null, tf = '81', a frozen text with 0 TF_BIT matches, one with 2): 11 rows.
+- **Reopens with:** a new clause in frozenTfSkipWhy (each clause needs a row that fails it alone).

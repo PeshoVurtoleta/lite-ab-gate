@@ -4,8 +4,11 @@
 
 [![npm version](https://img.shields.io/npm/v/@zakkster/lite-ab-gate.svg?style=for-the-badge&color=latest)](https://www.npmjs.com/package/@zakkster/lite-ab-gate)
 [![sponsor](https://img.shields.io/badge/sponsor-PeshoVurtoleta-ea4aaa.svg?logo=github)](https://github.com/sponsors/PeshoVurtoleta)
+[![npm unpacked size](https://img.shields.io/npm/unpacked-size/@zakkster/lite-ab-gate?style=for-the-badge)](https://www.npmjs.com/package/@zakkster/lite-ab-gate?activeTab=code)
 ![Zero-GC](https://img.shields.io/badge/Zero--GC-Engine-00C853?style=for-the-badge&logo=leaf&logoColor=white)
 [![npm downloads](https://img.shields.io/npm/dm/@zakkster/lite-ab-gate?style=for-the-badge&color=blue)](https://www.npmjs.com/package/@zakkster/lite-ab-gate)
+[![npm total downloads](https://img.shields.io/npm/dt/@zakkster/lite-ab-gate?style=for-the-badge&color=blue)](https://www.npmjs.com/package/@zakkster/lite-ab-gate)
+[![node](https://img.shields.io/node/v/@zakkster/lite-ab-gate?style=for-the-badge)](./package.json)
 ![TypeScript](https://img.shields.io/badge/TypeScript-Types-informational)
 ![Dependencies](https://img.shields.io/badge/dependencies-0-brightgreen)
 [![license](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](./LICENSE.txt)
@@ -18,7 +21,7 @@ Every `@zakkster` kernel claims "zero allocation" and "not slower than before". 
 npm install --save-dev @zakkster/lite-ab-gate
 ```
 
-Zero runtime dependencies. Node >= 22 (the zero-tool-bytes claim below is scoped to node >= 26).
+Zero runtime dependencies. Node >= 22 (the zero-tool-bytes claim and every timed claim below are scoped to node >= 26; `npm test` runs green on node 22 / 24 / 26).
 
 ```js
 // bench/ab.gate.mjs -- the default export is the gate spec (see examples/ab.gate.mjs for a complete file)
@@ -123,6 +126,8 @@ Per lane, one word: FASTER, SLOWER, WITHIN, or VOID with a marker. Per run, one 
 A FINDING wins over a VOID in a complete run. A NO VERDICT run may be re-dispatched once (C-7); a FINDING is never re-run to get the word back. There is no in-job re-run: no code path, flag, option or doc re-runs a VOID lane inside a run.
 
 VOID kinds a lane can print: SLOW-DEAD (the spin control reads no slower), AA-DRIFT (the A/A twin left its band), REPS-DRIFT (B/AB and B/A disagree), NOT-TF (a timed function was not in TurboFan), ALLOC (a column allocates at or above the bytes-per-op limit), GC-WINDOW (a GC disturbed the window), NAN (a non-finite median), TIER-SETTLE (no settle pass read exactly 0 bytes; the lane's single window still runs and nothing is re-run), plus the lane's own `workFloor` reason.
+
+STOP CLASSIFIER texts `armNatives` can print before any lane (FX-TF, C-89 / C-90 / C-92): `TF_BIT: v8 version <json> unparsable (C-89)`, `TF_BIT self-check failed`, `IsMaglevEnabled unavailable`, `Maglev probe carries TF_BIT (status <n>)`, `Maglev probe not Maglevved (status <n>)`, and `node:v8 GCProfiler / getHeapSpaceStatistics swapped (<where>)` (printed by armNatives as `(armNatives)` and after a lane's B/op loop as `(lane <id> after B/op)`). The TurboFan status bit is picked by V8 version: `1 << 6` below V8 14.1, `1 << 5` from 14.1. The tool asks `%IsMaglevEnabled()` before it forces a Maglev probe; node 22.23.5 (measured: `v8_enable_maglev=0`) ships without Maglev, so there the Maglev probe is skipped and its two texts never print; on any build where `%IsMaglevEnabled()` is true the probe runs as on 24 / 26.
 
 ## API reference
 
@@ -258,7 +263,7 @@ npm run torture     # zero tool bytes in the window + retention; node >= 26 only
 npm run verify      # npm test && npm run torture
 ```
 
-REPORTED: 632 tests at 4ef420d (node v26.8.2), + docs.test.
+REPORTED: `npm test` on ABGate.js dd97de33, node v26.8.2, 1 run (log .handoff/evidence/fxtf/b2b/test-node26.log, docs.test included): 1536 tests, 1535 pass, 0 fail, 1 named skip (the fxtf.nonce A9 (b) control, a NO VERDICT on V8 14.6). The same tree on node v22.23.5 reads 1482 tests, 1454 pass, 0 fail, 28 skipped; on node v24.22.3 1485 tests, 1465 pass, 0 fail, 20 skipped (b2b/test-node22.log, test-node24.log). `npm test` is green on node 22 / 24 / 26.
 
 The selftest injection table holds markers: 14 (10 timed). Every marker is an anchored regular expression over the one line the tool prints for that failure, so it matches only its own message, and a real child line that matches two markers fails the selftest (C-21, C-37). Captured real timed-child lines are an `npm test` fixture, and `npm test` goes red when the marker surface changes (C-38).
 The `warm-skew` injection row requires round 0 AA/A >= 1.50 (1 + 2 x (SLOW_MED - 1)) and every counted AA round <= AA_HI.
@@ -270,7 +275,7 @@ node ~/.claude/hooks/quiet-lock.mjs run --strict "lite-ab-gate selftest:timed" -
 node ~/.claude/hooks/quiet-lock.mjs run --strict "lite-ab-gate reproof" -- npm run reproof -- --hold <n> --tool <path> --tool-sha <64 hex> --out <dir>
 ```
 
-`selftest:timed` runs the timed `--selftest` children and re-checks the marker gate on real lines. `reproof` is the C-23 re-proof harness behind the re-proof line above; it takes its own arguments (`--hold <n> --tool <path> --tool-sha <64 hex> --out <dir>`, one hold per call, see the header of `bench/reproof.mjs`) and binds absolute local paths, so it never runs on a hosted runner (C-35, C-17). CI (`.github/workflows/ci.yml`) runs `npm test` on node 22 / 24 / 26 (and the 26.8.2 pin) on both OS, and `npm run torture` on the node 26 legs only (C-31).
+`selftest:timed` runs the timed `--selftest` children and re-checks the marker gate on real lines. `reproof` is the C-23 re-proof harness behind the re-proof line above; it takes its own arguments (`--hold <n> --tool <path> --tool-sha <64 hex> --out <dir>`, one hold per call, see the header of `bench/reproof.mjs`) and binds absolute local paths, so it never runs on a hosted runner (C-35, C-17). CI (`.github/workflows/ci.yml`) runs `npm test` on node 22 / 24 / 26 (and the 26.8.2 pin) on both OS, and `npm run torture` on the node 26 legs only (C-31); the TurboFan status bit is chosen by V8 version, so the node 22 / 24 legs (V8 below 14.1) use `1 << 6` and node 26 uses `1 << 5` (C-89).
 
 ## What this is not
 

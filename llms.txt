@@ -4,7 +4,7 @@ The STATISTICAL timing A/B gate for zero-GC kernels. Compiles a frozen kernel (A
 times them interleaved with an A/A noise twin and a SLOW control, and prints one fail-closed verdict: per lane
 FASTER / SLOWER / WITHIN / VOID, per run PASS / FINDING / NO VERDICT with exit 0 / 3 / 2 (1 = STOP or crash). Run once
 per release candidate, never inside npm test. Single-file ESM (ABGate.js), hand-written types (ABGate.d.ts), zero
-runtime dependencies, Node >= 22.
+runtime dependencies, Node >= 22 (npm test green on 22 / 24 / 26; timed claims node >= 26).
 
 ## Exports (13)
 
@@ -42,7 +42,7 @@ runtime dependencies, Node >= 22.
 
 ## Allocation
 
-The in-window timed loop allocates 0 tool bytes (printed as `WINDOW lane=<id> tool-bytes=<n>`), gated by npm run torture on node >= 26 only: on Node 22 performance.now() boxes 16 B per read. Each column's bytes per op must be below ALLOC_MAX, else VOID ALLOC. Importing the module prints nothing and adds no globals.
+The in-window timed loop allocates 0 tool bytes (printed as `WINDOW lane=<id> tool-bytes=<n>`), gated by npm run torture on node >= 26 only: on Node 22 performance.now() boxes 16 B per read. armNatives STOPs CLASSIFIER with: `TF_BIT: v8 version <json> unparsable (C-89)`, `TF_BIT self-check failed`, `IsMaglevEnabled unavailable`, `Maglev probe carries TF_BIT (status <n>)`, `Maglev probe not Maglevved (status <n>)`, `node:v8 GCProfiler / getHeapSpaceStatistics swapped (<where>)` (printed by armNatives as `(armNatives)` and after a lane's B/op loop as `(lane <id> after B/op)`). The TurboFan bit is 1 << 6 below V8 14.1 and 1 << 5 from 14.1; %IsMaglevEnabled() is asked before a Maglev probe is forced (node 22.23.5 has no Maglev, so there its Maglev texts never print; `%IsMaglevEnabled()` decides on every build). Each column's bytes per op must be below ALLOC_MAX, else VOID ALLOC. Importing the module prints nothing and adds no globals.
 
 ## Usage
 
