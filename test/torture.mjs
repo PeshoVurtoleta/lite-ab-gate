@@ -45,6 +45,16 @@
 // T5b (FX-5A retry A14, C-85 A54): the same realm wrapper over 50 --oracle-only cycles of test/fixtures/fx5/zs-a.gate.mjs
 //   (3 sandboxes per cycle: A runs the second window): exactly 150 tracked, tracker.size() === 0 after <= 20 gc rounds;
 //   must-fail control: kept -> 150.
+// T-IDENT (FX-TF A4, C-90 (3); plan-FXTF-v1-delta1 TASK 8): a fresh child, timed --run toy:clean --K 3, of
+//   test/fixtures/fxtf/swap-lane.gate.mjs (copied with the toy gate into a temp dir): its make() arms a zero-delay timer that swaps
+//   node:v8 GCProfiler / getHeapSpaceStatistics (delegating, via require('node:v8') + syncBuiltinESMExports()) AFTER armNatives,
+//   inside gcWindow's settle: exit 1 and exactly one STOP line, `STOP CLASSIFIER: node:v8 GCProfiler / getHeapSpaceStatistics
+//   swapped (lane toy:clean after B/op)`. A build without the runLane identCheck (deleted, or kept as dead text) prints no STOP: red.
+// T-TF (FX-TF A5, C-92 (1)): 20 in-process runGate(toy, { oracleOnly: true, out }) cycles (one armNatives each) with
+//   globalThis.Function wrapped: every armNatives probe (pTf, pIn and, when %IsMaglevEnabled() is true, pMg; matched by their
+//   retyped bodies) is tracked (cleanup null, tag a string): tracked = 20 x probes per cycle (3 with Maglev on, 2 off),
+//   tracker.size() === 0 after <= 20 gc rounds, findings 0. A build whose probe text changed tracks 0: the row fails.
+//   Must-fail control: the wrapper also pushes every probe to a global array -> size() reads 20 x probes per cycle.
 // The GATE line's gc numbers come from @zakkster/lite-gc-profiler over the 3 T1 runs: REPORTED only (the tool forces
 // its own collections: gcControl, gcWindow, the B/op windows), never gated here.
 // AB_TORTURE_TOOL=<path> runs every row against another build (revert check: the frozen pre-E2 build must fail).
@@ -54,7 +64,7 @@
 import { GcProfiler } from '@zakkster/lite-gc-profiler';
 import { createLeakTracker, createOwnerCascadeOrphanKernel } from '@zakkster/lite-leak';
 import { spawnSync } from 'node:child_process';
-import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, copyFileSync, rmSync } from 'node:fs';
 import { createRequire, syncBuiltinESMExports } from 'node:module';
 import { getHeapStatistics } from 'node:v8';
 import { createHash } from 'node:crypto';
@@ -425,6 +435,79 @@ const t5bc = await realmRetention(true, T5B_GATE, T5B_LANE, T5B_CYCLES, false);
 const keepRed5b = t5bc.size === T5B_WANT && t5bc.tracked === T5B_WANT;
 row(keepRed5b, 'T5b control retained (must read red)', 'sandboxes kept in an array: tracker.size()=' + t5bc.size + ' (want ' + T5B_WANT + ') tracked ' + t5bc.tracked +
     ' native-contexts delta ' + t5bc.ncDelta + ' -> ' + (keepRed5b ? 'red' : 'NOT RED'));
+
+// ---- T-IDENT (FX-TF A4, C-90 (3)): a swap that lands after armNatives STOPs at the lane's post-B/op identCheck ---------
+const IDENT_STOP = 'STOP CLASSIFIER: node:v8 GCProfiler / getHeapSpaceStatistics swapped (lane ' + LANE + ' after B/op)';
+function identRow() {
+    const dir = mkdtempSync(join(tmpdir(), 'ab-gate-torture-ident-'));
+    try {
+        mkdirSync(join(dir, 'frozen'));
+        mkdirSync(join(dir, 'live'));
+        copyFileSync(join(TOY_DIR, 'frozen', 'k.js'), join(dir, 'frozen', 'k.js'));
+        copyFileSync(join(TOY_DIR, 'live', 'k.js'), join(dir, 'live', 'k.js'));
+        copyFileSync(TOY, join(dir, 'toy-lane.mjs'));
+        copyFileSync(join(HERE, 'fixtures', 'fxtf', 'swap-lane.gate.mjs'), join(dir, 'swap-lane.gate.mjs'));
+        const r = child(TOOL, [join(dir, 'swap-lane.gate.mjs'), '--run', LANE, '--K', String(K)], {});
+        const st = linesOf(r.text).filter((l) => l.startsWith('STOP '));
+        const w = windowsOf(r.text);
+        const ok = r.code === 1 && st.length === 1 && st[0] === IDENT_STOP;
+        row(ok, 'T-IDENT swap after armNatives', 'exit ' + r.code + ' (want 1) STOP lines ' + st.length + ' (want 1) ' + JSON.stringify(st) +
+            ' (want ' + JSON.stringify(IDENT_STOP) + ') WINDOW lines ' + w.length + ' CRASH ' + has(r.text, /^CRASH /));
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+}
+identRow();
+
+// ---- T-TF (FX-TF A5, C-92 (1)): every armNatives probe is collected across --oracle-only runs ------------------------
+const TTF_CYCLES = 20;
+// the tool's probe bodies (pTf, pIn, pMg), retyped here, never read from the tool
+const TTF_BODIES = ['return (x * 3 + 1) | 0;', 'return (x * 7 + 1) | 0;', 'return (x * 5 + 1) | 0;'];
+const REAL_FN = globalThis.Function;
+function maglevOn() {
+    try {
+        const m = new REAL_FN('return %IsMaglevEnabled();')();
+        return typeof m === 'boolean' ? m : null;
+    } catch { return null; }
+}
+const TTF_MG = maglevOn();
+const TTF_PER = TTF_MG === true ? 3 : TTF_MG === false ? 2 : NaN;   // unknown -> NaN: the row fails closed
+const TTF_WANT = TTF_CYCLES * TTF_PER;
+async function tfRetention(keep) {
+    const tracker = createLeakTracker({ name: keep ? 'ab-gate-tf-keep' : 'ab-gate-tf', onLeak: () => {}, onWarning: (w) => warns.push(w.kind + ':' + w.reason) });
+    tracker.registerKernel(createOwnerCascadeOrphanKernel());
+    if (keep) globalThis.__abTortureTfKept = [];
+    let codes = '', tracked = 0;
+    // the wrapper closes over the tracker and the counter, never over a probe (it only tracks / keeps it)
+    function TrackedFunction(...args) {
+        const f = REAL_FN(...args);
+        if (args.length === 2 && args[0] === 'x' && TTF_BODIES.includes(args[1])) {
+            tracker.track(f, null, 'probe#' + tracked);
+            tracked++;
+            if (keep) globalThis.__abTortureTfKept.push(f);
+        }
+        return f;
+    }
+    TrackedFunction.prototype = REAL_FN.prototype;
+    globalThis.Function = TrackedFunction;
+    try {
+        for (let i = 0; i < TTF_CYCLES; i++) {
+            const code = await runGate(TOY, { oracleOnly: true, out: sinkOut() });
+            if (code !== 0) codes += ' cycle ' + i + ' exit ' + code;
+        }
+    } finally { globalThis.Function = REAL_FN; }
+    let rounds = 0;
+    for (; rounds < 20 && tracker.size() > 0; rounds++) { globalThis.gc(); await settle(20); }
+    const size = tracker.size(), findings = tracker.audit().length;
+    if (keep) delete globalThis.__abTortureTfKept;
+    return { size, findings, codes, tracked, rounds };
+}
+const ttf = await tfRetention(false);
+row(ttf.size === 0 && ttf.findings === 0 && ttf.codes === '' && ttf.tracked === TTF_WANT && ttf.rounds <= 20, 'T-TF armNatives probe retention',
+    TTF_CYCLES + ' oracle-only runs (%IsMaglevEnabled() ' + TTF_MG + '): probes tracked ' + ttf.tracked + ' (want ' + TTF_WANT + ' = ' + TTF_CYCLES + ' x ' + TTF_PER +
+    ') tracker.size()=' + ttf.size + ' (want 0) after ' + ttf.rounds + ' gc rounds (want <= 20) findings=' + ttf.findings + (ttf.codes === '' ? ' every exit 0' : ttf.codes));
+const ttfc = await tfRetention(true);
+const keepRedTf = ttfc.size === TTF_WANT && ttfc.tracked === TTF_WANT;
+row(keepRedTf, 'T-TF control retained (must read red)', 'probes kept in a global array: tracker.size()=' + ttfc.size + ' (want ' + TTF_WANT + ') tracked ' + ttfc.tracked +
+    ' -> ' + (keepRedTf ? 'red' : 'NOT RED'));
 
 // ---- A5 (G-B B4, plan-GB ASSERTION A5): allocRow + judge retention over the 114 judge rows -------------------------
 // DETERMINISTIC count rows (no timing claim). (a) allocRow, read from the tool's own `--selftest-untimed` allocBop row

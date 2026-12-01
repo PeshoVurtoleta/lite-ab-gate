@@ -8,6 +8,11 @@
 // Red / green record: green on ABGate.js 624cae14, every non-control row red on the frozen 838cb01e (AB_GATE_TOOL=test/fixtures/fx5/frozen-838cb01e/ABGate.js):
 // .handoff/evidence/fx5/b2-fx5-live.log / b2-fx5-frozen.log.
 // The judge pair of A3 (verdictOf on a synthetic log) is NOT written: the log builders in the judge suites are file-local, not exported.
+// FX-TF B2 (plan-FXTF-v1-delta1 TASK 9, A8; C-89): the frozen 838cb01e build hard-codes TF_BIT = 32, which is not the TurboFan bit of
+// V8 < 14.1 (node 22 / 24), so there its armNatives STOPs CLASSIFIER before any lane. frozenTfSkip makes each frozen-control row a
+// named NO VERDICT skip ONLY when all three hold: the child printed exactly one STOP line and it is the TF_BIT self-check STOP; this
+// V8's forced-TF status word (test/fixtures/fxtf/v8fact.mjs, read once at load) has 0x40 set and 0x20 clear; the frozen file holds
+// exactly one `const TF_BIT = 32;`. Any condition false (or an unknown fact) -> the row's own assertions run. Node 26 never skips.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -15,6 +20,7 @@ import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { facts } from './fixtures/fxtf/common.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const TOOL = process.env.AB_GATE_TOOL !== undefined && process.env.AB_GATE_TOOL !== '' ? process.env.AB_GATE_TOOL : join(ROOT, 'ABGate.js');
@@ -162,6 +168,51 @@ test('frozen 838cb01e fixture copy: sha256 starts 838cb01e (a mismatch FAILS, ne
     const sha = createHash('sha256').update(readFileSync(FROZEN)).digest('hex');
     assert.equal(sha.slice(0, 8), '838cb01e', sha);
 });
+// FX-TF B2 (delta1 TASK 9): the frozen-control skip. The V8 facts are read once at load; an erroring probe = null = never a skip.
+const FROZEN_TEXT = readFileSync(FROZEN, 'utf8');
+const TF_SELF_STOP = 'STOP CLASSIFIER: TF_BIT self-check failed';
+function v8Facts() { try { return facts(); } catch { return null; } }
+const V8F = v8Facts();
+/** Pure: the named skip text for frozen row `row` when ALL three hold (out has exactly 1 STOP line = the TF_BIT self-check STOP; the
+ *  facts' forced-TF word has 0x40 set and 0x20 clear; frozenText holds exactly one `const TF_BIT = 32;`), else null. */
+function frozenTfSkipWhy(row, out, f, frozenText, version) {
+    const s = stops(out);
+    if (s.length !== 1 || s[0] !== TF_SELF_STOP) return null;
+    if (f === null || typeof f !== 'object' || !Number.isInteger(f.tf) || (f.tf & 0x40) === 0 || (f.tf & 0x20) !== 0) return null;
+    if (count(frozenText, 'const TF_BIT = 32;') !== 1) return null;
+    return row + ' NO VERDICT: frozen 838cb01e TF_BIT = 32 is not this V8\'s TurboFan bit (V8 ' + f.v8 + ', forced-TF status 0x' + f.tf.toString(16) +
+        '), so its armNatives STOPs CLASSIFIER; node ' + version;
+}
+/** Called right after a frozen child returns: true (and t.skip) when frozenTfSkipWhy names a skip, else false (the row's assertions run). */
+function frozenTfSkip(t, r, row) {
+    const why = frozenTfSkipWhy(row, r.out, V8F, FROZEN_TEXT, process.version);
+    if (why === null) return false;
+    t.skip(why);
+    return true;
+}
+const FTS_OUT = TF_SELF_STOP + '\nVERDICT NO VERDICT (STOP CLASSIFIER) no spec loaded\n';
+const FTS_F22 = { v8: '12.4.254.21-node.57', maglev: false, tf: 0x51 };
+const FTS_FROZEN = 'let a = 1;\nconst TF_BIT = 32;\nlet b = 2;\n';
+const FTS_ROWS = [
+    ['both facts (one TF_BIT self-check STOP; tf 0x51: 0x40 set, 0x20 clear) -> skip', FTS_OUT, FTS_F22,
+        "two-lane NO VERDICT: frozen 838cb01e TF_BIT = 32 is not this V8's TurboFan bit (V8 12.4.254.21-node.57, forced-TF status 0x51), so its armNatives STOPs CLASSIFIER; node v22.23.5"],
+    ['tf 0x29 (node 26: 0x20 set) -> no skip', FTS_OUT, { v8: '14.6.202.34-node.28', maglev: true, tf: 0x29 }, null],
+    ['another STOP (STOP ANCHOR) -> no skip', 'STOP ANCHOR: fx5:wrong B: run() returned the reference fold\n', FTS_F22, null],
+    ['no STOP -> no skip', 'ORACLE-ONLY ALL: lanes=2 records-checked=2048 -> clean\n', FTS_F22, null],
+    // review b2 r1 blocker 1: one row per clause, each expecting null (5th column = frozenText; undefined -> FTS_FROZEN)
+    ['tf 0x69 (0x40 set, 0x20 set) -> no skip', FTS_OUT, { ...FTS_F22, tf: 0x69 }, null],
+    ['tf 0x11 (0x40 clear, 0x20 clear) -> no skip', FTS_OUT, { ...FTS_F22, tf: 0x11 }, null],
+    ['two STOP lines (the self-check STOP + STOP ANCHOR) -> no skip', FTS_OUT + 'STOP ANCHOR: x\n', FTS_F22, null],
+    ['facts null (unknown) -> no skip', FTS_OUT, null, null],
+    ['tf a string (\'81\') -> no skip', FTS_OUT, { ...FTS_F22, tf: '81' }, null],
+    ['frozen text holds 0 `const TF_BIT = 32;` -> no skip', FTS_OUT, FTS_F22, null, FTS_FROZEN.replace('const TF_BIT = 32;\n', 'const TF_BIT = 64;\n')],
+    ['frozen text holds 2 `const TF_BIT = 32;` -> no skip', FTS_OUT, FTS_F22, null, FTS_FROZEN + 'const TF_BIT = 32;\n'],
+];
+for (const [what, out, f, want, ft] of FTS_ROWS) {
+    test('FX-TF A8 frozenTfSkipWhy: ' + what, () => {
+        assert.equal(frozenTfSkipWhy('two-lane', out, f, ft === undefined ? FTS_FROZEN : ft, 'v22.23.5'), want);
+    });
+}
 function cliTool(tool, gate, args, extraFlags = [], timeout = 300000) {
     const r = spawnSync(process.execPath, [...FLAGS, ...extraFlags, tool, gate, ...args], { encoding: 'utf8', env: cleanEnv(), timeout });
     return { status: r.status, out: (r.stdout || '') + (r.stderr || ''), error: r.error };
@@ -196,8 +247,9 @@ test('A1 throwA-wrongB --oracle-only -> exit 1, exactly 1 "STOP ANCHOR: fx5:lane
 });
 // controls on the frozen 838cb01e build: it has no reach probe, so every new fixture exits 0 (also guards the fixtures themselves)
 for (const name of ['two-lane', 'throwA-wrongB', 'reach-ok', 'double-field', 'hostglobal', 'hostdata']) {
-    test('A1 / A8 control: frozen 838cb01e --oracle-only on ' + name + ' -> exit 0, no STOP', () => {   // (control)
+    test('A1 / A8 control: frozen 838cb01e --oracle-only on ' + name + ' -> exit 0, no STOP', (t) => {   // (control)
         const r = cliTool(FROZEN, g(name), ['--oracle-only']);
+        if (frozenTfSkip(t, r, name)) return;
         assert.equal(r.status, 0, name + ': ' + r.out.slice(0, 500));
         assert.equal(stops(r.out).length, 0, r.out.slice(0, 500));
     });
@@ -307,8 +359,9 @@ for (const mode of MODES) {
 }
 // controls: 838cb01e has no reach probe, so every DELTA-2 fixture exits 0 with no STOP (also guards the fixtures themselves)
 for (const name of ['zs-a', 'zs-b', 'zs-wrong', 'ze', 'rg-wrong']) {
-    test('A9-A13 control: frozen 838cb01e --oracle-only on ' + name + ' -> exit 0, no STOP', () => {   // (control)
+    test('A9-A13 control: frozen 838cb01e --oracle-only on ' + name + ' -> exit 0, no STOP', (t) => {   // (control)
         const r = cliTool(FROZEN, g(name), ['--oracle-only']);
+        if (frozenTfSkip(t, r, name)) return;
         assert.equal(r.status, 0, name + ': ' + r.out.slice(0, 500));
         assert.equal(stops(r.out).length, 0, r.out.slice(0, 500));
         assert.match(r.out, /-> clean$/m);
@@ -347,7 +400,10 @@ const anchorRow = (name, lane) => {
     assertPreClock(r, name);
 };
 const cleanRow = (name, env = null, tool = TOOL) => {
-    const r = env === null ? cliTool(tool, g(name), ['--oracle-only']) : cliEnv(tool, g(name), ['--oracle-only'], env);
+    assertCleanRun(name, env === null ? cliTool(tool, g(name), ['--oracle-only']) : cliEnv(tool, g(name), ['--oracle-only'], env));
+};
+// cleanRow's asserts on a child result (the frozen rows run the child first, then frozenTfSkip, then these)
+const assertCleanRun = (name, r) => {
     assert.equal(r.error, undefined, name + ': spawn error / timeout: ' + (r.error && r.error.message));
     assert.equal(r.status, 0, name + ': ' + r.out.slice(0, 500));
     assert.equal(stops(r.out).length, 0, JSON.stringify(stops(r.out)));
@@ -406,7 +462,9 @@ test('A60 rq-ok (B calls the anchored kqInto) --oracle-only -> exit 0, no STOP, 
 for (const name of ['rx-wrong', 'ry-wrong', 'rt-wrong', 'rh-wrong', 'rq-wrong', 'go-et']) {
     test('A59 control: frozen 838cb01e --oracle-only on ' + name + ' -> exit 0, no STOP, -> clean', (t) => {   // (control)
         if (name === 'rh-wrong' && f16skip(t)) return;
-        cleanRow(name, null, FROZEN);
+        const r = cliTool(FROZEN, g(name), ['--oracle-only']);
+        if (frozenTfSkip(t, r, name)) return;
+        assertCleanRun(name, r);
     });
 }
 // refused kinds (B29 / B33): realmData is the first check that sees lane data (copyData runs in buildEntry, after the probe), so each

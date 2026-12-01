@@ -18,13 +18,14 @@ import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, rmSync, copyFileSy
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { facts } from './fixtures/fxtf/common.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const SRC = readFileSync(join(ROOT, 'ABGate.js'), 'utf8');
 const DOC = JSON.parse(readFileSync(join(ROOT, 'test', 'mutants.json'), 'utf8'));
 const M = DOC.mutants;
-const ALLOWED = ['test/parity.abgate.test.mjs', 'test/judge.rows.test.mjs', 'test/judge.extra.test.mjs', 'test/selftest.untimed.test.mjs', 'test/settle.test.mjs', 'test/hotbody.parity.test.mjs', 'test/workfloor.test.mjs', 'test/teeth.test.mjs', 'test/producer.contract.test.mjs', 'test/judge.fx3.test.mjs', 'test/judge.fx4.test.mjs', 'test/producer.fx5.test.mjs', 'test/fx7.g1.test.mjs'];
-const FIXTURES = ['ab-gate-7e0f9262', 'judge-lane', 'reproof', 'hotbody', 'timed-real', 'toy', 'workfloor', 'contract', 'golden', 'fx4', 'fx5'];   // reproof: judge.extra's real-log row (U5c review r1); hotbody: the A1 golden (U9E); timed-real: selftest.untimed's C-38 lines.json + surface.mjs (U8 B2); toy + workfloor: workfloor.test's toy gate variants + clock trap (WF1 B3); contract + golden: producer.contract's preload fixtures and its --verdict-file cli.log (FX-2); fx4: judge.fx4's opus T5.log copy (FX-4B)
+const ALLOWED = ['test/parity.abgate.test.mjs', 'test/judge.rows.test.mjs', 'test/judge.extra.test.mjs', 'test/selftest.untimed.test.mjs', 'test/settle.test.mjs', 'test/hotbody.parity.test.mjs', 'test/workfloor.test.mjs', 'test/teeth.test.mjs', 'test/producer.contract.test.mjs', 'test/judge.fx3.test.mjs', 'test/judge.fx4.test.mjs', 'test/producer.fx5.test.mjs', 'test/fx7.g1.test.mjs', 'test/fxtf.test.mjs', 'test/fxtf.maglev.test.mjs'];
+const FIXTURES = ['ab-gate-7e0f9262', 'judge-lane', 'reproof', 'hotbody', 'timed-real', 'toy', 'workfloor', 'contract', 'golden', 'fx4', 'fx5', 'fxtf'];   // reproof: judge.extra's real-log row (U5c review r1); hotbody: the A1 golden (U9E); timed-real: selftest.untimed's C-38 lines.json + surface.mjs (U8 B2); toy + workfloor: workfloor.test's toy gate variants + clock trap (WF1 B3); contract + golden: producer.contract's preload fixtures and its --verdict-file cli.log (FX-2); fx4: judge.fx4's opus T5.log copy (FX-4B); fxtf: the fxtf suites' common.mjs / v8fact.mjs / swap gates (FX-TF)
 // plan-GB A3: 29 = 10 r0 FLIPS + 8 C-11 + 3 C-12 + 6 HEADER/PROV + the belt + a dialect leak; then the U5 reviewer
 // survivors (M14, M16, M17 x2, R2 x2) and the U6 runner check M2 (killer: selftest.untimed); C-34 (U5b, + the 2
 // twice-printed AB mutants of review r1 blocker 2) and C-42 (U5b retry: RESULT reps unparsed / printed twice, any lane);
@@ -71,8 +72,17 @@ const FIXTURES = ['ab-gate-7e0f9262', 'judge-lane', 'reproof', 'hotbody', 'timed
 // A60 Q-FX5A-SKIP (a): the fx5-producer group and its control file set run on the pin node 26 only (fx5Runs); on any other
 // major the group reports ONE named NO VERDICT skip, never a PASS, and the control's 0-skip assertion stays true;
 // FX-7 G1 B2 (C-91 (1), C-79 branch E): + 3 fx7-g1 (MW1 warm-skew marker tail pre-FX7, MW2 warmSkewWhy round 0 > AA_HI, MW3 its
-// counted-AA clause off); killer test/fx7.g1.test.mjs (source slices; its own file set: selftest.untimed's control is red until re-capture)
-const GROUPS = { 'r0-flip': 10, 'C-11': 8, 'C-12': 3, 'header-prov': 6, belt: 1, dialect: 1, 'u5-survivor': 6, 'u6-runner': 1, 'C-34': 8, 'C-42': 5, 'C-47': 11, 'C-50': 3, 'C-40': 7, 'C-41': 3, 'C-51': 12, 'u5b3-review': 3, 'C-54': 17, 'C-55': 3, 'C-56': 8, 'u5c-review': 6, 'C-48': 4, 'C-48-hoist': 1, 'C-59': 6, 'fx1-teeth': 11, 'fx2-contract': 29, 'fx3-judge': 18, 'fx4a-judge': 41, 'fx4-judge': 106, 'fx5-producer': 52, 'fx7-g1': 3 };
+// counted-AA clause off); killer test/fx7.g1.test.mjs (source slices; its own file set: selftest.untimed's control is red until re-capture);
+// FX-TF B2 (C-89 / C-92 (1) / C-90 (3), plan-FXTF-v1-delta1 TASK 7): + 12 fx-tf (tfBitFor >= 1 -> > 1, the a > 14 leg, unparsable -> 32,
+// the TF_BIT 0 STOP, the literal 32 initializer, the Maglev-enabled check forced true, the non-boolean STOP, throwFalse (the throwing
+// read taken as false; review b1b3 r1), the armNatives identCheck, its GHS / GCP half, the runLane identCheck deleted); killer
+// test/fxtf.test.mjs (children --oracle-only, or tfBitFor sliced from the source), every leg. + 3 fx-tf-maglev (the carries-TF STOP,
+// the reach STOP, the enabled check forced false); killer test/fxtf.maglev.test.mjs. The fx-tf-maglev group is a named NO VERDICT skip
+// only where %IsMaglevEnabled() reads false (test/fixtures/fxtf/v8fact.mjs, read once at load; node 22 is built without Maglev);
+// unknown (null: a non-boolean or erroring fact) runs the group, never a skip. NOT registered (review b1b3 r1): shift2 (TF_BIT >> 1 ->
+// >> 2, equivalent on every real V8 status word), typeofDrop (equivalent), ordSwap (both CLASSIFIER, no behavioural difference);
+// laneDead (the runLane identCheck kept as text, never reached) is killed behaviourally by torture T-IDENT, not by a node:test killer
+const GROUPS = { 'r0-flip': 10, 'C-11': 8, 'C-12': 3, 'header-prov': 6, belt: 1, dialect: 1, 'u5-survivor': 6, 'u6-runner': 1, 'C-34': 8, 'C-42': 5, 'C-47': 11, 'C-50': 3, 'C-40': 7, 'C-41': 3, 'C-51': 12, 'u5b3-review': 3, 'C-54': 17, 'C-55': 3, 'C-56': 8, 'u5c-review': 6, 'C-48': 4, 'C-48-hoist': 1, 'C-59': 6, 'fx1-teeth': 11, 'fx2-contract': 29, 'fx3-judge': 18, 'fx4a-judge': 41, 'fx4-judge': 106, 'fx5-producer': 52, 'fx7-g1': 3, 'fx-tf': 12, 'fx-tf-maglev': 3 };
 const CONCURRENCY = 4;
 // A60 Q-FX5A-SKIP (a): the fx5-producer mutants (killer file test/producer.fx5.test.mjs, used by no other group) need the pin
 // node: its A6 rows read node 26's --trace-generalization format and its rh rows need a global Float16Array. Off node 26 the group
@@ -81,12 +91,25 @@ const FX5_GROUP = 'fx5-producer', PIN_MAJOR = 26;
 const fx5Runs = (major) => major === PIN_MAJOR;
 const fx5SkipText = (version) => FX5_GROUP + ' NO VERDICT: run on the pin node ' + PIN_MAJOR + ' only (A60); node ' + version;
 const NODE_MAJOR = Number(process.versions.node.split('.')[0]);
-/** The rows the A3 describe plans for node `major`: the mutants it runs and the named skips it reports (pure, so it has teeth). */
-function planRows(muts, major, version = 'v' + major) {
-    const on = fx5Runs(major);
-    return { run: muts.filter((m) => m.group !== FX5_GROUP || on), skips: on ? [] : [fx5SkipText(version)] };
+// FX-TF (C-92 (1)): the fx-tf-maglev mutants (killer test/fxtf.maglev.test.mjs, used by no other group) need a V8 with Maglev. The
+// fact is this V8's own %IsMaglevEnabled() (test/fixtures/fxtf/v8fact.mjs, run once at load as fxtf.test does), never the node major:
+// false -> one named NO VERDICT skip (its file set never reaches the control); a non-boolean or erroring fact = null = unknown -> the
+// group RUNS (on a Maglev-less V8 its control then reads 2 skips: red, never a silent pass).
+const MAGLEV_GROUP = 'fx-tf-maglev';
+const maglevSkipText = (version) => MAGLEV_GROUP + ' NO VERDICT: %IsMaglevEnabled() false on node ' + version + ' (C-92 (1))';
+/** Pure: the Maglev fact from read() -- a boolean as read; a throw or any non-boolean -> null (unknown, never a skip). */
+function maglevFactOf(read) { try { const m = read(); return typeof m === 'boolean' ? m : null; } catch { return null; } }
+const MAGLEV = maglevFactOf(() => facts().maglev);
+/** The rows the A3 describe plans for node `major` and Maglev fact `maglev` (true / false / null): the mutants it runs and the
+ *  named skips it reports (pure, so it has teeth). Only maglev === false drops fx-tf-maglev. */
+function planRows(muts, major, version, maglev) {
+    const on = fx5Runs(major), mg = maglev !== false;
+    const skips = [];
+    if (!on) skips.push(fx5SkipText(version));
+    if (!mg) skips.push(maglevSkipText(version));
+    return { run: muts.filter((m) => (m.group !== FX5_GROUP || on) && (m.group !== MAGLEV_GROUP || mg)), skips };
 }
-const RUN = planRows(M, NODE_MAJOR).run;
+const RUN = planRows(M, NODE_MAJOR, process.version, MAGLEV).run;
 
 const tmps = [];
 after(() => { for (const d of tmps) rmSync(d, { recursive: true, force: true }); });
@@ -150,7 +173,7 @@ function judgeKill(r, control) {
 }
 const mutate = (find, replace) => { const at = onceAt(SRC, find); return at < 0 ? null : SRC.slice(0, at) + replace + SRC.slice(at + find.length); };
 
-test('mutants.json: schema, unique ids, group counts (A3 29 + 6 U5 survivors + 1 U6 runner + 8 C-34 + 5 C-42 + 11 C-47 + 3 C-50 + 7 C-40 + 3 C-41 + 12 C-51 + 3 U5b3 review + 17 C-54 + 3 C-55 + 8 C-56 + 6 U5c review + 4 C-48 + 1 C-48 hoist + 6 C-59 + 11 fx1-teeth + 29 fx2-contract + 18 fx3-judge + 41 fx4a-judge + 106 fx4-judge + 52 fx5-producer + 3 fx7-g1), every site exactly once', () => {
+test('mutants.json: schema, unique ids, group counts (A3 29 + 6 U5 survivors + 1 U6 runner + 8 C-34 + 5 C-42 + 11 C-47 + 3 C-50 + 7 C-40 + 3 C-41 + 12 C-51 + 3 U5b3 review + 17 C-54 + 3 C-55 + 8 C-56 + 6 U5c review + 4 C-48 + 1 C-48 hoist + 6 C-59 + 11 fx1-teeth + 29 fx2-contract + 18 fx3-judge + 41 fx4a-judge + 106 fx4-judge + 52 fx5-producer + 3 fx7-g1 + 12 fx-tf + 3 fx-tf-maglev), every site exactly once', () => {
     assert.ok(Array.isArray(M), 'mutants must be an array');
     const ids = new Set();
     const groups = {};
@@ -172,7 +195,7 @@ test('mutants.json: schema, unique ids, group counts (A3 29 + 6 U5 survivors + 1
     assert.deepEqual(groups, GROUPS);
     const a3 = ['r0-flip', 'C-11', 'C-12', 'header-prov', 'belt', 'dialect'].reduce((s, g) => s + groups[g], 0);
     assert.equal(a3, 29, 'plan-GB A3 names 29 mutants');
-    assert.equal(M.length, 393);
+    assert.equal(M.length, 408);
 });
 test('A60 fx5Runs: the fx5-producer group runs on the pin node 26 and is a named NO VERDICT skip on 22 / 24; RUN drops only that group off the pin', () => {
     assert.equal(fx5Runs(26), true);
@@ -180,19 +203,49 @@ test('A60 fx5Runs: the fx5-producer group runs on the pin node 26 and is a named
     assert.equal(fx5Runs(24), false);
     assert.equal(fx5SkipText('v24.11.0'), 'fx5-producer NO VERDICT: run on the pin node 26 only (A60); node v24.11.0');
     const off = M.filter((m) => m.group !== FX5_GROUP);
-    assert.equal(RUN.length, fx5Runs(NODE_MAJOR) ? M.length : off.length);
+    const mgN = MAGLEV === false ? M.filter((m) => m.group === MAGLEV_GROUP).length : 0;
+    assert.equal(RUN.length, (fx5Runs(NODE_MAJOR) ? M.length : off.length) - mgN);
     assert.equal(fx5Runs(27), false, 'the pin is exactly 26 (>= would run it on a later major)');
     assert.ok(off.every((m) => !m.files.includes('test/producer.fx5.test.mjs')), 'another group uses the producer.fx5 file set: the skip would drop its control');
 });
-test('A60 planRows: 393 run on 26 with 0 skips; 341 run with exactly one named NO VERDICT skip on 22 / 24 / 27', () => {
-    const p26 = planRows(M, 26);
-    assert.equal(p26.run.length, 393);
+test('A60 planRows (Maglev on): 408 run on 26 with 0 skips; 356 run with exactly one named NO VERDICT skip on 22 / 24 / 27', () => {
+    const p26 = planRows(M, 26, 'v26', true);
+    assert.equal(p26.run.length, 408);
     assert.deepEqual(p26.skips, []);
     for (const major of [22, 24, 27]) {
-        const p = planRows(M, major);
-        assert.equal(p.run.length, 393 - 52, 'node ' + major);
+        const p = planRows(M, major, 'v' + major, true);
+        assert.equal(p.run.length, 408 - 52, 'node ' + major);
         assert.deepEqual(p.skips, ['fx5-producer NO VERDICT: run on the pin node 26 only (A60); node v' + major], 'node ' + major);
     }
+});
+// FX-TF (C-92 (1), delta1 TASK 7): the counts are literals (408 = 393 + 12 fx-tf + 3 fx-tf-maglev), never derived from planRows
+test('FX-TF planRows: fx-tf-maglev drops ONLY when maglev === false (one named skip); null (unknown) runs it; fx-tf runs on every leg', () => {
+    const MG = 'fx-tf-maglev NO VERDICT: %IsMaglevEnabled() false on node ';
+    const FX5 = (v) => 'fx5-producer NO VERDICT: run on the pin node 26 only (A60); node ' + v;
+    const rows = [
+        [26, 'v26.8.2', true, 408, []],
+        [22, 'v22.23.5', false, 353, [FX5('v22.23.5'), MG + 'v22.23.5 (C-92 (1))']],
+        [24, 'v24.22.3', true, 356, [FX5('v24.22.3')]],
+        [26, 'v26.8.2', false, 405, [MG + 'v26.8.2 (C-92 (1))']],
+        [22, 'v22.23.5', null, 356, [FX5('v22.23.5')]],
+    ];
+    for (const [major, v, mg, n, skips] of rows) {
+        const p = planRows(M, major, v, mg);
+        const what = 'node ' + major + ' maglev ' + mg;
+        assert.equal(p.run.length, n, what);
+        assert.deepEqual(p.skips, skips, what);
+        assert.equal(p.run.filter((m) => m.group === 'fx-tf').length, 12, what + ': fx-tf runs on every leg');
+        assert.equal(p.run.filter((m) => m.group === 'fx-tf-maglev').length, mg === false ? 0 : 3, what);
+    }
+    assert.ok(M.filter((m) => m.group !== 'fx-tf-maglev').every((m) => !m.files.includes('test/fxtf.maglev.test.mjs')), 'another group uses the fxtf.maglev file set: the skip would drop its control');
+    assert.ok(M.filter((m) => m.group === 'fx-tf-maglev').every((m) => m.files.length === 1 && m.files[0] === 'test/fxtf.maglev.test.mjs'));
+    assert.ok(MAGLEV === true || MAGLEV === false || MAGLEV === null, 'the load-time fact is a boolean or null');
+    // review b2 r1 blocker 2: unknown (a throwing read, a non-boolean) maps to null, never to false (false would be a skip)
+    assert.equal(maglevFactOf(() => { throw new Error('v8fact failed'); }), null, 'a throwing read is unknown');
+    assert.equal(maglevFactOf(() => undefined), null, 'undefined is unknown');
+    assert.equal(maglevFactOf(() => 0), null, '0 is unknown (not false)');
+    assert.equal(maglevFactOf(() => false), false);
+    assert.equal(maglevFactOf(() => true), true);
 });
 
 describe('A3 mutants: each turns >= 1 row red (an assertion, same test count as the control); the control turns 0 red', { concurrency: CONCURRENCY }, () => {
@@ -233,7 +286,7 @@ describe('A3 mutants: each turns >= 1 row red (an assertion, same test count as 
         assert.equal(ks.killed, false, 'a syntax-error mutant read killed');
         assert.ok(ks.why.startsWith('test count '), ks.why);
     });
-    for (const sk of planRows(M, NODE_MAJOR, process.version).skips) it('fx5-producer group: NO VERDICT off the pin node', (t) => { t.skip(sk); });
+    for (const sk of planRows(M, NODE_MAJOR, process.version, MAGLEV).skips) it(sk.startsWith(FX5_GROUP + ' ') ? 'fx5-producer group: NO VERDICT off the pin node' : 'fx-tf-maglev group: NO VERDICT without Maglev', (t) => { t.skip(sk); });
     for (const m of RUN) {
         it('mutant ' + m.id + ' (' + m.group + ') is killed', async (t) => {
             const tool = mutate(m.find, m.replace);
