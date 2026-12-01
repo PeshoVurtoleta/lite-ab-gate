@@ -22,7 +22,7 @@ const sha256 = (b) => createHash('sha256').update(b).digest('hex');
 const escRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 // ---------------------------------------------------------------- constants
-const MANIFEST = [   // C-29 test floor: every test/*.test.mjs in HEAD (U10a 14 + docs.test, FX-1 +3, FILLMAN +5, FX-4A +2, FX-4B burst 24 -1 (judge.fx4.todo deleted), FX-5A +1, FX-7 G1 +1 = 26)
+const MANIFEST = [   // C-29 test floor: every test/*.test.mjs in HEAD (U10a 14 + docs.test, FX-1 +3, FILLMAN +5, FX-4A +2, FX-4B burst 24 -1 (judge.fx4.todo deleted), FX-5A +1, FX-7 G1 +1 = 26; TH-1 +6 (3 FX-TF files missing from the floor + the 3 research-draft files) = 32 = every test/*.test.mjs on disk)
     'docs.template.test.mjs', 'hotbody.parity.test.mjs', 'import.test.mjs', 'judge.extra.test.mjs', 'judge.rows.test.mjs',
     'mutants.test.mjs', 'parity.abgate.test.mjs', 'parity.proto.test.mjs', 'reproof.judge.test.mjs', 'selftest.untimed.test.mjs',
     'settle.test.mjs', 'spec.test.mjs', 'types.exports.test.mjs', 'workfloor.test.mjs', 'docs.test.mjs',
@@ -31,6 +31,8 @@ const MANIFEST = [   // C-29 test floor: every test/*.test.mjs in HEAD (U10a 14 
     'judge.fx4.test.mjs', 'judge.fx4.retention.test.mjs',   // FX-4A burst 23
     'producer.fx5.test.mjs',   // FX-5A burst 25
     'fx7.g1.test.mjs',   // FX-7 G1 B2
+    'fxtf.test.mjs', 'fxtf.maglev.test.mjs', 'fxtf.nonce.test.mjs',   // TH-1: the FX-TF files were missing from the floor
+    'adversarial.boundary.test.mjs', 'verdict.metamorphic.test.mjs', 'windowprobe.slice.test.mjs',   // TH-1 (SPEC C-94 (1)): the research-draft landing
 ];
 const BANNED_NUMBERS = ['44.36', '5661', '1.81', '1.19', '0.0028'];   // D10 (plus the literal '63 / 63')
 const PRE_REG = ['0.98', '1.02', '0.95', '1.05', '1.04'];   // C-36 pre-registered decimals: the only ones a PENDING text may hold
@@ -568,4 +570,64 @@ test('fail closed: a world with no README / llms / decisions is red on D1 D2 D3 
     const C = controlWorld();
     const W = { ...C, readme: null, llms: null, decisions: null };
     for (const id of ['D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D10', 'D12', 'D13', 'D14', 'D15']) assert.ok(CHECKS[id](W).length > 0, id);
+});
+
+// ---------------------------------------------------------------- FILLERS 11 (TH-1): doc constants pinned to ABGate.js
+// DETERMINISTIC. README.md and llms.txt quote two tool constants; each row derives the expected value from the SOURCE (WS_MIN's
+// formula over the exported SLOW_MED; tfBitFor evaluated on one version below and one from V8 14.1), never from the doc.
+const ABSRC = readFileSync(join(ROOT, 'ABGate.js'), 'utf8');
+const countOf = (t, x) => t.split(x).length - 1;
+/** -> problems: the docs' "AA/A >= X" warm-skew floor must be WS_MIN (the source formula 1 + 2 x (SLOW_MED - 1)). */
+function wsMinProblems(readme, llms, src) {
+    const p = [];
+    const FORM = 'const WS_MIN = 1 + 2 * (SLOW_MED - 1);';
+    if (countOf(src, FORM) !== 1) p.push('ABGate.js: WS_MIN formula not found exactly once');
+    const want = (1 + 2 * (ns.SLOW_MED - 1)).toFixed(2);
+    for (const [name, t] of [['README.md', readme], ['llms.txt', llms]]) {
+        if (t === null) { p.push(name + ' missing'); continue; }
+        const m = /round 0 AA\/A >= (\d+\.\d+) \(1 \+ 2 x \(SLOW_MED - 1\)\)/.exec(t);
+        if (m === null) p.push(name + ': warm-skew floor sentence not found');
+        else if (m[1] !== want) p.push(name + ': AA/A >= ' + m[1] + ' (want ' + want + ')');
+    }
+    return p;
+}
+/** -> problems: the docs' TurboFan bit exponents (below V8 14.1 / from 14.1) must be what tfBitFor returns. */
+function tfBitProblems(readme, llms, src) {
+    const p = [];
+    const a = src.indexOf('function tfBitFor(v) {'), z = src.indexOf('\n}\n', a);
+    if (countOf(src, 'function tfBitFor(v) {') !== 1 || z < a) return ['ABGate.js: tfBitFor not found exactly once'];
+    const tf = new Function('return (' + src.slice(a, z + 2).replace('function tfBitFor', 'function') + ')')();
+    const lo = Math.log2(tf('14.0.9.1-node')), hi = Math.log2(tf('14.1.1.1-node'));
+    for (const [name, t, re] of [['README.md', readme, /`1 << (\d)` below V8 14\.1, `1 << (\d)` from 14\.1/], ['llms.txt', llms, /1 << (\d) below V8 14\.1 and 1 << (\d) from 14\.1/]]) {
+        if (t === null) { p.push(name + ' missing'); continue; }
+        const m = re.exec(t);
+        if (m === null) p.push(name + ': TurboFan bit sentence not found');
+        else if (+m[1] !== lo || +m[2] !== hi) p.push(name + ': 1 << ' + m[1] + ' below / 1 << ' + m[2] + ' from 14.1 (want ' + lo + ' / ' + hi + ')');
+    }
+    return p;
+}
+test('FILLERS 11: README / llms "AA/A >= 1.50" is the WS_MIN formula over SLOW_MED (live)', () => {
+    assert.equal(ns.SLOW_MED, 1.25);
+    assert.deepEqual(wsMinProblems(rd('README.md'), rd('llms.txt'), ABSRC), []);
+});
+test('FILLERS 11 must-fail: a doc saying AA/A >= 1.40 (either file), or a changed formula, is red', () => {
+    const R = rd('README.md'), L = rd('llms.txt');
+    const bad = (t) => t.replace('round 0 AA/A >= 1.50', 'round 0 AA/A >= 1.40');
+    assert.ok(bad(R) !== R && bad(L) !== L);
+    assert.equal(wsMinProblems(bad(R), L, ABSRC).length, 1);
+    assert.equal(wsMinProblems(R, bad(L), ABSRC).length, 1);
+    assert.equal(wsMinProblems(R, L, ABSRC.replace('1 + 2 * (SLOW_MED - 1)', '1 + 3 * (SLOW_MED - 1)')).length, 1);
+    assert.ok(wsMinProblems(null, L, ABSRC).length > 0);
+});
+test('FILLERS 11: README / llms TurboFan bit (1 << 6 below V8 14.1, 1 << 5 from) is what tfBitFor returns (live)', () => {
+    assert.deepEqual(tfBitProblems(rd('README.md'), rd('llms.txt'), ABSRC), []);
+});
+test('FILLERS 11 must-fail: swapped / wrong TurboFan exponents in either doc, or a changed tfBitFor, are red', () => {
+    const R = rd('README.md'), L = rd('llms.txt');
+    const badR = R.replace('`1 << 6` below V8 14.1, `1 << 5` from', '`1 << 5` below V8 14.1, `1 << 6` from');
+    const badL = L.replace('1 << 6 below V8 14.1 and 1 << 5 from', '1 << 6 below V8 14.1 and 1 << 4 from');
+    assert.ok(badR !== R && badL !== L);
+    assert.equal(tfBitProblems(badR, L, ABSRC).length, 1);
+    assert.equal(tfBitProblems(R, badL, ABSRC).length, 1);
+    assert.equal(tfBitProblems(R, L, ABSRC.replace('? 1 << 5 : 1 << 6', '? 1 << 4 : 1 << 6')).length, 2);
 });

@@ -263,7 +263,7 @@ npm run torture     # zero tool bytes in the window + retention; node >= 26 only
 npm run verify      # npm test && npm run torture
 ```
 
-REPORTED: `npm test` on ABGate.js dd97de33, node v26.8.2, 1 run (log .handoff/evidence/fxtf/b2b/test-node26.log, docs.test included): 1536 tests, 1535 pass, 0 fail, 1 named skip (the fxtf.nonce A9 (b) control, a NO VERDICT on V8 14.6). The same tree on node v22.23.5 reads 1482 tests, 1454 pass, 0 fail, 28 skipped; on node v24.22.3 1485 tests, 1465 pass, 0 fail, 20 skipped (b2b/test-node22.log, test-node24.log). `npm test` is green on node 22 / 24 / 26.
+REPORTED: `npm test` on ABGate.js dd97de33, node v26.8.2, 1 run (log .handoff/evidence/b36/th1/test-node26.log, docs.test included): 1574 tests, 1573 pass, 0 fail, 1 named skip (the fxtf.nonce A9 (b) control, a NO VERDICT on V8 14.6). The same tree on node v22.23.5 reads 1520 tests, 1492 pass, 0 fail, 28 skipped; on node v24.22.3 1523 tests, 1503 pass, 0 fail, 20 skipped (b36/th1/test-node22.log, test-node24.log). `npm test` is green on node 22 / 24 / 26.
 
 The selftest injection table holds markers: 14 (10 timed). Every marker is an anchored regular expression over the one line the tool prints for that failure, so it matches only its own message, and a real child line that matches two markers fails the selftest (C-21, C-37). Captured real timed-child lines are an `npm test` fixture, and `npm test` goes red when the marker surface changes (C-38).
 The `warm-skew` injection row requires round 0 AA/A >= 1.50 (1 + 2 x (SLOW_MED - 1)) and every counted AA round <= AA_HI.
