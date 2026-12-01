@@ -1,4 +1,4 @@
-// common.mjs -- FX-TF test helpers (shared by fxtf.test.mjs and fxtf.maglev.test.mjs). Test-owned; never imports ABGate.js.
+// common.mjs -- FX-TF test helpers (shared by fxtf.test.mjs, fxtf.maglev.test.mjs and fxtf.nonce.test.mjs). Test-owned; never imports ABGate.js.
 import { spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, rmSync, copyFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

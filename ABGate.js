@@ -249,8 +249,8 @@ function armNatives() {
     optStatus = new Function('f', 'return %GetOptimizationStatus(f);');
     forceOpt = new Function('f', '%PrepareFunctionForOptimization(f); %OptimizeFunctionOnNextCall(f);');
     const forceTf = new Function('f', '%PrepareFunctionForOptimization(f); f(1); f(2); %OptimizeFunctionOnNextCall(f); f(3);');
-    const pTf = new Function('x', 'return (x * 3 + 1) | 0;');
-    const pIn = new Function('x', 'return (x * 7 + 1) | 0;');
+    const pTf = new Function('x', '// ab-gate native-probe #' + (NONCE++) + '\nreturn (x * 3 + 1) | 0;');
+    const pIn = new Function('x', '// ab-gate native-probe #' + (NONCE++) + '\nreturn (x * 7 + 1) | 0;');
     forceTf(pTf); pIn(1);
     if ((optStatus(pTf) & TF_BIT) === 0 || (optStatus(pIn) & TF_BIT) !== 0) stop('CLASSIFIER', 'TF_BIT self-check failed');
     // C-92 (1): ask V8 first. Maglev off (node 22 ships without it) -> %OptimizeMaglevOnNextCall is never called (it would
@@ -260,7 +260,7 @@ function armNatives() {
     try { mgOn = new Function('return %IsMaglevEnabled();')(); } catch { mgOn = undefined; }
     if (typeof mgOn !== 'boolean') stop('CLASSIFIER', 'IsMaglevEnabled unavailable');
     if (mgOn === true) {
-        const pMg = new Function('x', 'return (x * 5 + 1) | 0;');
+        const pMg = new Function('x', '// ab-gate native-probe #' + (NONCE++) + '\nreturn (x * 5 + 1) | 0;');
         new Function('f', '%PrepareFunctionForOptimization(f); f(1); f(2); %OptimizeMaglevOnNextCall(f); f(3);')(pMg);
         const sMg = optStatus(pMg);
         if ((sMg & TF_BIT) !== 0) stop('CLASSIFIER', 'Maglev probe carries TF_BIT (status ' + sMg + ')');
@@ -578,6 +578,7 @@ function makeCols(L, inject, SRC) {
     ];
 }
 let NONCE = 0;   // module-wide on purpose: never reset, so no two compilations in one process share source text
+// (also armNatives' pTf / pIn / pMg probes: same-source `new Function` shares feedback on V8 13.6 / node 24, LEDGER B26)
 /** "use strict" + a nonce comment (defeats the eval cache: T-d) + the column's kernel text + setup + run + one. setup runs
  *  INSIDE this scope, so a class kernel's instances are built from this copy's own class. The text only (one nonce per
  *  call): compileColumn compiles it in this realm, reachProbe in its own probe realm (C-85 A51 / A52). */

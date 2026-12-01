@@ -52,8 +52,11 @@
 //   swapped (lane toy:clean after B/op)`. A build without the runLane identCheck (deleted, or kept as dead text) prints no STOP: red.
 // T-TF (FX-TF A5, C-92 (1)): 20 in-process runGate(toy, { oracleOnly: true, out }) cycles (one armNatives each) with
 //   globalThis.Function wrapped: every armNatives probe (pTf, pIn and, when %IsMaglevEnabled() is true, pMg; matched by their
-//   retyped bodies) is tracked (cleanup null, tag a string): tracked = 20 x probes per cycle (3 with Maglev on, 2 off),
-//   tracker.size() === 0 after <= 20 gc rounds, findings 0. A build whose probe text changed tracks 0: the row fails.
+//   retyped bodies: the source equals a body or ends with '\n' + body, so the B1b nonce line '// ab-gate native-probe #<n>'
+//   still matches) is tracked (cleanup null, tag a string): tracked = 20 x probes per cycle (3 with Maglev on, 2 off),
+//   distinct probe sources === tracked (FX-TF B1b, C-92 (1) "a fresh probe", plan-FXTF-v1-delta2 TASK 5 / A11: a build that
+//   rebuilds a probe from identical source reads distinct 3 != 60 with Maglev on, 2 != 40 off), tracker.size() === 0 after
+//   <= 20 gc rounds, findings 0. A build whose probe text changed tracks < 20 x probes per cycle: the row fails.
 //   Must-fail control: the wrapper also pushes every probe to a global array -> size() reads 20 x probes per cycle.
 // The GATE line's gc numbers come from @zakkster/lite-gc-profiler over the 3 T1 runs: REPORTED only (the tool forces
 // its own collections: gcControl, gcWindow, the B/op windows), never gated here.
@@ -476,12 +479,15 @@ async function tfRetention(keep) {
     tracker.registerKernel(createOwnerCascadeOrphanKernel());
     if (keep) globalThis.__abTortureTfKept = [];
     let codes = '', tracked = 0;
-    // the wrapper closes over the tracker and the counter, never over a probe (it only tracks / keeps it)
+    const srcs = new Set();   // distinct probe sources (strings only: never a probe)
+    // the wrapper closes over the tracker, the counter and the source set, never over a probe (it only tracks / keeps it)
     function TrackedFunction(...args) {
         const f = REAL_FN(...args);
-        if (args.length === 2 && args[0] === 'x' && TTF_BODIES.includes(args[1])) {
+        const s = args[1];
+        if (args.length === 2 && args[0] === 'x' && typeof s === 'string' && TTF_BODIES.some((b) => s === b || s.endsWith('\n' + b))) {
             tracker.track(f, null, 'probe#' + tracked);
             tracked++;
+            srcs.add(s);
             if (keep) globalThis.__abTortureTfKept.push(f);
         }
         return f;
@@ -498,12 +504,12 @@ async function tfRetention(keep) {
     for (; rounds < 20 && tracker.size() > 0; rounds++) { globalThis.gc(); await settle(20); }
     const size = tracker.size(), findings = tracker.audit().length;
     if (keep) delete globalThis.__abTortureTfKept;
-    return { size, findings, codes, tracked, rounds };
+    return { size, findings, codes, tracked, rounds, distinct: srcs.size };
 }
 const ttf = await tfRetention(false);
-row(ttf.size === 0 && ttf.findings === 0 && ttf.codes === '' && ttf.tracked === TTF_WANT && ttf.rounds <= 20, 'T-TF armNatives probe retention',
+row(ttf.size === 0 && ttf.findings === 0 && ttf.codes === '' && ttf.tracked === TTF_WANT && ttf.distinct === ttf.tracked && ttf.rounds <= 20, 'T-TF armNatives probe retention',
     TTF_CYCLES + ' oracle-only runs (%IsMaglevEnabled() ' + TTF_MG + '): probes tracked ' + ttf.tracked + ' (want ' + TTF_WANT + ' = ' + TTF_CYCLES + ' x ' + TTF_PER +
-    ') tracker.size()=' + ttf.size + ' (want 0) after ' + ttf.rounds + ' gc rounds (want <= 20) findings=' + ttf.findings + (ttf.codes === '' ? ' every exit 0' : ttf.codes));
+    ') distinct sources ' + ttf.distinct + ' (want = tracked) tracker.size()=' + ttf.size + ' (want 0) after ' + ttf.rounds + ' gc rounds (want <= 20) findings=' + ttf.findings + (ttf.codes === '' ? ' every exit 0' : ttf.codes));
 const ttfc = await tfRetention(true);
 const keepRedTf = ttfc.size === TTF_WANT && ttfc.tracked === TTF_WANT;
 row(keepRedTf, 'T-TF control retained (must read red)', 'probes kept in a global array: tracker.size()=' + ttfc.size + ' (want ' + TTF_WANT + ') tracked ' + ttfc.tracked +
