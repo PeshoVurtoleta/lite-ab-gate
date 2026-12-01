@@ -22,7 +22,7 @@ const sha256 = (b) => createHash('sha256').update(b).digest('hex');
 const escRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 // ---------------------------------------------------------------- constants
-const MANIFEST = [   // C-29 test floor: every test/*.test.mjs in HEAD (U10a 14 + docs.test, FX-1 +3, FILLMAN +5, FX-4A +2, FX-4B burst 24 -1 (judge.fx4.todo deleted), FX-5A +1, FX-7 G1 +1 = 26; TH-1 +6 (3 FX-TF files missing from the floor + the 3 research-draft files) = 32 = every test/*.test.mjs on disk)
+const MANIFEST = [   // C-29 test floor: every test/*.test.mjs in HEAD (U10a 14 + docs.test, FX-1 +3, FILLMAN +5, FX-4A +2, FX-4B burst 24 -1 (judge.fx4.todo deleted), FX-5A +1, FX-7 G1 +1 = 26; TH-1 +6 (3 FX-TF files missing from the floor + the 3 research-draft files) = 32; FX-5B +2 (the real-heap and stubbed producer rows) = 34 = every test/*.test.mjs on disk)
     'docs.template.test.mjs', 'hotbody.parity.test.mjs', 'import.test.mjs', 'judge.extra.test.mjs', 'judge.rows.test.mjs',
     'mutants.test.mjs', 'parity.abgate.test.mjs', 'parity.proto.test.mjs', 'reproof.judge.test.mjs', 'selftest.untimed.test.mjs',
     'settle.test.mjs', 'spec.test.mjs', 'types.exports.test.mjs', 'workfloor.test.mjs', 'docs.test.mjs',
@@ -33,6 +33,7 @@ const MANIFEST = [   // C-29 test floor: every test/*.test.mjs in HEAD (U10a 14 
     'fx7.g1.test.mjs',   // FX-7 G1 B2
     'fxtf.test.mjs', 'fxtf.maglev.test.mjs', 'fxtf.nonce.test.mjs',   // TH-1: the FX-TF files were missing from the floor
     'adversarial.boundary.test.mjs', 'verdict.metamorphic.test.mjs', 'windowprobe.slice.test.mjs',   // TH-1 (SPEC C-94 (1)): the research-draft landing
+    'producer.fx5b.test.mjs', 'producer.fx5b.stub.test.mjs',   // FX-5B burst 40
 ];
 const BANNED_NUMBERS = ['44.36', '5661', '1.81', '1.19', '0.0028'];   // D10 (plus the literal '63 / 63')
 const PRE_REG = ['0.98', '1.02', '0.95', '1.05', '1.04'];   // C-36 pre-registered decimals: the only ones a PENDING text may hold
@@ -330,12 +331,12 @@ const CHECKS = {
         }
         return p;
     },
-    // D13 (C-59): the README workFloor section, the llms Contract section and the d.ts workFloor JSDoc name all 8 tool VOID kinds + prefix, pre-clock, (start, n), backstop
+    // D13 (C-59; FX-5B adds WINDOW-BYTES): the README workFloor section, the llms Contract section and the d.ts workFloor JSDoc name all 9 tool VOID kinds + prefix, pre-clock, (start, n), backstop
     D13(W) {
         const p = [];
         const m = /const TOOL_VOID_KINDS = Object\.freeze\(\[([^\]]*)\]\)/.exec(W.src);
         const kinds = m === null ? [] : [...m[1].matchAll(/'([^']+)'/g)].map((x) => x[1]);
-        if (kinds.length !== 8) p.push('ABGate.js TOOL_VOID_KINDS slice gave ' + kinds.length + ' kinds, plan says 8');
+        if (kinds.length !== 9) p.push('ABGate.js TOOL_VOID_KINDS slice gave ' + kinds.length + ' kinds, plan says 9');
         let doc = null;
         if (typeof W.dts !== 'string') p.push('ABGate.d.ts missing');
         else {
@@ -431,7 +432,7 @@ function sampleReadme() {
         'The reason is "<KIND> <text>".', '- A refusal prints STOP HARNESS: spec: <lane>.workFloor(...)', '',
         'A workFloor reason must not start with one of ' + kinds.replace(/'/g, '').replace(/,\s*/g, ', ') +
         ' (prefix rule: NANO x is reserved); checked pre-clock only for a workFloor pure in (start, n), else the backstop.', '',
-        '## Verdicts', '', 'The VOID kinds include TIER-SETTLE.', '',
+        '## Verdicts', '', 'The VOID kinds include TIER-SETTLE and WINDOW-BYTES.', '',
         'Every gate run is one dispatch; re-dispatch only on NO VERDICT.', '',
         'Versions 11.19, 441.36 and 56610 are not the banned numbers.', '',
         'markers: ' + Object.keys(injectionsOf(src)).length + ' (' + TIMED.length + ' timed)', '',
@@ -453,7 +454,7 @@ function sampleLlms() {
         '## Contract', '',
         '- VOID kinds (a workFloor reason may not START WITH one; prefix match): ' + kinds + '. Reason `"<KIND> <text>"`; a reserved-kind refusal prints STOP HARNESS: spec: ...',
         '- workFloor is checked pre-clock only when its answer depends on (start, n) alone; otherwise the per-lane check is a backstop.', '',
-        '## Allocation', '', 'TIER-SETTLE is also named here.', '',
+        '## Allocation', '', 'TIER-SETTLE and WINDOW-BYTES are also named here.', '',
         'Flags: ' + ns.REQUIRED_FLAGS.join(' '), '',
         'markers: ' + Object.keys(injectionsOf(readFileSync(join(ROOT, 'ABGate.js'), 'utf8'))).length + ' (' + TIMED.length + ' timed)', ''].join('\n');
 }
@@ -501,6 +502,12 @@ const MUTANTS = [
     ['D13', 'TIER-SETTLE dropped from the README workFloor section only (still named under Verdicts)', (W) => ({ ...W,
         readme: W.readme.split('\n').map((l) => (l.startsWith('A workFloor reason must not start') ? l.replace('TIER-SETTLE', 'TIER') : l)).join('\n') })],
     ['D13', 'TIER-SETTLE dropped from llms Contract', (W) => ({ ...W, llms: sub(W.llms, 'NAN, TIER-SETTLE. Reason', 'NAN, TIER. Reason') })],
+    ['D13', 'WINDOW-BYTES dropped from the README workFloor section only (FX-5B; still named under Verdicts)', (W) => ({ ...W,
+        readme: sub(W.readme, 'GC-WINDOW, WINDOW-BYTES, NAN, TIER-SETTLE (prefix rule', 'GC-WINDOW, NAN, TIER-SETTLE (prefix rule') })],
+    ['D13', 'WINDOW-BYTES dropped from llms Contract (FX-5B; still named under Allocation)', (W) => ({ ...W,
+        llms: sub(W.llms, 'GC-WINDOW, WINDOW-BYTES, NAN, TIER-SETTLE. Reason', 'GC-WINDOW, NAN, TIER-SETTLE. Reason') })],
+    ['D13', 'WINDOW-BYTES dropped from the d.ts workFloor JSDoc (FX-5B)', (W) => ({ ...W,
+        dts: sub(W.dts, 'GC-WINDOW, WINDOW-BYTES (the in-window loop allocated tool bytes), NAN', 'GC-WINDOW, NAN') })],
     ['D13', 'STOP HARNESS: spec: bullet deleted', (W) => ({ ...W, readme: sub(W.readme, '- A refusal prints STOP HARNESS: spec: <lane>.workFloor(...)\n', '') })],
     ['D14', 'r = 1.004, no log', (W) => ({ ...W, readme: sub(W.readme, SLOT_PENDING, SLOT + ' r = 1.004') })],
     ['D14', 'slot says PASS r = 1.004 beside PENDING', (W) => ({ ...W, readme: sub(W.readme, SLOT_PENDING, SLOT + ' PASS, median r = 1.004 on every lane; hosted dispatch PENDING.') })],
@@ -522,9 +529,9 @@ const MUTANTS = [
 ];
 
 // ---------------------------------------------------------------- rows
-test('self: 15 checks, 34 mutants, each check has a mutant', () => {
+test('self: 15 checks, 37 mutants, each check has a mutant', () => {
     assert.equal(IDS.length, 15);
-    assert.equal(MUTANTS.length, 34);
+    assert.equal(MUTANTS.length, 37);   // FX-5B +3: WINDOW-BYTES dropped from each D13 doc
     for (const id of IDS) assert.ok(MUTANTS.some((m) => m[0] === id), id + ' has no mutant');
 });
 

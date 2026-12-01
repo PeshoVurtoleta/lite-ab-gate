@@ -314,6 +314,14 @@ LitePerfGate path (`LitePerfGate/.handoff/research/timing-ab/<same relative path
 - **Gate:** none for P-7 (declined). P-9 is gated by test/producer.fx5.test.mjs (80 rows) and the 52 fx5-producer mutants (node 26 only); test/fx5-realm.timed.mjs (STATISTICAL) is PENDING: not run since burst 27 (last run on 74c91a33).
 - **Reopens with:** a reach failure P-9 cannot see (the reps-hoist and constant-fold hazards of neon-12 are documented as not detected) that a per-lane late-bend child would catch, and a ruling that clears the same gates.
 
+### A3. FX-5B: the PEAK reader was parked; log:8 is a documented MIN miss, and A1d is its row *(PARKED 2026-12-01 burst 37, Q-FX5B-CENSUS (a) "Ship O2: min", SPEC C-86 / A78; status: PARKED, ABGate.js 699cac7f)*
+- **What happened:** the B0 census read the fable lane `log:8` (audit/2026-11-27-crossaudit-fable/work/p9/leak2.gate.mjs) as MIN 0 / PEAK Infinity / HEAD 0, in 3 of 3 runs. The shipped reader takes the MIN over valid windows 1..4, so an allocation that skips any one valid window (e.g. one every 8th run() call) is not seen: the MIN reads that quiet window; an allocation present in every window is seen (a documented min miss). The PEAK reader would see it, and was parked: on 29 CLEAN lanes the PEAK read >= 1/64 or Infinity on 1 and the MIN on 0 (TABLE.txt :367, :386-387).
+- **Reason:** the ruling shipped MIN and recorded the miss; PEAK read Infinity on a clean lane in one run (see C7).
+- **Evidence:** .handoff/evidence/fx5b/census/TABLE.txt (`# MIN ... on CLEAN lanes: 0`, `# PEAK ... on CLEAN lanes: 1`; CENSUS f315b9fe = frozen dd97de33 + patch 1,2,C; QUIET, 3 runs, 70 lanes, 29 CLEAN); census/OUTCOME-RULED.txt (line 1 `OUTCOME O2`, the MIN-MISS line); .handoff/lite-ab-gate/plan-FX5B-v2-delta.md DELTA-4 item 6.
+- **Law:** law 4 (the coverage claim is read from the census outcome, not assumed).
+- **Gate:** test A1d (the 32 periodic-burst cells, all read 0 by design: the documented miss).
+- **Reopens with:** a consumer whose lane allocates in a periodic burst, or a PEAK / burst-aware reader that clears the census (0 clean-lane misses) and A1d.
+
 ## B. Defects found and fixed
 
 ### B1. `npm test` passed on a tree with no tests *(FOUND 2026-11-24, U1 TASK 0 coder; FIXED U1, C-29)*
@@ -743,6 +751,15 @@ LitePerfGate path (`LitePerfGate/.handoff/research/timing-ab/<same relative path
 - **Gate:** test/fxtf.nonce.test.mjs A9 (12 re-arms in one child: 0 STOP; must-fail control = the old same-source pMg line), test/fxtf.maglev.test.mjs A10 (distinct probe sources), test/torture.mjs T-TF (distinct probe sources === tracked), mutant `mgNonce` (group fx-tf-maglev). The A9 (b) control is a named NO VERDICT where sharing is false (node 26).
 - **Reopens with:** a V8 that caches feedback by something other than source text (then a distinct source no longer makes a probe fresh).
 
+### B27. The ALLOC reader's own reads cost bytes that moved with the tier (3944 -> 2904 -> 2568 B per window); dd97de33's min + Math.max(0, ..) clamp hid it *(FOUND 2026-12-01, FX-5B planner DELTA-4 / B0 census; FIXED in ABGate.js 699cac7f (B1 r2 APPROVED), SPEC C-86 / A77)*
+- **What happened:** the reader's own heap reads allocate, and that cost fell as the reader tiered up: 3944, then 2904, then 2568 B per window (B0 smoke, 1 run, host provenance not recorded). dd97de33 took a min and clamped the net at 0 (`Math.max(0, ..)`), so a tier-dependent self-cost could read as a clean 0 or as a false positive depending on when the window ran. The same entry is DELTA-2 TASK 8's "B27 reader self-cost" entry (one entry, not two).
+- **Root cause:** the self-cost was neither measured nor subtracted, and the clamp turned a negative net into a clean reading.
+- **Fix:** allocWindow settles the reader's own cost first (SELF_CAP 8 pairs -> HEAP_C; never settles -> Infinity), a negative or NaN net term makes the window invalid, and allocBop has no clamp (bN - b1 < 0 -> Infinity, VOID ALLOC).
+- **Evidence:** .handoff/evidence/fx5b/smoke/t5terms.log:1-3 and smoke/t5diag.log:3-5 (the 3944 / 2904 / 2568 B figures); .handoff/lite-ab-gate/plan-FX5B-v2-delta.md DELTA-4 item 6 (i); census/TABLE.txt (f315b9fe); .handoff/evidence/fx5b/b1r2/ (699cac7f).
+- **Law:** law 4.
+- **Gate:** test A1g (stub reader, k swept over every window position) and A77 rows; mutants dropping the settle, HEAP_C or the trailing-pair cost check.
+- **Reopens with:** a reader read path that allocates a different amount per tier, or any clamp of a negative net term.
+
 ## C. Measurements (this package's own runs on ABGate.js)
 
 Placement: the U9D numbers below were measured on ABGate.js d4991c39 (frozen copy of HEAD 224bf19), so they are section C,
@@ -877,6 +894,39 @@ not X.
 - **Gate:** none (diagnosis); test/hotbody.parity.test.mjs pins the hot-body slices.
 - **Reopens with:** a timedRounds source change, a different V8, or a later build's C3 re-check reading any difference.
 
+### C7. REPORTED: a PEAK reader reads `null:1e5:1e3` (r1 ohlc lane, AA column) Infinity in 1 of 3 census runs; the MIN reads 0 *(MEASURED 2026-12-01 burst 37, FX-5B B0 census; REPORTED, gates nothing; scope one lane, one host)*
+- **What happened:** test/fixtures/r1/ohlc-lane.mjs `null:1e5:1e3` AA read PEAK Infinity in run 1 of 3 (min 0). A PEAK reader would have printed a false VOID ALLOC on a clean lane; this is why MIN shipped (A3).
+- **Root cause:** not diagnosed here.
+- **Evidence:** census/TABLE.txt (the `PEAK >= 1/64 or Infinity on CLEAN lanes: 1` line and that lane's rows), OUTCOME-RULED.txt line "REPORTED PEAK false VOID ALLOC"; CENSUS f315b9fe, QUIET, 3 runs.
+- **Law:** none new.
+- **Gate:** none (REPORTED).
+- **Reopens with:** a reader change that reads PEAK, or the lane reading Infinity under MIN.
+
+### C8. HEAD-DIRTY: `rv:t` (test/fixtures/fx5/rt-ok.gate.mjs) reads Infinity on HEAD in 3 of 3 runs; OPEN, not diagnosed *(FOUND 2026-12-01 burst 37, FX-5B B0 census; OPEN; REPORTED)*
+- **What happened:** the S lane `fx5/rt-ok rv:t` read head=Infinity / Infinity / Infinity on the pre-FX-5B build, so the census left it out of the O2 / O3 decision (rule: a HEAD-dirty lane is named, never dropped silently). TABLE.txt lists it as the one HEAD-DIRTY lane (notes 1).
+- **Root cause:** not diagnosed.
+- **Evidence:** census/TABLE.txt line 391; OUTCOME-RULED.txt (HEAD-DIRTY line); .handoff/lite-ab-gate/plan-FX5B-v2-delta.md DELTA-2 TASK 8.
+- **Law:** none new.
+- **Gate:** none.
+- **Reopens with:** a diagnosis of why HEAD reads this lane Infinity, or its reading under the shipped reader.
+
+### C9. RETAINED lane=<id> bytes=<n>: whole-heap growth from runLane entry to its end, after a full gc(), including the lane's still-live data *(MEASURED 2026-12-01 burst 38, FX-5B B1 r2 stop gate; REPORTED, read by no verdict; not a post-lane retention or leak measure)*
+- **What happened:** the lane's last line is `RETAINED lane=<id> bytes=<-?int|NaN>` (C-86 fixes only its position and that it is REPORTED). Values on ABGate.js 699cac7f, 3 runs, 5 lanes, node v26.8.2 (V8 14.6.202.34-node.28), host QUIET (load1 1.18 at start, 1.22 at end), quiet-lock exit 0, run-major (bytes, runs 1 / 2 / 3): toy:clean 636168 / 635712 / 635712; bounds:1e5:1e3 301817064 / 301836496 / 301817128; bounds:1e5:1e5 301836240 / 301816344 / 301836240; null:1e5:1e3 292839648 / 292839616 / 292839632; keep:8 151834280 / 151834280 / 151834264.
+- **Reading:** run to run the figure moves by up to 19432 B on bounds:1e5:1e3 (301817064 to 301836496). Interpretation (not measured here): the large lanes hold their own still-live data at lane end, so the figure is not a leak signal. No threshold is set on it.
+- **Evidence:** .handoff/evidence/fx5b/b1r2/RETAINED.txt (extracted 2026-12-01T17:55:09Z from census-b1.mjs runs 17:52:24Z - 17:54:58Z, no busy node); .handoff/lite-ab-gate/plan-FX5B-v2-delta.md DELTA-5 item 8.
+- **Law:** none new (REPORTED tier).
+- **Gate:** none (REPORTED); none for the values; the line's position (last) is C-86.
+- **Reopens with:** a consumer that wants a post-lane retention figure (that needs a second reading after the lane's data is released, a new design), or a run reading a lane unlike these 5.
+
+### C10. Measurement trap: the C3 / C6 --trace-turbo-inlining trace is whole-process; a new cold forceOpt'd function reads as a timedRounds DIFF *(FOUND 2026-12-01 burst 38, FX-5B B1 c3 check; RULED SPEC A79; scope node v26.8.2 arm64 only)*
+- **What happened:** the C3 / C6 method compares the inlining trace of timedRounds against the frozen build. `--trace-turbo-filter` does not scope that trace: it covers the whole process. So a new function that is cold and force-optimized (heapAllUsed in B1) adds lines and the compare read DIFF (6 of 9 comparisons under the old rule). A79 replaced it with a scoped rule: every extra line must be owned by a function that is new in the build, and the timedRounds bracket, opt / deopt and disassembly must still be IDENTICAL after the 3 C3 normalizations.
+- **Result:** VERDICT PASS, 9 of 9 comparisons, and 5 of 5 must-fail controls read STOP for their own reason: i altered reference line, ii deleted reference line, iii extra line inside timedRounds, iv extra line owned by a function that already exists (newSpaceUsed), v extra line before timedRounds is done.
+- **Notes for the next C6 use:** (c) the compare decides "new function" by `function X(` text only, so an arrow or method definition is missed (fine for heapAllUsed, a plain function); extend the match before a build adds one. (d) the MEMU detached call (captured at import) was verified on node 26.8.2 only; node 22 and 24 are not installed locally, CI covers them.
+- **Evidence:** .handoff/evidence/fx5b/b1/c3/ (compare.log, compare.mjs, controls/, prov.log: 2026-12-01 16:28 UTC, load averages 1.41 1.86 2.20, node v26.8.2, V8 14.6.202.34-node.28; build 5ab46a3c vs frozen dd97de33).
+- **Law:** law 3.
+- **Gate:** none (a check); the 5 controls are in the c3 folder.
+- **Reopens with:** a build that adds an arrow / method function, a different V8, or a trace flag that scopes by function.
+
 ## D. Process lessons
 
 ### D1. A6 "no row changes" was asserted without grepping the oracle's API test *(FOUND 2026-11-25, U5 pre-coder / review r1; CORRECTED in SPEC A6; process)*
@@ -981,3 +1031,29 @@ not X.
 - **Law:** law 4.
 - **Gate:** test/producer.fx5.test.mjs A8: FTS_ROWS gets a frozenText column and 7 rows expecting null (tf 0x69, tf 0x11, an extra STOP ANCHOR line, f = null, tf = '81', a frozen text with 0 TF_BIT matches, one with 2): 11 rows.
 - **Reopens with:** a new clause in frozenTfSkipWhy (each clause needs a row that fails it alone).
+
+### D13. A control's premise was assumed: keep:* already read B 5.0001 / 1.2501 / 0.6251 / 0.1563 on HEAD in 3 of 3 runs *(FOUND 2026-12-01 burst 37, FX-5B plan DELTA-4 item 6 / census; process)*
+- **What happened:** the plan used the fable `keep:8/32/64/256` lanes as must-fail controls for the new reader. The census read them (B 5.0001 / 1.2501 / 0.6251 / 0.1563) on HEAD already, so the old reader saw them and they cannot fail only on the old code.
+- **Root cause:** the control's premise (HEAD misses it) was written, not measured.
+- **Rule:** measure a control's premise on the old build first.
+- **Evidence:** census/OUTCOME-RULED.txt (HEAD-VISIBLE line); .handoff/lite-ab-gate/plan-FX5B-v2-delta.md DELTA-4 item 6 (ii).
+- **Law:** law 4.
+- **Gate:** none (process): these lanes are never a must-fail control.
+- **Reopens with:** a control added without a run of it on the old build.
+
+### D14. census-b1.mjs matched its last-line check on the VERDICT line and summarized "ALL PASS" over FAIL rows *(FOUND 2026-12-01 burst 38, FX-5B B1 stop gate; FIXED before its numbers counted; process)*
+- **What happened:** the harness's last-line check matched the VERDICT line instead of the lane's last line, so its summary read ALL PASS while rows read FAIL. It was fixed before any of its numbers counted, and the outputs were re-read, not re-run.
+- **Root cause:** a match on a line class that appears more than once, with no check that the matched line was the last one.
+- **Evidence:** .handoff/evidence/fx5b/b1/census-b1.mjs, CENSUS.log, check.log.
+- **Law:** law 4.
+- **Gate:** none (process): a summary line is cross-checked against the row count.
+- **Reopens with:** another harness summary that is not checked against its rows.
+
+### D15. DELTA-5's TABLE row named one killing cell for two mutants, and each is killed by a different cell *(FOUND 2026-12-01 burst 39, B1 r2 review NITS; planner text, measurement-free)*
+- **What happened:** DELTA-5 TABLE row 330 reads "F5B-capLe; F5B-loopNoSettled: A1g (b) k 28 Infinity -> 0". Measured by the reviewer: capLe on A1g (b) k 28 reads Infinity / Infinity (it survives) and is killed only by item 2 flip-settle (Infinity -> 0); loopNoSettled survives flip-settle and is killed only by A1g (b) k 28.
+- **Root cause:** one row named two mutants with one cell.
+- **Rule:** a TABLE row naming two mutants must name each one's cell.
+- **Evidence:** .handoff/evidence/b39/REVIEW-B1-r2.md (NITS).
+- **Law:** law 4.
+- **Gate:** none (process); B2b registers capLe against flip-settle and loopNoSettled against A1g (b) k 28.
+- **Reopens with:** a plan row that names two mutants and one cell.

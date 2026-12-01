@@ -1,7 +1,7 @@
 // test/workfloor.test.mjs -- WF1 B2 (plan-C59-v1 TASK 5, ASSERTIONS A2 / A3; SPEC C-59 as extended by A26). DETERMINISTIC (C-3):
 // no timed number is read. Every run is --oracle-only (no clock) or runs under test/fixtures/workfloor/clock-trap.mjs
 // (performance.now throws at the first read, so no measurement can happen).
-// Expected values come from the SPEC and the plan, never from a run of the implementation: the 8 reserved tool VOID kinds are
+// Expected values come from the SPEC and the plan, never from a run of the implementation: the 9 reserved tool VOID kinds are
 // LITERALS below; the sweep's (start, n) pair set is computed here (n = the sizeWindow ladder minWindow 64 doubling to NQ = 512 for the
 // toy's 1024 ops; starts = roundStart of round -1 plus rounds 0..K-1, with roundStart(r) = imul(r + 1, 39313) & (NQ - 1)).
 // Rows (red on frozen 1a280a18 unless "pin"):
@@ -11,7 +11,7 @@
 //   R4  reserved only after make() ran: the sweep (no make) passes, the floorReason backstop STOPs
 //   R5  timed run under the clock trap: STOP before any HEADER / PROV / clock read       R5c pin: trap fires on the unmodified toy
 //   R6  pin: legal reasons are not STOPs (WORK-FLOOR ..., AL-LOC x); NANO x is reserved (prefix, P3)
-//   R7  drift gate: ABGate.js TOOL_VOID_KINDS == the 8 literals == every voids.push / settleVoid kind == the header comment; must-fail copies
+//   R7  drift gate: ABGate.js TOOL_VOID_KINDS == the 9 literals == every voids.push / settleVoid kind == the header comment; must-fail copies
 //   R8  pin: a non-string reason keeps the old format message
 //   R8b a non-string reason, timed under the clock trap: the sweep format-checks pre-clock (WF1 review r1 B2)
 //   R8c pin: leading space / lowercase / bare kind -> the format STOP, never the prefix check (WF1 review r1 B3)
@@ -31,8 +31,8 @@ const TRAP = pathToFileURL(join(ROOT, 'test', 'fixtures', 'workfloor', 'clock-tr
 // the package.json "torture" node flags
 const FLAGS = ['--expose-gc', '--allow-natives-syntax', '--no-concurrent-recompilation', '--min-semi-space-size=4', '--max-semi-space-size=4', '--single-threaded-gc'];
 
-// the 8 reserved tool VOID kinds, as literals (C-59); NOT read from the source
-const KINDS = ['SLOW-DEAD', 'AA-DRIFT', 'REPS-DRIFT', 'NOT-TF', 'ALLOC', 'GC-WINDOW', 'NAN', 'TIER-SETTLE'];
+// the 9 reserved tool VOID kinds, as literals (C-59 + FX-5B WINDOW-BYTES); NOT read from the source, in TOOL_VOID_KINDS order
+const KINDS = ['SLOW-DEAD', 'AA-DRIFT', 'REPS-DRIFT', 'NOT-TF', 'ALLOC', 'GC-WINDOW', 'WINDOW-BYTES', 'NAN', 'TIER-SETTLE'];
 
 const tmps = [];
 after(() => { for (const d of tmps) rmSync(d, { recursive: true, force: true }); });
@@ -110,24 +110,24 @@ function pairsFor(K) {
 }
 
 // ============================================================ R1
-test('R1: each of the 8 reserved kinds at every pair -> STOP HARNESS spec:, NO VERDICT (STOP HARNESS), exit 1, --oracle-only', () => {
+test('R1: each of the 9 reserved kinds at every pair -> STOP HARNESS spec:, NO VERDICT (STOP HARNESS), exit 1, --oracle-only', () => {
     const gate = variant({ wf: ENV_WF });
     const res = drive(KINDS.map((k) => ({ gate, opts: { oracleOnly: true, run: 'toy:clean' }, env: { WF_KIND: k, WF_S: '', WF_N: '' } })));
-    assert.equal(res.length, 8);
+    assert.equal(res.length, 9);
     KINDS.forEach((k, i) => assertReservedStop(res[i], k, k));
 });
 test('R1: the reserved kind at exactly ONE (start, n) pair is found, for every pair of the sweep (K=13), kinds rotated', () => {
     const gate = variant({ wf: ENV_WF });
     const pairs = pairsFor(13);
     assert.ok(pairs.length >= 40, 'coverage floor: >= 40 distinct pairs, got ' + pairs.length);
-    const res = drive(pairs.map(([s, n], i) => ({ gate, opts: { oracleOnly: true, K: 13, run: 'toy:clean' }, env: { WF_KIND: KINDS[i % 8], WF_S: String(s), WF_N: String(n) } })));
+    const res = drive(pairs.map(([s, n], i) => ({ gate, opts: { oracleOnly: true, K: 13, run: 'toy:clean' }, env: { WF_KIND: KINDS[i % KINDS.length], WF_S: String(s), WF_N: String(n) } })));
     const used = new Set();
     pairs.forEach(([s, n], i) => {
-        used.add(KINDS[i % 8]);
-        const m = assertReservedStop(res[i], KINDS[i % 8], 'pair (' + s + ', ' + n + ')');
+        used.add(KINDS[i % KINDS.length]);
+        const m = assertReservedStop(res[i], KINDS[i % KINDS.length], 'pair (' + s + ', ' + n + ')');
         assert.deepEqual([+m[1], +m[2]], [s, n], 'the STOP names the offending pair');
     });
-    assert.equal(used.size, 8, 'coverage floor: all 8 kinds exercised');
+    assert.equal(used.size, 9, 'coverage floor: all 9 kinds exercised');
 });
 // ============================================================ R2
 test('R2: reserved only at n === 512 (the largest window) -> STOP naming n 512', () => {
@@ -214,7 +214,7 @@ test('R8c (pin): reasons that dodge the prefix (leading space, lowercase, bare k
     }
 });
 // ============================================================ R7 drift gate
-/** Problems found in an ABGate.js source text (empty = in sync with the test's 8 literals). */
+/** Problems found in an ABGate.js source text (empty = in sync with the test's 9 literals). */
 function driftProblems(src) {
     const p = [];
     const decls = src.match(/\bconst TOOL_VOID_KINDS\b/g) || [];
@@ -222,31 +222,35 @@ function driftProblems(src) {
     const m = /\bconst TOOL_VOID_KINDS\s*=\s*Object\.freeze\(\[([^\]]*)\]\)/.exec(src);
     const set = m === null ? [] : [...m[1].matchAll(/'([A-Z][A-Z0-9-]*)'/g)].map((x) => x[1]);
     const want = [...KINDS].sort().join(',');
-    const same = (name, list) => { if ([...new Set(list)].sort().join(',') !== want) p.push(name + ' != the 8 kinds: ' + [...new Set(list)].sort().join(',')); };
+    const same = (name, list) => { if ([...new Set(list)].sort().join(',') !== want) p.push(name + ' != the 9 kinds: ' + [...new Set(list)].sort().join(',')); };
     same('TOOL_VOID_KINDS', set);
     same('voids.push + settleVoid kinds', [...src.matchAll(/voids\.push\('([A-Z][A-Z0-9-]*) /g), ...src.matchAll(/settleVoid = '([A-Z][A-Z0-9-]*) /g)].map((x) => x[1]));
     const h = /^\/\/ VOID kinds per lane: ([^\n]*(?:\n\/\/[^\n]*?)?) plus\b/m.exec(src);
     same('header comment list', h === null ? [] : h[1].replace(/\n\/\//g, ' ').split(',').map((s) => s.trim()).filter((s) => s !== ''));
     return p;
 }
-test('R7: ABGate.js TOOL_VOID_KINDS == the 8 literals == every voids.push / settleVoid kind == the header comment list', () => {
+test('R7: ABGate.js TOOL_VOID_KINDS == the 9 literals == every voids.push / settleVoid kind == the header comment list', () => {
     assert.deepEqual(driftProblems(readFileSync(ABGATE, 'utf8')), []);
 });
 // a synthetic in-sync source (independent of ABGate.js), shaped like the real one, for the must-fail copies
 const GOOD = [
-    '// VOID kinds per lane: SLOW-DEAD, AA-DRIFT, REPS-DRIFT, NOT-TF, ALLOC, GC-WINDOW, NAN, TIER-SETTLE, plus the lane\'s workFloor',
-    '// reason.',
-    "const TOOL_VOID_KINDS = Object.freeze(['SLOW-DEAD', 'AA-DRIFT', 'REPS-DRIFT', 'NOT-TF', 'ALLOC', 'GC-WINDOW', 'NAN', 'TIER-SETTLE']);",
+    '// VOID kinds per lane: SLOW-DEAD, AA-DRIFT, REPS-DRIFT, NOT-TF, ALLOC, GC-WINDOW, WINDOW-BYTES, NAN, TIER-SETTLE, plus the lane\'s',
+    '// workFloor reason.',
+    "const TOOL_VOID_KINDS = Object.freeze(['SLOW-DEAD', 'AA-DRIFT', 'REPS-DRIFT', 'NOT-TF', 'ALLOC', 'GC-WINDOW', 'WINDOW-BYTES', 'NAN', 'TIER-SETTLE']);",
     "let settleVoid = null; settleVoid = 'TIER-SETTLE pass-bytes 1';",
     "voids.push('GC-WINDOW major 1'); voids.push('ALLOC a 1'); voids.push('NOT-TF a'); voids.push('NAN a');",
-    "voids.push('AA-DRIFT 1'); voids.push('SLOW-DEAD 1'); voids.push('REPS-DRIFT 1');",
+    "voids.push('AA-DRIFT 1'); voids.push('SLOW-DEAD 1'); voids.push('REPS-DRIFT 1'); voids.push('WINDOW-BYTES tool-bytes=' + b + ' != 0');",
 ].join('\n');
-test('R7 must-fail copies: the checker passes a synthetic in-sync source, and catches a new voids.push kind, a const without TIER-SETTLE, a second declaration, a stale header', () => {
+test('R7 must-fail copies: the checker passes a synthetic in-sync source, and catches a new voids.push kind, a const without TIER-SETTLE, a const without WINDOW-BYTES, a second declaration, a stale header', () => {
     assert.deepEqual(driftProblems(GOOD), [], 'control: the synthetic source is in sync');
     assert.ok(driftProblems(GOOD + "\nvoids.push('ZZZ-NEW x');\n").length > 0, 'extra voids.push kind');
     const noTier = GOOD.replace(", 'TIER-SETTLE']", ']');
     assert.notEqual(noTier, GOOD);
     assert.ok(driftProblems(noTier).length > 0, 'const without TIER-SETTLE');
+    const noWb = GOOD.replace(", 'WINDOW-BYTES'", '');
+    assert.notEqual(noWb, GOOD);
+    assert.equal(noWb.split('\n')[2].includes('WINDOW-BYTES'), false, 'the const line lost WINDOW-BYTES');
+    assert.ok(driftProblems(noWb).length > 0, 'const without WINDOW-BYTES (FX-5B)');
     const decl = GOOD.split('\n')[2];
     assert.ok(driftProblems(GOOD + '\n' + decl + '\n').length > 0, 'two declarations');
     const noHeader = GOOD.replace(', TIER-SETTLE, plus', ', plus');

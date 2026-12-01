@@ -24,8 +24,8 @@
 //
 // Exits (as ab-gate :59-64): 0 PASS | 3 FINDING | 2 NO VERDICT | 1 STOP (ORACLE, ANCHOR, CLI, FLAGS, CLASSIFIER, HARNESS)
 // or CRASH. `--oracle-only`: 0 = no VOID on a gated lane, 2 = a VOID on a gated lane. `--selftest`: 0 / 1.
-// VOID kinds per lane: SLOW-DEAD, AA-DRIFT, REPS-DRIFT, NOT-TF, ALLOC, GC-WINDOW, NAN, TIER-SETTLE, plus the lane's workFloor
-// reason, which must not start with one of them (this list is TOOL_VOID_KINDS: reserved, C-59).
+// VOID kinds per lane: SLOW-DEAD, AA-DRIFT, REPS-DRIFT, NOT-TF, ALLOC, GC-WINDOW, WINDOW-BYTES, NAN, TIER-SETTLE, plus the
+// lane's workFloor reason, which must not start with one of them (this list is TOOL_VOID_KINDS: reserved, C-59).
 // Rung E2 (C-23, Q-HOTLOOP (a)): the in-window loop is the TF-forced timedRounds (t0 / t1 in a Float64Array(2) slot),
 // armed once per timed run on 5 tool-owned dummy entries; not TF across a window = VOID NOT-TF (tool). Each timed lane
 // prints `WINDOW lane=<id> tool-bytes=<n> scavenges=<k>` (new-space bytes allocated in the window, net of the probe).
@@ -124,7 +124,7 @@ const LANE_ID_RE = /^[A-Za-z0-9:._-]+$/;
 const WORDS = Object.freeze(['FASTER', 'SLOWER', 'WITHIN']);
 // C-59: the tool's own VOID kinds (the list at the top of this file), reserved: a workFloor reason that starts with one is
 // STOP HARNESS (floorCheck, pre-clock in floorSweep and again in floorReason)
-const TOOL_VOID_KINDS = Object.freeze(['SLOW-DEAD', 'AA-DRIFT', 'REPS-DRIFT', 'NOT-TF', 'ALLOC', 'GC-WINDOW', 'NAN', 'TIER-SETTLE']);
+const TOOL_VOID_KINDS = Object.freeze(['SLOW-DEAD', 'AA-DRIFT', 'REPS-DRIFT', 'NOT-TF', 'ALLOC', 'GC-WINDOW', 'WINDOW-BYTES', 'NAN', 'TIER-SETTLE']);
 
 class Stop extends Error { constructor(reason, msg) { super(msg); this.reason = reason; } }
 function stop(reason, msg) { throw new Stop(reason, msg); }
@@ -290,33 +290,99 @@ function newSpaceUsed() {
     for (const s of getHeapSpaceStatistics()) if (s.space_name === 'new_space') return s.space_used_size;
     return -1;
 }
+// C-86 / C-72 M1 (FX-5B): ALLOC reads the whole heap. heapAllUsed(T) writes the space_used_size of new_space, old_space,
+// new_large_object_space and large_object_space and MEMU().arrayBuffers into T[0..4] and returns 0, or -1 when a space is
+// missing or a term is not a finite number >= 0 (unmeasured, never a partial 0). MEMU = process.memoryUsage captured at
+// import (Q-FX5B-MEMU (a), A76): a gate that swaps process.memoryUsage cannot hide arrayBuffers. Only 0 / -1 crosses the
+// call; the terms stay in Float64Array slots. HEAP_C = the reader's own per-read cost per term (allocWindow's settle,
+// Q-FX5B-SELF (a), A77). newSpaceUsed / windowProbe / tierSettle stay new-space (C-72).
+const HEAP_T0 = new Float64Array(5), HEAP_T1 = new Float64Array(5), HEAP_T2 = new Float64Array(5), HEAP_C = new Float64Array(5), MEMU = process.memoryUsage;
+function heapAllUsed(T) {
+    T[0] = -1; T[1] = -1; T[2] = -1; T[3] = -1;
+    for (const s of getHeapSpaceStatistics()) {
+        const nm = s.space_name;
+        if (nm === 'new_space') T[0] = s.space_used_size;
+        else if (nm === 'old_space') T[1] = s.space_used_size;
+        else if (nm === 'new_large_object_space') T[2] = s.space_used_size;
+        else if (nm === 'large_object_space') T[3] = s.space_used_size;
+    }
+    const ab = MEMU().arrayBuffers;
+    T[4] = typeof ab === 'number' ? ab : NaN;
+    for (let j = 0; j < 5; j++) if (!(T[j] >= 0 && T[j] < Infinity)) return -1;   // NaN / missing / Infinity: fail closed
+    return 0;
+}
 // The window is the column's own timed window (ops [0, n) x its reps), not ab-gate's fixed ALLOC_N = 16384 ops: a lane's
 // op domain may be smaller than ALLOC_N, and a slow column (a linear baseline) cannot afford 16384 x 6 x 5 ops.
-function allocWindow(e, n, reps) {
+// allocWindow(e, n, reps, start): settle first (Q-FX5B-SELF (a), A77): heapAllUsed twice, forceOpt(heapAllUsed), then up to
+// SELF_CAP empty read pairs until two pairs in a row cost the same on every term -> HEAP_C (the reader's own per-read cost);
+// never settles -> null. Then ALLOC_WINDOWS GC-fenced windows: T0, run(state, start, n, reps), T1, T2 (a trailing empty
+// read). A window is invalid when a GC ran in it, a read returned -1, any term of T2 - T1 differs from HEAP_C (inv-cost:
+// the reader's cost moved), or any net term T1 - T0 - HEAP_C is negative or NaN (SHRINK, C-90 (2)); window 0 is skipped.
+// -> the MIN of the summed net terms over valid windows 1..4 (C-90 (1) min, A78); a burst missing any valid window reads
+// its quiet window (A1d); null when fewer than ALLOC_WINDOWS >>> 1 are valid. A throw inside the window stops the
+// profiler first, then rethrows (C-94 (8), the windowProbe pattern).
+const SELF_CAP = 8;
+function allocWindow(e, n, reps, start) {
+    heapAllUsed(HEAP_T1);
+    heapAllUsed(HEAP_T1);
+    forceOpt(heapAllUsed);
+    let settled = false, prevOk = false;
+    for (let p = 0; p < SELF_CAP && !settled; p++) {
+        const ok = heapAllUsed(HEAP_T1) === 0 && heapAllUsed(HEAP_T2) === 0;
+        let same = ok && prevOk;
+        for (let j = 0; j < 5; j++) {
+            const c = HEAP_T2[j] - HEAP_T1[j];
+            if (c !== HEAP_C[j]) same = false;
+            HEAP_C[j] = c;
+        }
+        settled = same;
+        prevOk = ok;
+    }
+    if (!settled) return null;
     let min = -1, valid = 0;
     for (let w = 0; w < ALLOC_WINDOWS; w++) {
         globalThis.gc({ type: 'minor' });
         const gp = new GCProfiler();
         gp.start();
-        const s0 = newSpaceUsed();
-        e.run(e.state, 0, n, reps);
-        const s1 = newSpaceUsed();
+        let r0 = -1, r1 = -1, r2 = -1;
+        try {
+            r0 = heapAllUsed(HEAP_T0);
+            e.run(e.state, start, n, reps);
+            r1 = heapAllUsed(HEAP_T1);
+            r2 = heapAllUsed(HEAP_T2);
+        } catch (err) { gp.stop(); throw err; }   // a throw inside the window never leaves this profiler running
         const gcs = gp.stop().statistics.length;
-        if (s0 < 0 || s1 < 0 || gcs !== 0 || w === 0) continue;
+        if (r0 < 0 || r1 < 0 || r2 < 0 || gcs !== 0 || w === 0) continue;
+        let d = 0;
+        for (let j = 0; j < 5; j++) {
+            const t = HEAP_T1[j] - HEAP_T0[j] - HEAP_C[j];
+            if (HEAP_T2[j] - HEAP_T1[j] !== HEAP_C[j] || !(t >= 0)) { d = -1; break; }
+            d += t;
+        }
+        if (d < 0) continue;
         valid++;
-        if (min < 0 || s1 - s0 < min) min = s1 - s0;
+        if (min < 0 || d < min) min = d;
     }
     return valid >= (ALLOC_WINDOWS >>> 1) ? min : null;
 }
-function allocBop(e, n) {
-    forceOpt(e.run);
-    e.run(e.state, 0, n, 1);
-    e.run(e.state, 0, n, 1);
-    allocWindow(e, n, e.reps);
-    const b1 = allocWindow(e, n, e.reps);
-    const bN = allocWindow(e, n, ALLOC_REPS * e.reps);
-    if (b1 === null || bN === null) return Infinity;
-    return Math.max(0, bN - b1) / ((ALLOC_REPS - 1) * n * e.reps);
+// allocBop(e, n, s1): B/op = (bN - b1) / ((ALLOC_REPS - 1) n reps), the max over STARTS = {0, s1} deduped (Q-FX5B-STARTS
+// (a)); every start runs the full sequence; per start a null window set or bN < b1 reads Infinity (VOID ALLOC), never a
+// clamped 0 (C-90 (2)).
+function allocBop(e, n, s1) {
+    let best = 0;
+    for (let k = 0; k < 2; k++) {
+        const st = k === 0 ? 0 : s1;
+        if (k === 1 && st === 0) break;
+        forceOpt(e.run);
+        e.run(e.state, st, n, 1);
+        e.run(e.state, st, n, 1);
+        allocWindow(e, n, e.reps, st);
+        const b1 = allocWindow(e, n, e.reps, st);
+        const bN = allocWindow(e, n, ALLOC_REPS * e.reps, st);
+        const v = b1 === null || bN === null || !(bN - b1 >= 0) ? Infinity : (bN - b1) / ((ALLOC_REPS - 1) * n * e.reps);
+        if (!(v <= best)) best = v === v ? v : Infinity;
+    }
+    return best;
 }
 
 // ---------------------------------------------------------------- spec (the gate file) -> validated, fail closed
@@ -984,7 +1050,14 @@ function armTimed(inject) {
 }
 
 // ---------------------------------------------------------------- timed lane (ab-gate :727-815)
+// C-86 RETAINED (Q-FX5B-RETPOS (a), REPORTED, never judged): runLane reads the whole heap (heapAllUsed) after a full gc()
+// at its entry and again at its end; the lane's last line is `RETAINED lane=<id> bytes=<end - entry>` (NaN when either read
+// returned -1). RET_T holds one read's 5 terms; the entry total stays in the lane's own Float64Array(1) slot.
+const RET_T = new Float64Array(5);
 async function runLane(ctx, L, cols, K, inject) {
+    const ret0 = new Float64Array(1);
+    globalThis.gc();
+    ret0[0] = heapAllUsed(RET_T) === 0 ? RET_T[0] + RET_T[1] + RET_T[2] + RET_T[3] + RET_T[4] : NaN;
     const entries = buildEntries(L, cols, ctx.jspec.C);
     // Q-WARM (a): K + 1 rounds in the GC window; round 0 is a warm round, dropped from EVERY column before the medians
     const KR = K + 1;
@@ -1058,12 +1131,14 @@ async function runLane(ctx, L, cols, K, inject) {
     if (inject === 'post-bend') LATE[0] = 1;
     const tierEnd = live.map((e) => (optStatus(e.run) & TF_BIT) !== 0);
     if (w.major !== 0) voids.push('GC-WINDOW major ' + w.major);
+    // C-86 / C-73 producer half: the window's own new-space bytes (net of the probe) must read exactly 0; NaN counts, -0 is 0
+    if (win.bytes !== 0) voids.push('WINDOW-BYTES tool-bytes=' + win.bytes + ' != 0');
     const fresh = refAll(L);
     for (const e of live) verifyAll(e, L, fresh, 'after timing, fresh reference');
     for (const e of live) checkArr(e, L, 'after timing');
     const bop = {};
     for (const e of live) {
-        const b = allocBop(e, n);
+        const b = allocBop(e, n, starts[1]);
         if (!(e.col in bop) || b > bop[e.col]) bop[e.col] = b;
     }
     identCheck('after B/op', L.id);   // C-90 (3): after the B/op loop, outside the newSpaceUsed..allocBop span
@@ -1111,6 +1186,9 @@ async function runLane(ctx, L, cols, K, inject) {
     say(ctx, 'RAW lane=' + L.id + ' B/A=' + raw('B') + ' AA=' + raw('AA') + ' SLOW=' + raw('SLOW') + (hasAB ? ' AB=' + raw('AB') : ''));
     say(ctx, 'WARM lane=' + L.id + ' round 0 (discarded, not in any median) ' + liveCols.map((c) => c.id + '/A=' + fmt(warm0[c.id] / warm0.A, 4)).join(' '));
     for (const v of voids) say(ctx, 'VOID ' + v.split(' ')[0] + ' lane=' + L.id + ': ' + v);
+    globalThis.gc();
+    const ret1 = heapAllUsed(RET_T) === 0 ? RET_T[0] + RET_T[1] + RET_T[2] + RET_T[3] + RET_T[4] : NaN;
+    say(ctx, 'RETAINED lane=' + L.id + ' bytes=' + (ret1 - ret0[0]));
     return row;
 }
 
@@ -2091,7 +2169,7 @@ function allocRow() {
     const sink = new Array(256).fill(null);
     const scav = { run: mk('const o = new Array(64); o[0] = i; st.sink[i & 255] = o; a = (a + o.length) | 0;'), state: { sink }, reps: 1 };
     const clean = { run: mk('a = (a + i) | 0;'), state: { sink }, reps: 1 };
-    const bS = allocBop(scav, 1 << 16), bC = allocBop(clean, 1 << 12);
+    const bS = allocBop(scav, 1 << 16, 0), bC = allocBop(clean, 1 << 12, 0);
     return { ok: bS === Infinity && bC >= 0 && bC < ALLOC_MAX, txt: 'allocBop: scavenging window ' + bS + ' (want Infinity), clean window ' + fmt(bC, 4) + ' (want [0, 1/64))' };
 }
 /** The run's frozen HEADER line, as main prints it (C-30: a selftest run prints its own, so the frozen-only live-drift

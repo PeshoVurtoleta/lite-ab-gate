@@ -58,6 +58,20 @@
 //   rebuilds a probe from identical source reads distinct 3 != 60 with Maglev on, 2 != 40 off), tracker.size() === 0 after
 //   <= 20 gc rounds, findings 0. A build whose probe text changed tracks < 20 x probes per cycle: the row fails.
 //   Must-fail control: the wrapper also pushes every probe to a global array -> size() reads 20 x probes per cycle.
+// A3 (FX-5B, C-86 / C-90; plan-FX5B-v1 TASK 7, DELTA-5 items 6 / 8), DETERMINISTIC counts on runs this file already makes:
+//   the 3 T1 toy:clean runs and the 3 T-SETTLE R1 runs each read: 0 VOID WINDOW-BYTES lines, every RESULT bop column exactly
+//   <col>:0.0000, and exactly 1 line matching ^RETAINED lane=\S+ bytes=-?\d+$ for the lane, positioned AFTER every RESULT /
+//   RAW / WARM / VOID line of that lane (C-86: RETAINED is the lane's last line). The bytes value is REPORTED only, never
+//   asserted. ABGate pushes WINDOW-BYTES iff win.bytes !== 0, so a control whose WINDOW reads tool-bytes > 0 (boxed,
+//   tool-deopt, T-SETTLE no-settle) prints exactly 1 `VOID WINDOW-BYTES lane=<id>: WINDOW-BYTES tool-bytes=<n> != 0` with n =
+//   its WINDOW tool-bytes, and its RETAINED line (exactly 1) follows that VOID line; those controls still must read red.
+//   A build printing RETAINED before the VOID loop (fx5b note: retFirst) fails the control rows; one printing it twice fails
+//   every row that counts it.
+// A4 (FX-5B, plan-FX5B-v1 TASK 7): 20 cycles of the sliced newSpaceUsed .. allocBop (as test/teeth.test.mjs T5 slices it, the
+//   tool's own ALLOC_REPS / ALLOC_WINDOWS, allocBop(e, n, 0)) on a fresh entry per cycle whose run() builds one
+//   new Array(20000) (a young large object) per call; each entry's state tracked by lite-leak (cleanup null, tag a string):
+//   tracker.size() === 0 after <= 20 gc rounds, findings 0, every result a number. Must-fail control: the states pushed
+//   to a global array -> size() reads 20. The B/op values are REPORTED only.
 // The GATE line's gc numbers come from @zakkster/lite-gc-profiler over the 3 T1 runs: REPORTED only (the tool forces
 // its own collections: gcControl, gcWindow, the B/op windows), never gated here.
 // AB_TORTURE_TOOL=<path> runs every row against another build (revert check: the frozen pre-E2 build must fail).
@@ -128,6 +142,38 @@ function windowsOf(text) {
 }
 const has = (text, re) => text.split('\n').some((l) => re.test(l));
 const settle = (ms) => new Promise((r) => { setTimeout(r, ms); });
+// A3 (FX-5B): the RETAINED grammar and the WINDOW-BYTES VOID line, retyped here (never read from the tool)
+const RETAINED_RE = /^RETAINED lane=\S+ bytes=-?\d+$/;
+const WB_RE = /^VOID WINDOW-BYTES lane=(\S+): WINDOW-BYTES tool-bytes=(-?\d+|NaN) != 0$/;
+/** A3: the lane's RETAINED lines -> { ok, txt }: exactly 1 line starting 'RETAINED ' in the run, it matches RETAINED_RE for
+ *  `lane`, and it comes after every RESULT / RAW / WARM / VOID line of that lane (the lane's last line, C-86). */
+function retainedOf(text, lane) {
+    const ls = text.split('\n');
+    const at = [];
+    for (let i = 0; i < ls.length; i++) if (ls[i].startsWith('RETAINED ')) at.push(i);
+    const good = at.length === 1 && RETAINED_RE.test(ls[at[0]]) && ls[at[0]].startsWith('RETAINED lane=' + lane + ' ');
+    let last = -1;
+    for (let i = 0; i < ls.length; i++) {
+        const l = ls[i];
+        if (l.startsWith('RESULT lane=' + lane + ' ') || l.startsWith('RAW lane=' + lane + ' ') || l.startsWith('WARM lane=' + lane + ' ') || (l.startsWith('VOID ') && l.includes(' lane=' + lane + ': '))) last = i;
+    }
+    const after = good && at[0] > last && last >= 0;
+    return { ok: good && after, txt: 'RETAINED lines ' + at.length + ' (want 1)' + (at.length === 1 ? ' [' + ls[at[0]] + ']' : '') + ' grammar+lane ' + good + ' last of the lane ' + after };
+}
+/** A3: the VOID WINDOW-BYTES lines of a run -> { n, ok(want) }: want = null -> 0 lines; else exactly 1 for `lane` reading tool-bytes `want`. */
+function wbOf(text, lane, want) {
+    const ls = text.split('\n').filter((l) => l.startsWith('VOID WINDOW-BYTES '));
+    if (want === null) return { ok: ls.length === 0, txt: 'VOID WINDOW-BYTES ' + ls.length + ' (want 0)' };
+    const m = ls.length === 1 ? WB_RE.exec(ls[0]) : null;
+    const ok = m !== null && m[1] === lane && m[2] === String(want);
+    return { ok, txt: 'VOID WINDOW-BYTES ' + ls.length + ' (want 1, tool-bytes=' + want + ')' + (m === null ? '' : ' [tool-bytes=' + m[2] + ']') };
+}
+/** A3: every RESULT bop column of `lane` reads exactly <col>:0.0000 (n columns, n > 0). */
+function bopZero(text, lane, n) {
+    const res = text.split('\n').find((l) => l.startsWith('RESULT lane=' + lane + ' ')) || '';
+    const cols = ((/ bop=(\S+)/.exec(res) || [])[1] || '').split(',').filter((x) => x !== '');
+    return { ok: cols.length === n && cols.every((x) => /^[A-Z]+:0\.0000$/.test(x)), txt: 'bop ' + (cols.join(',') || '(none)') + ' (want ' + n + ' x 0.0000)' };
+}
 function sinkOut() { return { text: '', write(s) { this.text += s; return true; } }; }
 async function gateRun(opts) {
     const out = sinkOut();
@@ -164,10 +210,12 @@ for (let i = 0; i < RUNS; i++) {
     entriesSeen = cols * C_COPIES;
     const gcWin = has(r.text, /^VOID GC-WINDOW /), notTf = has(r.text, /^VOID NOT-TF /), stopped = has(r.text, /^(STOP|CRASH) /);
     for (const x of w) if (x.bytes > maxBytes) maxBytes = x.bytes;
-    const ok = r.code === 2 && w.length === 1 && w[0].lane === LANE && w[0].bytes === 0 && w[0].scav === 0 && !gcWin && !notTf && !stopped && cols === 4;
+    const wb1 = wbOf(r.text, LANE, null), bz1 = bopZero(r.text, LANE, 4), rt1 = retainedOf(r.text, LANE);   // A3 (FX-5B)
+    const ok = r.code === 2 && w.length === 1 && w[0].lane === LANE && w[0].bytes === 0 && w[0].scav === 0 && !gcWin && !notTf && !stopped && cols === 4 && wb1.ok && bz1.ok && rt1.ok;
     row(ok, 'T1 run ' + (i + 1) + '/' + RUNS, 'exit ' + r.code + ' (want 2) WINDOW lines ' + w.length + ' (want 1)' +
         w.map((x) => ' [lane=' + x.lane + ' tool-bytes=' + x.bytes + ' scavenges=' + x.scav + ']').join('') + ' (want 0 / 0)' +
-        ' VOID GC-WINDOW ' + gcWin + ' VOID NOT-TF ' + notTf + ' STOP/CRASH ' + stopped + ' bop columns ' + cols + ' (want 4)');
+        ' VOID GC-WINDOW ' + gcWin + ' VOID NOT-TF ' + notTf + ' STOP/CRASH ' + stopped + ' bop columns ' + cols + ' (want 4)' +
+        ' | A3 ' + wb1.txt + ' ' + bz1.txt + ' ' + rt1.txt);
 }
 await settle(50);
 const gs = gcp.summary();
@@ -178,18 +226,20 @@ process.env.AB_GATE_INJECT = 'boxed';
 const rb = await gateRun({ run: LANE, K });
 delete process.env.AB_GATE_INJECT;
 const wb = windowsOf(rb.text);
-const boxRed = wb.length === 1 && wb[0].bytes >= BOX_MIN;
+const wbB = wb.length === 1 ? wbOf(rb.text, LANE, wb[0].bytes) : { ok: false, txt: 'VOID WINDOW-BYTES (no single WINDOW line)' }, rtB = retainedOf(rb.text, LANE);   // A3 (FX-5B)
+const boxRed = wb.length === 1 && wb[0].bytes >= BOX_MIN && wbB.ok && rtB.ok;
 row(boxRed, 'T1 control boxed (must read red)', 'exit ' + rb.code + ' WINDOW ' + wb.map((x) => 'tool-bytes=' + x.bytes + ' scavenges=' + x.scav).join(' | ') +
-    ' (want 1 line, tool-bytes >= ' + BOX_MIN + ' = 16 x ' + (K + 1) + ' x ' + ENTRIES + ') -> ' + (boxRed ? 'red' : 'NOT RED'));
+    ' (want 1 line, tool-bytes >= ' + BOX_MIN + ' = 16 x ' + (K + 1) + ' x ' + ENTRIES + ') | A3 ' + wbB.txt + ' ' + rtB.txt + ' -> ' + (boxRed ? 'red' : 'NOT RED'));
 
 // control: tool-deopt (child: %NeverOptimizeFunction(timedRounds) is permanent for the process)
 const rd = child(TOOL, [TOY, '--run', LANE, '--K', String(K)], { AB_GATE_INJECT: 'tool-deopt' });
 const wd = windowsOf(rd.text);
 const deoptVoid = has(rd.text, /^VOID NOT-TF lane=toy:clean: NOT-TF tool /);
 const deoptMid = has(rd.text, /\(TF at window start true, end false\)/);
-const deoptRed = wd.length === 1 && wd[0].bytes >= DEOPT_MIN && deoptVoid && deoptMid;
+const wbD = wd.length === 1 ? wbOf(rd.text, LANE, wd[0].bytes) : { ok: false, txt: 'VOID WINDOW-BYTES (no single WINDOW line)' }, rtD = retainedOf(rd.text, LANE);   // A3 (FX-5B)
+const deoptRed = wd.length === 1 && wd[0].bytes >= DEOPT_MIN && deoptVoid && deoptMid && wbD.ok && rtD.ok;
 row(deoptRed, 'T1 control tool-deopt (must read red)', 'exit ' + rd.code + ' WINDOW ' + wd.map((x) => 'tool-bytes=' + x.bytes + ' scavenges=' + x.scav).join(' | ') +
-    ' (want 1 line, >= ' + DEOPT_MIN + ' = 2 x 16 x ' + (K + 1) + ' x ' + ENTRIES + ') VOID NOT-TF tool ' + deoptVoid + ' (TF at window start true, end false) ' + deoptMid + ' -> ' + (deoptRed ? 'red' : 'NOT RED'));
+    ' (want 1 line, >= ' + DEOPT_MIN + ' = 2 x 16 x ' + (K + 1) + ' x ' + ENTRIES + ') VOID NOT-TF tool ' + deoptVoid + ' (TF at window start true, end false) ' + deoptMid + ' | A3 ' + wbD.txt + ' ' + rtD.txt + ' -> ' + (deoptRed ? 'red' : 'NOT RED'));
 
 // control: the frozen pre-E2 loop under the same probe (census (b) shape: 3000 + 2688 x (K + 1) B raw, closure boxes)
 let baseTxt, baseRed = false;
@@ -258,20 +308,23 @@ for (let i = 0; i < SETTLE_RUNS; i++) {
     const bopw = w.length === 1 && ents > 0 ? w[0].bytes / ((K + 1) * ents) : NaN;
     const gcWin = voidsOf(r.text, 'GC-WINDOW').length, tsv = voidsOf(r.text, 'TIER-SETTLE').length, notTf = voidsOf(r.text, 'NOT-TF').length;
     const stopped = has(r.text, /^(STOP|CRASH) /);
-    const ok = r.code === 2 && s.all.length === 1 && settledOk && wOk && ents === SETTLE_ENTRIES && bopw === 0 && gcWin === 0 && tsv === 0 && notTf === 0 && !stopped;
+    const wbS = wbOf(r.text, SETTLE_LANE, null), bzS = bopZero(r.text, SETTLE_LANE, SETTLE_ENTRIES / C_COPIES), rtS = retainedOf(r.text, SETTLE_LANE);   // A3 (FX-5B)
+    const ok = r.code === 2 && s.all.length === 1 && settledOk && wOk && ents === SETTLE_ENTRIES && bopw === 0 && gcWin === 0 && tsv === 0 && notTf === 0 && !stopped && wbS.ok && bzS.ok && rtS.ok;
     row(ok, 'T-SETTLE run ' + (i + 1) + '/' + SETTLE_RUNS, 'exit ' + r.code + ' (want 2) SETTLE lines ' + s.all.length + ' (want 1)' +
         (p === null ? '' : ' [lane=' + p.lane + ' passes=' + p.passes + ' pass-bytes=' + p.pbText + ' settled=' + p.settled + ']') +
         ' (want settled=yes, passes <= 3, one value per pass, only the last 0, pass 1 > 0) WINDOW lines ' + w.length + ' (want 1)' +
         w.map((x) => ' [lane=' + x.lane + ' tool-bytes=' + x.bytes + ' scavenges=' + x.scav + ']').join('') + ' (want 0 / 0)' +
         ' B/op ' + bopw + ' over ' + (K + 1) + ' rounds x ' + ents + ' entries (want 0 over ' + (K + 1) + ' x ' + SETTLE_ENTRIES + ')' +
-        ' VOID GC-WINDOW ' + gcWin + ' TIER-SETTLE ' + tsv + ' NOT-TF ' + notTf + ' (want 0) STOP/CRASH ' + stopped);
+        ' VOID GC-WINDOW ' + gcWin + ' TIER-SETTLE ' + tsv + ' NOT-TF ' + notTf + ' (want 0) STOP/CRASH ' + stopped +
+        ' | A3 ' + wbS.txt + ' ' + bzS.txt + ' ' + rtS.txt);
 }
 const rns = child(TOOL, [SETTLE_GATE, '--run', SETTLE_LANE, '--K', String(K)], { AB_GATE_INJECT: 'no-settle' });
 const sns = settleLines(rns.text), wns = windowsOf(rns.text);
-const nsRed = sns.skipped.length === 1 && sns.all.length === 1 && sns.parsed.length === 0 && wns.length === 1 && wns[0].lane === SETTLE_LANE && wns[0].bytes > 0;
+const wbN = wns.length === 1 ? wbOf(rns.text, SETTLE_LANE, wns[0].bytes) : { ok: false, txt: 'VOID WINDOW-BYTES (no single WINDOW line)' }, rtN = retainedOf(rns.text, SETTLE_LANE);   // A3 (FX-5B)
+const nsRed = sns.skipped.length === 1 && sns.all.length === 1 && sns.parsed.length === 0 && wns.length === 1 && wns[0].lane === SETTLE_LANE && wns[0].bytes > 0 && wbN.ok && rtN.ok;
 row(nsRed, 'T-SETTLE control no-settle on ' + SETTLE_LANE + ' (must read red)', 'exit ' + rns.code + ' skipped markers ' + sns.skipped.length +
     ' SETTLE lines ' + sns.all.length + ' settled= lines ' + sns.parsed.length + ' (want 1 / 1 / 0) WINDOW ' +
-    wns.map((x) => 'tool-bytes=' + x.bytes + ' scavenges=' + x.scav).join(' | ') + ' (want 1 line, tool-bytes > 0) -> ' + (nsRed ? 'red' : 'NOT RED'));
+    wns.map((x) => 'tool-bytes=' + x.bytes + ' scavenges=' + x.scav).join(' | ') + ' (want 1 line, tool-bytes > 0) | A3 ' + wbN.txt + ' ' + rtN.txt + ' -> ' + (nsRed ? 'red' : 'NOT RED'));
 // settle-void (A4): one function frame for the row (flat module code, no bare scope block)
 function settleVoidRow() {
     const r = child(TOOL, [TOY, '--run', LANE, '--K', String(K)], { AB_GATE_INJECT: 'settle-void' });
@@ -631,6 +684,51 @@ else {
     const a5Red = a5c.size === A5_WANT;
     row(a5Red, 'A5 control retained (must read red)', 'results kept in an array: tracker.size()=' + a5c.size + ' (want ' + A5_WANT + ') -> ' + (a5Red ? 'red' : 'NOT RED'));
 }
+
+// ---- A4 (FX-5B): the sliced allocBop leaves no entry state behind ------------------------------------------------------
+const A4_CYCLES = 20, A4_N = 1024;
+const A4_SRC = readFileSync(TOOL, 'utf8');
+const a4Fn = A4_SRC.indexOf('function allocBop(e, n, s1) {'), a4From = A4_SRC.indexOf('function newSpaceUsed() {');
+const a4End = a4Fn < 0 ? -1 : A4_SRC.indexOf('\n}\n', a4Fn);
+const a4Consts = ['ALLOC_REPS', 'ALLOC_WINDOWS'].map((k) => { const m = new RegExp('^const ' + k + ' = (\\d+);', 'm').exec(A4_SRC); return m === null ? null : 'const ' + k + ' = ' + m[1] + ';'; });
+let a4Bop = null, a4Build = '';
+if (a4Fn < 0 || a4From < 0 || a4From > a4Fn || a4End < 0 || a4Consts.includes(null)) a4Build = 'allocBop(e, n, s1) slice anchors / consts not found in the tool under test';
+else {
+    const forceOptA4 = new Function('f', '%PrepareFunctionForOptimization(f); %OptimizeFunctionOnNextCall(f);');
+    const { GCProfiler: V8GCP, getHeapSpaceStatistics: V8GHS } = createRequire(import.meta.url)('node:v8');
+    a4Bop = new Function('GCProfiler', 'getHeapSpaceStatistics', 'forceOpt', a4Consts.join('\n') + '\n' + A4_SRC.slice(a4From, a4End + 3) + '\nreturn allocBop;')(V8GCP, V8GHS, forceOptA4);
+}
+async function allocRetention(keep) {
+    const tracker = createLeakTracker({ name: keep ? 'ab-gate-alloc-keep' : 'ab-gate-alloc', onLeak: () => {}, onWarning: (w) => warns.push(w.kind + ':' + w.reason) });
+    tracker.registerKernel(createOwnerCascadeOrphanKernel());
+    if (keep) globalThis.__abTortureAllocKept = [];
+    const bops = [];
+    // one cycle per call: the entry and its state live only in this frame (the tag is a string, the cleanup null)
+    const cycle = (i) => {
+        const e = { state: { c: i, keep: null }, reps: 1, run(s, start, n, reps) { for (let p = 0; p < reps; p++) { s.keep = new Array(20000); s.c++; } return s.c; } };
+        const b = a4Bop(e, A4_N, 0);
+        tracker.track(e.state, null, 'alloc-state#' + i);
+        if (keep) globalThis.__abTortureAllocKept.push(e.state);
+        return b;
+    };
+    for (let i = 0; i < A4_CYCLES; i++) bops.push(cycle(i));
+    let rounds = 0;
+    for (; rounds < 20 && tracker.size() > 0; rounds++) { globalThis.gc(); await settle(20); }
+    const size = tracker.size(), findings = tracker.audit().length;
+    if (keep) delete globalThis.__abTortureAllocKept;
+    return { size, findings, rounds, bops };
+}
+if (a4Bop === null) row(false, 'A4 allocBop retention', 'not built: ' + a4Build);
+else {
+    const a4 = await allocRetention(false);
+    const a4Num = a4.bops.length === A4_CYCLES && a4.bops.every((x) => typeof x === 'number');
+    row(a4.size === 0 && a4.findings === 0 && a4.rounds <= 20 && a4Num, 'A4 allocBop retention', A4_CYCLES + ' sliced allocBop(e, ' + A4_N + ', 0) cycles, one new Array(20000) per run() call: tracker.size()=' + a4.size +
+        ' (want 0) after ' + a4.rounds + ' gc rounds (want <= 20) findings=' + a4.findings + ' results numbers ' + a4Num + ' (REPORTED B/op: ' + a4.bops.map((x) => fmtA4(x)).join(',') + ')');
+    const a4c = await allocRetention(true);
+    const a4Red = a4c.size === A4_CYCLES;
+    row(a4Red, 'A4 control retained (must read red)', 'states pushed to a global array: tracker.size()=' + a4c.size + ' (want ' + A4_CYCLES + ') -> ' + (a4Red ? 'red' : 'NOT RED'));
+}
+function fmtA4(x) { return typeof x === 'number' && Number.isFinite(x) ? x.toFixed(2) : String(x); }
 
 // ---- GATE ----------------------------------------------------------------------------------------------------------
 const failed = rows.filter((r) => !r.ok);

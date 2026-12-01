@@ -265,12 +265,14 @@ for (const fn of ['word', 'wordG']) {
 }
 
 // ---------------------------------------------------------------- T5 allocBop on windows that are not 65536 (OM7)
-// A child with the torture flags evaluates the sliced newSpaceUsed .. allocBop with its own consts. A run that only writes an
-// Int32Array allocates nothing: bytes per op = exactly 0 (Math.max(0, ...) of two equal byte counts). A run that builds one
+// A child with the torture flags evaluates the sliced newSpaceUsed .. allocBop (heapAllUsed, HEAP_T0 .. HEAP_C / MEMU, SELF_CAP,
+// allocWindow, allocBop(e, n, s1)) with its own consts; every call passes s1 = 0 (start 0 only). There is no clamp (FX-5B, C-90
+// (2)): bN < b1 or a null window set reads Infinity, never 0. A run that only writes an Int32Array allocates nothing: the MIN
+// whole-heap window of both reps counts is the same, so bytes per op = exactly 0 (bN - b1 = 0). A run that builds one
 // 4-element array per op allocates at least the 4 element slots = 16 bytes per op (4 slots of at least 4 bytes each,
 // with or without pointer compression: the bound used is 16). The result is
 // per op, so it must not depend on the window n or on reps: n = 700 x reps 1, 1500 x reps 2 and 2100 x reps 3 agree within 10%.
-const ALLOC_SLICE = SRC.slice(SRC.indexOf('function newSpaceUsed() {'), SRC.indexOf('\n}\n', SRC.indexOf('function allocBop(e, n) {')) + 2);
+const ALLOC_SLICE = SRC.slice(SRC.indexOf('function newSpaceUsed() {'), SRC.indexOf('\n}\n', SRC.indexOf('function allocBop(e, n, s1) {')) + 2);
 const ALLOC_CONSTS = ['ALLOC_REPS', 'ALLOC_WINDOWS'].map((k) => { const m = new RegExp('^const ' + k + ' = (\\d+);', 'm').exec(SRC); assert.ok(m !== null, k); return 'const ' + k + ' = ' + m[1] + ';'; }).join('\n');
 const ALLOC_CHILD = `
 import { GCProfiler, getHeapSpaceStatistics } from 'node:v8';
@@ -279,12 +281,13 @@ const slice = JSON.parse(process.argv[1]);
 const allocBop = new Function('GCProfiler', 'getHeapSpaceStatistics', 'forceOpt', slice.consts + '\\n' + slice.text + '\\nreturn allocBop;')(GCProfiler, getHeapSpaceStatistics, forceOpt);
 const quiet = (st) => ({ run(s, start, n, reps) { let acc = 0; for (let p = 0; p < reps; p++) for (let i = start; i < start + n; i++) { s.a[i & 7] = i; acc = (acc + s.a[i & 7]) | 0; } return acc; }, state: { a: new Int32Array(8) }, reps: st });
 const heavy = (st) => ({ run(s, start, n, reps) { for (let p = 0; p < reps; p++) for (let i = start; i < start + n; i++) { s.keep = [i, i + 1, i + 2, i + 3]; } return s.keep.length; }, state: { keep: null }, reps: st });
-allocBop(heavy(1), 700);   // warm-up, unrecorded: the first heavy call runs at a lower tier
-const out = { quiet1000: allocBop(quiet(1), 1000), quiet3000x2: allocBop(quiet(2), 3000), heavy700x1: allocBop(heavy(1), 700), heavy1500x2: allocBop(heavy(2), 1500), heavy2100x3: allocBop(heavy(3), 2100) };
+allocBop(heavy(1), 700, 0);   // warm-up, unrecorded: the first heavy call runs at a lower tier
+const out = { quiet1000: allocBop(quiet(1), 1000, 0), quiet3000x2: allocBop(quiet(2), 3000, 0), heavy700x1: allocBop(heavy(1), 700, 0), heavy1500x2: allocBop(heavy(2), 1500, 0), heavy2100x3: allocBop(heavy(3), 2100, 0) };
 process.stdout.write('@@ALLOC ' + JSON.stringify(out) + '\\n');
 `;
 test('T5 OM7 allocBop: 0 for a non-allocating run, >= 16 B/op for a 4-slot array per op, independent of n and reps', () => {
-    assert.ok(ALLOC_SLICE.startsWith('function newSpaceUsed') && ALLOC_SLICE.includes('function allocWindow') && ALLOC_SLICE.includes('function allocBop'));
+    assert.ok(ALLOC_SLICE.startsWith('function newSpaceUsed') && ALLOC_SLICE.includes('function heapAllUsed') && ALLOC_SLICE.includes('const SELF_CAP')
+        && ALLOC_SLICE.includes('function allocWindow') && ALLOC_SLICE.includes('function allocBop(e, n, s1) {'), 'the slice holds the whole allocation block');
     const r = spawnSync(process.execPath, [...FLAGS, '--import', TRAP, '--input-type=module', '-e', ALLOC_CHILD, JSON.stringify({ consts: ALLOC_CONSTS, text: ALLOC_SLICE })],
         { encoding: 'utf8', env: cleanEnv(), timeout: 120000 });
     const line = (r.stdout || '').split('\n').find((l) => l.startsWith('@@ALLOC '));
