@@ -27,13 +27,13 @@ const SUITES = [...RUNNER_MOD.SUITE_NAMES];
 // Value undefined, never delete: child_process re-adds this process's NODE_V8_COVERAGE unless the key is own.
 const CHILD_ENV = { ...process.env, NODE_OPTIONS: undefined, NODE_V8_COVERAGE: undefined, NODE_TEST_CONTEXT: undefined };
 
-function runRunner(scriptPath, args, timeout = 30000) {
+function runRunner(scriptPath, args, timeout = 30000, env = CHILD_ENV) {
   return spawnSync(process.execPath, [scriptPath, ...args], {
     cwd: ROOT,
     encoding: 'utf8',
     timeout,
     killSignal: 'SIGTERM',
-    env: CHILD_ENV,
+    env,
   });
 }
 
@@ -133,12 +133,17 @@ test('mocks/run.mjs summarizeExit is pure: failure 1, INCONCLUSIVE-only 2, empty
 });
 
 test('mocks/run.mjs --self-test passes all 20 deterministic fake-tool rows and cleans up tmp', () => {
-  const before = new Set(fs.readdirSync(os.tmpdir()).filter((n) => n.startsWith('abgate-mocks-selftest-')));
-  const r = runRunner(RUNNER, ['--self-test']);
-  assert.equal(r.status, 0, r.stdout + r.stderr);
-  assert.ok(r.stdout.includes('self-test: 20/20 ok'), `unexpected self-test summary:\n${r.stdout}`);
-  const after = fs.readdirSync(os.tmpdir()).filter((n) => n.startsWith('abgate-mocks-selftest-') && !before.has(n));
-  assert.deepEqual(after, [], `leaked selftest temp dirs: ${after.join(', ')}`);
+  // Scoped to the child's own TMPDIR (a fresh dir), not the shared os.tmpdir(): another process cannot add or remove entries here.
+  const own = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'abgate-mocks-own-'));
+  try {
+    const r = runRunner(RUNNER, ['--self-test'], 30000, { ...CHILD_ENV, TMPDIR: own });
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.ok(r.stdout.includes('self-test: 20/20 ok'), `unexpected self-test summary:\n${r.stdout}`);
+    const left = fs.readdirSync(own);
+    assert.deepEqual(left, [], `leaked temp entries in the child's TMPDIR: ${left.join(', ')}`);
+  } finally {
+    fs.rmSync(own, { recursive: true, force: true });
+  }
 });
 
 test('mocks/run.mjs CLI and path-safety refusals exit 2', () => {

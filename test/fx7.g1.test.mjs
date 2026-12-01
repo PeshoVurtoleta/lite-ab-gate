@@ -1,8 +1,8 @@
 // test/fx7.g1.test.mjs -- FX-7 G1 B2 (plan-FX7 G1 TASKS 3-5, ASSERTIONS A2 / A3; SPEC C-79 branch E, C-91 (1), C-38).
 // DETERMINISTIC: source text + lines.json / surface.mjs (row 4) (no child process, no clock). The killer file of the fx7-g1 mutants (MW1-MW3), kept apart
 // from selftest.untimed.test.mjs so its mutants.test control file set is green on its own (the selftest.untimed set
-// inherits the C-38 lines.json reds until the strict re-capture).
-//   1. The warm-skew marker (INJECTIONS, sliced from ABGate.js): 0 matches on clean WARM lines at AA/A 1.0550 / 1.0588 /
+// inherited the C-38 lines.json reds until the strict re-capture, done in 962c682).
+//   1. The warm-skew marker (INJECTIONS, sliced from ABGate.js): 0 matches on WARM lines (all below WS_MIN) at AA/A 1.0550 / 1.0588 /
 //      1.0733 / 1.4999, 1 on 1.5000 / 2.9242 / 4.8857; must-fail: the pre-FX7 marker (the tracked 838cb01e copy in
 //      test/fixtures/fx5/frozen-838cb01e/, byte-identical marker and warm-skew block in 74c91a33) matches 1.0550 / 1.0588 / 1.0733.
 //   2. warmSkewWhy, sliced from ABGate.js (between 'function warmSkewWhy(' and the next top-level '/**'), bound to WS_MIN /
@@ -69,7 +69,7 @@ const raw = (lane, aa) => 'RAW lane=' + lane + ' B/A=0.9947,0.9954,1.0121 AA=' +
 const out = (...ls) => ['RESULT lane=x (gated) stub', ...ls, 'VERDICT NO VERDICT (run shape) shape=[stub]', ''].join('\n');
 const matches = (m, vs) => vs.map((v) => (m.test(warm('null', v)) ? 1 : 0));
 
-test('FX-7 G1 A2 warm-skew marker: 0 on clean WARM 1.0550 / 1.0588 / 1.0733 / 1.4999, 1 on 1.5000 / 2.9242 / 4.8857; must-fail: the pre-FX7 marker matches 1.0550 / 1.0588 / 1.0733', () => {
+test('FX-7 G1 A2 warm-skew marker: 0 on WARM 1.0550 / 1.0588 / 1.0733 / 1.4999 (all below WS_MIN), 1 on 1.5000 / 2.9242 / 4.8857; must-fail: the pre-FX7 marker matches 1.0550 / 1.0588 / 1.0733', () => {
     const m = injectionsOf(SRC)['warm-skew'].marker, old = injectionsOf(OLD)['warm-skew'].marker;
     assert.ok(m instanceof RegExp && old instanceof RegExp);
     assert.notEqual(m.source, old.source, 'the live marker is not the pre-FX7 one');
@@ -78,7 +78,7 @@ test('FX-7 G1 A2 warm-skew marker: 0 on clean WARM 1.0550 / 1.0588 / 1.0733 / 1.
     assert.deepEqual(matches(m, ['0.9569', '1.0000', '1.0500', '1.0031']), [0, 0, 0, 0], 'in-band values');
     // the own injected line of selftest.untimed's SYNTH (1.9124) still matches
     assert.equal(m.test('WARM lane=jl:clean round 0 (discarded, not in any median) A/A=1.0000 B/A=0.9981 AA/A=1.9124 SLOW/A=2.4410'), true);
-    // must-fail: the pre-FX7 marker reads the clean round-0 lines as skewed (the b26 capture refusal)
+    // must-fail: the pre-FX7 marker reads the un-skewed round-0 (clean null 1.0550 / 1.0588, slow-dead 1.0733) lines as skewed (the b26 capture refusal)
     assert.deepEqual(matches(old, ['1.0550', '1.0588', '1.0733']), [1, 1, 1]);
 });
 

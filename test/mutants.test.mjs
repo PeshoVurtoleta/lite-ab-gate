@@ -72,7 +72,7 @@ const FIXTURES = ['ab-gate-7e0f9262', 'judge-lane', 'reproof', 'hotbody', 'timed
 // A60 Q-FX5A-SKIP (a): the fx5-producer group and its control file set run on the pin node 26 only (fx5Runs); on any other
 // major the group reports ONE named NO VERDICT skip, never a PASS, and the control's 0-skip assertion stays true;
 // FX-7 G1 B2 (C-91 (1), C-79 branch E): + 3 fx7-g1 (MW1 warm-skew marker tail pre-FX7, MW2 warmSkewWhy round 0 > AA_HI, MW3 its
-// counted-AA clause off); killer test/fx7.g1.test.mjs (source slices; its own file set: selftest.untimed's control is red until re-capture);
+// counted-AA clause off); killer test/fx7.g1.test.mjs (source slices; its own file set: selftest.untimed's control was red until the strict re-capture, done in 962c682);
 // FX-TF B2 (C-89 / C-92 (1) / C-90 (3), plan-FXTF-v1-delta1 TASK 7): + 12 fx-tf (tfBitFor >= 1 -> > 1, the a > 14 leg, unparsable -> 32,
 // the TF_BIT 0 STOP, the literal 32 initializer, the Maglev-enabled check forced true, the non-boolean STOP, throwFalse (the throwing
 // read taken as false; review b1b3 r1), the armNatives identCheck, its GHS / GCP half, the runLane identCheck deleted); killer

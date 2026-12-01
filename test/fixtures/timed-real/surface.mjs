@@ -192,6 +192,7 @@ export function childGate(table, children) {
 /** A2 / A4 must-fail controls on the same real lines -> the list of controls the gates did NOT reject (empty = every
  *  control has teeth). Each control must be rejected for a MATCH / VALUE reason, never only for its form. */
 export function realControls(table, children) {
+    const escRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');   // regex text for the A/A band hi (AA_HI, C-4) below
     const miss = [];
     const withMarker = (n, m) => ({ ...table, [n]: { ...table[n], marker: m } });
     const matchReason = (rs) => rs.some((s) => !s.endsWith('is not a RegExp') && !s.endsWith('not anchored ^ / m, or stateful (g / y)'));
@@ -234,8 +235,8 @@ export function realControls(table, children) {
     const eq = edit('ab-drift null', (ls) => ls.map((l) => (l.startsWith('RESULT ') ? l.replace(/ reps=A:(\d+),B:\d+,AB:\d+/, ' reps=A:$1,B:$1') : l)));
     if (!why(childGate(table, eq), /^ab-drift null: reps equal /)) miss.push('control ab-drift equal reps not rejected by C-62 (1)');
     // FX-7 G1 (C-79 branch E): the warm-skew child with its first counted AA round set to 1.0600 (above AA_HI), or to NaN
-    for (const [what, v, re] of [['1.0600', '1.0600', /^warm-skew null: RAW AA counted round "1\.0600" not <= 1\.05 \(C-79 branch E\)$/],
-        ['NaN', 'NaN', /^warm-skew null: RAW AA counted round "NaN" not <= 1\.05 \(C-79 branch E\)$/]]) {
+    for (const [what, v, re] of [['1.0600', '1.0600', new RegExp('^warm-skew null: RAW AA counted round "1\\.0600" not <= ' + escRe(String(AA_HI)) + ' \\(C-79 branch E\\)$')],
+        ['NaN', 'NaN', new RegExp('^warm-skew null: RAW AA counted round "NaN" not <= ' + escRe(String(AA_HI)) + ' \\(C-79 branch E\\)$')]]) {
         const ws = edit('warm-skew null', (ls) => ls.map((l) => (l.startsWith('RAW ') ? l.replace(/ AA=[^,\s]+/, ' AA=' + v) : l)));
         if (JSON.stringify(ws) === JSON.stringify(children)) miss.push('control warm-skew null RAW AA ' + what + ': the edit changed nothing');
         else if (!why(childGate(table, ws), re)) miss.push('control warm-skew null RAW AA ' + what + ' not rejected by C-79 branch E');
