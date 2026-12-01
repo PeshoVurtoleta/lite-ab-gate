@@ -23,8 +23,8 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const SRC = readFileSync(join(ROOT, 'ABGate.js'), 'utf8');
 const DOC = JSON.parse(readFileSync(join(ROOT, 'test', 'mutants.json'), 'utf8'));
 const M = DOC.mutants;
-const ALLOWED = ['test/parity.abgate.test.mjs', 'test/judge.rows.test.mjs', 'test/judge.extra.test.mjs', 'test/selftest.untimed.test.mjs', 'test/settle.test.mjs', 'test/hotbody.parity.test.mjs', 'test/workfloor.test.mjs', 'test/teeth.test.mjs', 'test/producer.contract.test.mjs', 'test/judge.fx3.test.mjs', 'test/judge.fx4.test.mjs'];
-const FIXTURES = ['ab-gate-7e0f9262', 'judge-lane', 'reproof', 'hotbody', 'timed-real', 'toy', 'workfloor', 'contract', 'golden', 'fx4'];   // reproof: judge.extra's real-log row (U5c review r1); hotbody: the A1 golden (U9E); timed-real: selftest.untimed's C-38 lines.json + surface.mjs (U8 B2); toy + workfloor: workfloor.test's toy gate variants + clock trap (WF1 B3); contract + golden: producer.contract's preload fixtures and its --verdict-file cli.log (FX-2); fx4: judge.fx4's opus T5.log copy (FX-4B)
+const ALLOWED = ['test/parity.abgate.test.mjs', 'test/judge.rows.test.mjs', 'test/judge.extra.test.mjs', 'test/selftest.untimed.test.mjs', 'test/settle.test.mjs', 'test/hotbody.parity.test.mjs', 'test/workfloor.test.mjs', 'test/teeth.test.mjs', 'test/producer.contract.test.mjs', 'test/judge.fx3.test.mjs', 'test/judge.fx4.test.mjs', 'test/producer.fx5.test.mjs', 'test/fx7.g1.test.mjs'];
+const FIXTURES = ['ab-gate-7e0f9262', 'judge-lane', 'reproof', 'hotbody', 'timed-real', 'toy', 'workfloor', 'contract', 'golden', 'fx4', 'fx5'];   // reproof: judge.extra's real-log row (U5c review r1); hotbody: the A1 golden (U9E); timed-real: selftest.untimed's C-38 lines.json + surface.mjs (U8 B2); toy + workfloor: workfloor.test's toy gate variants + clock trap (WF1 B3); contract + golden: producer.contract's preload fixtures and its --verdict-file cli.log (FX-2); fx4: judge.fx4's opus T5.log copy (FX-4B)
 // plan-GB A3: 29 = 10 r0 FLIPS + 8 C-11 + 3 C-12 + 6 HEADER/PROV + the belt + a dialect leak; then the U5 reviewer
 // survivors (M14, M16, M17 x2, R2 x2) and the U6 runner check M2 (killer: selftest.untimed); C-34 (U5b, + the 2
 // twice-printed AB mutants of review r1 blocker 2) and C-42 (U5b retry: RESULT reps unparsed / printed twice, any lane);
@@ -49,9 +49,44 @@ const FIXTURES = ['ab-gate-7e0f9262', 'judge-lane', 'reproof', 'hotbody', 'timed
 // CONTROL_RE / FROZEN_RE anchors and widths, TIER-SETTLE kind, VOIDXCHK item text); killer test/judge.fx4.test.mjs;
 // FX-4B B2 (C-74 / C-75 / C-84 A47): + 106 fx4-judge (an anchor probe over statsShape, quantG / summ3G, RAW_TOL / RAW_EPS, STAT_RAW /
 // STAT_ORDER / STAT_POS, GATED_LINE_RE / GATED_ENTRY_RE / TOOL_SHA_RE, the HEADER GATED + tool-sha checks, ownSha8, JUDGED_HEADS
-// HEADER GATED, judgeBelt HASOWN; the plan's 14 included); killer test/judge.fx4.test.mjs (2 HASOWN: test/judge.fx3.test.mjs)
-const GROUPS = { 'r0-flip': 10, 'C-11': 8, 'C-12': 3, 'header-prov': 6, belt: 1, dialect: 1, 'u5-survivor': 6, 'u6-runner': 1, 'C-34': 8, 'C-42': 5, 'C-47': 11, 'C-50': 3, 'C-40': 7, 'C-41': 3, 'C-51': 12, 'u5b3-review': 3, 'C-54': 17, 'C-55': 3, 'C-56': 8, 'u5c-review': 6, 'C-48': 4, 'C-48-hoist': 1, 'C-59': 6, 'fx1-teeth': 11, 'fx2-contract': 29, 'fx3-judge': 18, 'fx4a-judge': 41, 'fx4-judge': 106 };
+// HEADER GATED, judgeBelt HASOWN; the plan's 14 included); killer test/judge.fx4.test.mjs (2 HASOWN: test/judge.fx3.test.mjs);
+// FX-5A B2 (C-77 / C-70 / C-54 / C-80, A48 A49): + 11 fx5-producer (reachProbe call sites, window, compare, law-7 throw, probe M17, the
+// buildEntry backstop, wordP x 3 runLane sites, the HEADER rule tier sentence); killers test/producer.fx5.test.mjs (children
+// --oracle-only / --selftest-untimed / timed under the clock trap, or source slices) and test/teeth.test.mjs (D4k); X24 re-anchored;
+// FX-5A retry B2 (C-85 A51 / A52): X5-3..X5-6 re-pinned to the realm reachProbe text + 5 fx5-producer (X5-12..X5-16: main first lane
+// only, selftest first lane, catch break, selftest timed skip, probe in the main realm); killer test/producer.fx5.test.mjs;
+// FX-5A retry B2' (C-85 A54): X5-3 / X5-4 / X5-5 / X5-14 re-pinned to the two-window reachProbe + 4 fx5-producer (X5-17..X5-20: second
+// window skipped, wants-equal HARNESS removed, one reused realm, second window over [0, n)); killer test/producer.fx5.test.mjs A9-A13
+// (X5-3 killer moved from teeth D4k to producer.fx5 A12 ze: the second window clears the D4k lane);
+// FX-5A retry 3 (review r2 LITERAL, A57): + 3 fx5-producer (X5-21 / X5-22: realmData encoder byteOffset dropped, realm rebuild a zeroed
+// view (review r2 MU1 / MU2); X5-23: the probe driver in the main realm with the intrinsic Function (review r2 X5-16v)); killer
+// test/producer.fx5.test.mjs (A1 realm data rd-wrong; A6 realm-map + A8 hostglobal);
+// FX-5A retry 4 (review r3 LITERAL + A59 realm-data branch sweep): + 18 fx5-producer (X5-24..X5-26: review r3 MY1 / MY4 / MY3;
+// X5-27..X5-41: realm ops s / b, encoder string / boolean arms, Buffer / DataView / TA_TAG tags, realm G[tag] rebuild, byte loop,
+// REALM_VIEWS refusal + BigUint64Array, REALM_PHASE t / c, the T / R reached arms); killer test/producer.fx5.test.mjs (A59 rows);
+// FX-5A retry 5 (review r4 BLOCKER 1 + BLOCKER 2, A60): + 11 fx5-producer (X5-42..X5-50: the 9 r4 survivors -- realm rebuild
+// u32 -> i32 / i32 -> u32 / bu64 -> b64 / b64 -> bu64, encoder number v | 0, realm scalar v || 0 / v + 0 / boolean -> number,
+// encoder keys reversed; X5-51: Uint8ClampedArray rebuilt as Uint8Array (r4 nit, seen by tag); X5-52: Float16Array dropped from
+// REALM_VIEWS); killer test/producer.fx5.test.mjs A60 rq-wrong (kq.js, ONE identity oracle over the realm data boundary).
+// A60 Q-FX5A-SKIP (a): the fx5-producer group and its control file set run on the pin node 26 only (fx5Runs); on any other
+// major the group reports ONE named NO VERDICT skip, never a PASS, and the control's 0-skip assertion stays true;
+// FX-7 G1 B2 (C-91 (1), C-79 branch E): + 3 fx7-g1 (MW1 warm-skew marker tail pre-FX7, MW2 warmSkewWhy round 0 > AA_HI, MW3 its
+// counted-AA clause off); killer test/fx7.g1.test.mjs (source slices; its own file set: selftest.untimed's control is red until re-capture)
+const GROUPS = { 'r0-flip': 10, 'C-11': 8, 'C-12': 3, 'header-prov': 6, belt: 1, dialect: 1, 'u5-survivor': 6, 'u6-runner': 1, 'C-34': 8, 'C-42': 5, 'C-47': 11, 'C-50': 3, 'C-40': 7, 'C-41': 3, 'C-51': 12, 'u5b3-review': 3, 'C-54': 17, 'C-55': 3, 'C-56': 8, 'u5c-review': 6, 'C-48': 4, 'C-48-hoist': 1, 'C-59': 6, 'fx1-teeth': 11, 'fx2-contract': 29, 'fx3-judge': 18, 'fx4a-judge': 41, 'fx4-judge': 106, 'fx5-producer': 52, 'fx7-g1': 3 };
 const CONCURRENCY = 4;
+// A60 Q-FX5A-SKIP (a): the fx5-producer mutants (killer file test/producer.fx5.test.mjs, used by no other group) need the pin
+// node: its A6 rows read node 26's --trace-generalization format and its rh rows need a global Float16Array. Off node 26 the group
+// is NO VERDICT (one named skip), never a PASS; every other group runs on every leg.
+const FX5_GROUP = 'fx5-producer', PIN_MAJOR = 26;
+const fx5Runs = (major) => major === PIN_MAJOR;
+const fx5SkipText = (version) => FX5_GROUP + ' NO VERDICT: run on the pin node ' + PIN_MAJOR + ' only (A60); node ' + version;
+const NODE_MAJOR = Number(process.versions.node.split('.')[0]);
+/** The rows the A3 describe plans for node `major`: the mutants it runs and the named skips it reports (pure, so it has teeth). */
+function planRows(muts, major, version = 'v' + major) {
+    const on = fx5Runs(major);
+    return { run: muts.filter((m) => m.group !== FX5_GROUP || on), skips: on ? [] : [fx5SkipText(version)] };
+}
+const RUN = planRows(M, NODE_MAJOR).run;
 
 const tmps = [];
 after(() => { for (const d of tmps) rmSync(d, { recursive: true, force: true }); });
@@ -115,7 +150,7 @@ function judgeKill(r, control) {
 }
 const mutate = (find, replace) => { const at = onceAt(SRC, find); return at < 0 ? null : SRC.slice(0, at) + replace + SRC.slice(at + find.length); };
 
-test('mutants.json: schema, unique ids, group counts (A3 29 + 6 U5 survivors + 1 U6 runner + 8 C-34 + 5 C-42 + 11 C-47 + 3 C-50 + 7 C-40 + 3 C-41 + 12 C-51 + 3 U5b3 review + 17 C-54 + 3 C-55 + 8 C-56 + 6 U5c review + 4 C-48 + 1 C-48 hoist + 6 C-59 + 11 fx1-teeth + 29 fx2-contract + 18 fx3-judge + 41 fx4a-judge + 106 fx4-judge), every site exactly once', () => {
+test('mutants.json: schema, unique ids, group counts (A3 29 + 6 U5 survivors + 1 U6 runner + 8 C-34 + 5 C-42 + 11 C-47 + 3 C-50 + 7 C-40 + 3 C-41 + 12 C-51 + 3 U5b3 review + 17 C-54 + 3 C-55 + 8 C-56 + 6 U5c review + 4 C-48 + 1 C-48 hoist + 6 C-59 + 11 fx1-teeth + 29 fx2-contract + 18 fx3-judge + 41 fx4a-judge + 106 fx4-judge + 52 fx5-producer + 3 fx7-g1), every site exactly once', () => {
     assert.ok(Array.isArray(M), 'mutants must be an array');
     const ids = new Set();
     const groups = {};
@@ -137,14 +172,34 @@ test('mutants.json: schema, unique ids, group counts (A3 29 + 6 U5 survivors + 1
     assert.deepEqual(groups, GROUPS);
     const a3 = ['r0-flip', 'C-11', 'C-12', 'header-prov', 'belt', 'dialect'].reduce((s, g) => s + groups[g], 0);
     assert.equal(a3, 29, 'plan-GB A3 names 29 mutants');
-    assert.equal(M.length, 338);
+    assert.equal(M.length, 393);
+});
+test('A60 fx5Runs: the fx5-producer group runs on the pin node 26 and is a named NO VERDICT skip on 22 / 24; RUN drops only that group off the pin', () => {
+    assert.equal(fx5Runs(26), true);
+    assert.equal(fx5Runs(22), false);
+    assert.equal(fx5Runs(24), false);
+    assert.equal(fx5SkipText('v24.11.0'), 'fx5-producer NO VERDICT: run on the pin node 26 only (A60); node v24.11.0');
+    const off = M.filter((m) => m.group !== FX5_GROUP);
+    assert.equal(RUN.length, fx5Runs(NODE_MAJOR) ? M.length : off.length);
+    assert.equal(fx5Runs(27), false, 'the pin is exactly 26 (>= would run it on a later major)');
+    assert.ok(off.every((m) => !m.files.includes('test/producer.fx5.test.mjs')), 'another group uses the producer.fx5 file set: the skip would drop its control');
+});
+test('A60 planRows: 393 run on 26 with 0 skips; 341 run with exactly one named NO VERDICT skip on 22 / 24 / 27', () => {
+    const p26 = planRows(M, 26);
+    assert.equal(p26.run.length, 393);
+    assert.deepEqual(p26.skips, []);
+    for (const major of [22, 24, 27]) {
+        const p = planRows(M, major);
+        assert.equal(p.run.length, 393 - 52, 'node ' + major);
+        assert.deepEqual(p.skips, ['fx5-producer NO VERDICT: run on the pin node 26 only (A60); node v' + major], 'node ' + major);
+    }
 });
 
 describe('A3 mutants: each turns >= 1 row red (an assertion, same test count as the control); the control turns 0 red', { concurrency: CONCURRENCY }, () => {
     const control = new Map();   // file-set key -> parsed control TAP
     before(async () => {
         const dir = layout(SRC, 'control');
-        const sets = [...new Set(M.map((m) => setKey(m.files)))];
+        const sets = [...new Set(RUN.map((m) => setKey(m.files)))];
         await Promise.all(sets.map(async (k) => { control.set(k, { ...(await runTests(dir, k.split(' '))) }); }));
     });
     it('control (unmutated ABGate.js, same temp layout): 0 red on every file set', (t) => {
@@ -178,7 +233,8 @@ describe('A3 mutants: each turns >= 1 row red (an assertion, same test count as 
         assert.equal(ks.killed, false, 'a syntax-error mutant read killed');
         assert.ok(ks.why.startsWith('test count '), ks.why);
     });
-    for (const m of M) {
+    for (const sk of planRows(M, NODE_MAJOR, process.version).skips) it('fx5-producer group: NO VERDICT off the pin node', (t) => { t.skip(sk); });
+    for (const m of RUN) {
         it('mutant ' + m.id + ' (' + m.group + ') is killed', async (t) => {
             const tool = mutate(m.find, m.replace);
             assert.ok(tool !== null, m.id + ': site does not match exactly once (stale mutant = FAIL)');

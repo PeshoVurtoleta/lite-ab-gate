@@ -7,7 +7,8 @@
 //      'live not bound (frozen only)'; must-fail: a temp copy of ABGate.js that does not print it reads that row FAIL.
 //   3. The marker gate (C-21, X5): each INJECTIONS marker (sliced from ABGate.js, never imported: it is not exported)
 //      matches its OWN rendered message and no other; must-fail controls: the old literals ('STOP ANCHOR: live ',
-//      'STOP ANCHOR: live', 'STOP ORACLE', 'WARM lane='), an unanchored and a global RegExp.
+//      'STOP ANCHOR: live', 'STOP ORACLE', 'WARM lane='), an unanchored and a global RegExp; FX-7 G1 (C-91 (1)): the pre-FX7
+//      warm-skew marker (tracked 838cb01e copy) matches the clean WARM lines at AA/A 1.0550 / 1.0588 / 1.0733 / 1.4999 of OTHERS.
 //   4. --selftest-untimed takes no other flag (C-15 exit 1, STOP CLI).
 //   U8 B2 (plan-U8 TASK 3, A3; SPEC C-37, C-38, C-58, C-60 G1 / G2). DETERMINISTIC: no child here reaches the clock.
 //   5. C-38: the marker gate on REAL timed-child lines (test/fixtures/timed-real/lines.json, captured by
@@ -221,6 +222,12 @@ const SYNTH = {
 const OTHERS = [
     'WARM lane=jl:clean round 0 (discarded, not in any median) A/A=1.0000 B/A=1.0012 AA/A=1.0031 SLOW/A=2.0144',
     'WARM lane=jl:clean round 0 (discarded, not in any median) A/A=1.0000 B/A=1.0012 AA/A=1.0500 SLOW/A=2.0144',
+    // FX-7 G1 (C-91 (1)): clean (un-skewed) round-0 WARM lines above the A/A band but below WS_MIN = 1.50; 1.0550 / 1.0733 are
+    // the b26 capture's clean null / slow-dead lines the pre-FX7 marker matched (the refusal), 1.4999 the last value under WS_MIN
+    'WARM lane=jl:clean round 0 (discarded, not in any median) A/A=1.0000 B/A=1.0522 AA/A=1.0550 SLOW/A=3.3233',
+    'WARM lane=jl:clean round 0 (discarded, not in any median) A/A=1.0000 B/A=1.0012 AA/A=1.0588 SLOW/A=2.0144',
+    'WARM lane=jl:clean round 0 (discarded, not in any median) A/A=1.0000 B/A=1.0012 AA/A=1.0733 SLOW/A=2.0144',
+    'WARM lane=jl:clean round 0 (discarded, not in any median) A/A=1.0000 B/A=1.0012 AA/A=1.4999 SLOW/A=2.0144',
     'WARM lane=jl:clean round 0 (discarded, not in any median) A/A=1.0000 B/A=1.0012 AA/A=0.9100 SLOW/A=2.0144',
     'VOID ALLOC lane=jl:clean: ALLOC A 0.500 B/op',
     'VOID NOT-TF lane=jl:clean: NOT-TF A#1,B#2',
@@ -288,6 +295,13 @@ test('marker gate (C-21): each of the 14 INJECTIONS markers is an anchored RegEx
     const loose = withMarker('no-settle', /^SETTLE lane=/m);
     assert.deepEqual(reasons(loose), ['no-settle: also matches ' + JSON.stringify(SETTLE_OK)]);
     assert.deepEqual(markerGate(loose, rendered, others.filter((l) => l !== SETTLE_OK)), [], 'without the ordinary SETTLE line the loosened marker is accepted');
+    // (8) FX-7 G1 (C-91 (1)): the pre-FX7 warm-skew marker (the tracked 838cb01e copy; byte-identical marker in 74c91a33) matches
+    // the clean 1.0550 / 1.0588 / 1.0733 / 1.4999 WARM lines of OTHERS: rejected; without those lines it is accepted (they give (8) its teeth)
+    const OLD_WS = injectionsOf(readFileSync(join(ROOT, 'test', 'fixtures', 'fx5', 'frozen-838cb01e', 'ABGate.js'), 'utf8'))['warm-skew'].marker;
+    const wsOld = withMarker('warm-skew', OLD_WS), mid = OTHERS.filter((l) => / AA\/A=1\.(0550|0588|0733|4999) /.test(l));
+    assert.equal(mid.length, 4);
+    assert.deepEqual(reasons(wsOld), mid.map((l) => 'warm-skew: also matches ' + JSON.stringify(l)));
+    assert.deepEqual(markerGate(wsOld, rendered, others.filter((l) => !mid.includes(l))), [], 'without the 4 clean lines the pre-FX7 marker is accepted');
 });
 
 // ============================================================ U8 B2: real lines (C-38), staleness, markerClash (C-37 / C-60 G2), the folds (C-60 G1, C-58)

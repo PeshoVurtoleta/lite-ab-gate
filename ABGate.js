@@ -33,7 +33,7 @@
 // until one reads exactly 0 B (cap 3) and prints `SETTLE lane=<id> passes=<1-3> pass-bytes=<b1>[,b2[,b3]] settled=<yes|no>`;
 // settled=no -> VOID TIER-SETTLE (the lane's single window still runs; nothing is re-run, C-7).
 // R1 fix round (law-11 review r1; maintainer rulings Q-REPS = (a), Q-WARM = (a)): a fifth column AB = A compiled fresh,
-// timed at B's reps when they differ from A's; Q-REPS-2 (re-ruled "judge both ratios"): word(B/AB) must equal word(B/A),
+// timed at B's reps when they differ from A's; Q-REPS-2 (re-ruled "judge both ratios"): wordP(B/AB) must equal wordP(B/A),
 // else VOID REPS-DRIFT; ab = AB / A is REPORTED, no band; equal reps print ab, B/AB, wordAB = n/a; K + 1 rounds per window with round 0 discarded from every column (printed on a WARM line); checkArr after every
 // phase; HEADER spec carries lane-sha256= and transform= (checked by the judge); gated:{} is STOP HARNESS.
 // Words: SLOWER = median > 1.05 and q1 > 1; FASTER = median < 0.95 and q3 < 1; else WITHIN. Ratio = B / A per round.
@@ -58,6 +58,7 @@ import { resolve, dirname, isAbsolute } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { GCProfiler, getHeapSpaceStatistics } from 'node:v8';
+import { createContext, runInContext } from 'node:vm';
 
 const ME = fileURLToPath(import.meta.url);
 export const REQUIRED_FLAGS = Object.freeze(['--expose-gc', '--allow-natives-syntax', '--no-concurrent-recompilation',
@@ -80,6 +81,8 @@ export const ALLOC_MAX = 1 / 64;
 export const AA_LO = 0.95;
 export const AA_HI = 1.05;
 export const SLOW_MED = 1.25;
+// warm-skew floor (cold, not exported) = 1.50: AA's round-0 arm spins 2 x spin, SLOW spins 1 x spin; C-91 (1)
+const WS_MIN = 1 + 2 * (SLOW_MED - 1);
 export const SLOW_Q1 = 1.10;
 // J2 (C-21, X5): every marker is an anchored, multiline, non-global RegExp over the ONE line the tool prints for that
 // failure (site, column and lane named), so it matches only its own rendered message: a bare substring such as
@@ -99,8 +102,8 @@ const INJECTIONS = Object.freeze({   // ab-gate :142-151, the generic five
     'late-bend': { want: 1, marker: /^STOP ORACLE: \S+ B#\d+ fold \(timed\): got -?\d+ want -?\d+$/m, verdict: 'VERDICT NO VERDICT (STOP ORACLE)' },
     'post-bend': { want: 1, marker: /^STOP ORACLE: \S+ B#\d+ \(after timing, fresh reference\) op \d+ field \d+ got \S+ want \S+$/m, verdict: 'VERDICT NO VERDICT (STOP ORACLE)' },
     'ab-drift': { want: 2, marker: /^VOID REPS-DRIFT lane=\S+: REPS-DRIFT B\/AB \S+ reads [A-Z]+ but B\/A \S+ reads [A-Z]+ \(AB = A at B's reps \d+ vs A's \d+\)$/m, verdict: 'VERDICT NO VERDICT' },
-    // the WARM line whose AA/A is above the A/A band at the printed precision (never 0.xxxx, 1.00xx..1.04xx or 1.0500)
-    'warm-skew': { want: 2, marker: /^WARM lane=\S+ round 0 \(discarded, not in any median\) A\/A=\S+ B\/A=\S+ AA\/A=(?!0\.|1\.0[0-4]|1\.0500 )\d+\.\d{4} /m, absent: ['VOID AA-DRIFT', 'VOID NOT-TF'], verdict: 'VERDICT NO VERDICT (run shape)', K: 3 },
+    // the WARM line whose AA/A is >= WS_MIN = 1.50 at the printed precision (never 0.xxxx or 1.0xxx..1.4xxx; C-91 (1))
+    'warm-skew': { want: 2, marker: /^WARM lane=\S+ round 0 \(discarded, not in any median\) A\/A=\S+ B\/A=\S+ AA\/A=(?!0\.|1\.[0-4])\d+\.\d{4} /m, absent: ['VOID AA-DRIFT', 'VOID NOT-TF'], verdict: 'VERDICT NO VERDICT (run shape)', K: 3 },
     'arr-bend': { want: 1, marker: /^STOP ORACLE: \S+ B#\d+ data\.\S+ \(after warm\) differs from the lane data at byte \d+$/m, verdict: 'VERDICT NO VERDICT (STOP ORACLE)' },
     // E2 (C-23): timedRounds deoptimized and pinned out of TF INSIDE the window (TF at its start, not at its end) -> the
     // window runs interpreted (WINDOW reads > 0 tool bytes) and the lane is VOID NOT-TF tool. Not in the selftest list.
@@ -153,6 +156,12 @@ function word(s) {
     if (s.med > AA_HI && s.q1 > 1) return 'SLOWER';
     if (s.med < AA_LO && s.q3 < 1) return 'FASTER';
     return 'WITHIN';
+}
+/** M22 (C-54, C-85 Q-FX5-CTLEDGE (a)): the producer's word reads the PRINTED 3-decimal triple (the text the judge's wordG
+ *  reads), so a median within 0.0005 of a band edge can no longer print one word and read another. aaOk / slowOk keep
+ *  full precision. */
+function wordP(s) {
+    return word({ med: +fmt(s.med, 3), q1: +fmt(s.q1, 3), q3: +fmt(s.q3, 3) });
 }
 function ratioVec(a, b) {
     if (!a || !b || !(a.length > 0) || a.length !== b.length) return [NaN];
@@ -538,16 +547,118 @@ function makeCols(L, inject, SRC) {
 }
 let NONCE = 0;   // module-wide on purpose: never reset, so no two compilations in one process share source text
 /** "use strict" + a nonce comment (defeats the eval cache: T-d) + the column's kernel text + setup + run + one. setup runs
- *  INSIDE this scope, so a class kernel's instances are built from this copy's own class. */
+ *  INSIDE this scope, so a class kernel's instances are built from this copy's own class. The text only (one nonce per
+ *  call): compileColumn compiles it in this realm, reachProbe in its own probe realm (C-85 A51 / A52). */
+function columnSource(col, tag) {
+    return '"use strict"; // ab-gate #' + (NONCE++) + ' ' + tag + '\n' + col.text + '\n' + col.def.setup + '\n' + col.def.run + '\n' + col.def.one + '\nreturn { setup, run, one };';
+}
 function compileColumn(col, tag) {
-    const src = '"use strict"; // ab-gate #' + (NONCE++) + ' ' + tag + '\n' + col.text + '\n' + col.def.setup + '\n' + col.def.run + '\n' + col.def.one + '\nreturn { setup, run, one };';
-    return new Function(src)();
+    return new Function(columnSource(col, tag))();
 }
 function buildEntry(col, copy, L) {
     const f = compileColumn(col, L.id + ' ' + col.id + '#' + copy);
     const data = copyData(L.data);
     const state = f.setup(data);
+    // M17 (C-70) backstop: a setup() that returns a number (here on any call; reachProbe checks the first, pre-clock)
+    if (typeof state === 'number') stop('HARNESS', L.id + ' ' + col.id + '#' + copy + ': setup() returned a number (' + state + '); return an object holding it');
     return { col: col.id, copy, run: f.run, one: f.one, state, data, ns: null, reps: 1, wants: null };
+}
+/** C-85 A51 / A52: the probe realm's driver, compiled by runInContext in a fresh createContext realm (ECMAScript globals
+ *  only, Q-FX5A-HOSTG (a)); it evaluates to p9(op, k, v). Only primitives cross in and out. Data ops, in copyData key
+ *  order: 'n' / 's' / 'b' put the scalar v at D[k]; 'v' rebuilds a view from v = '<tag>:<latin1 bytes>' with the realm's
+ *  own constructor (a DataView over the bytes for tag DataView) and returns 'ok' (or 'X<err>'). 'go' compiles k (the
+ *  columnSource text) in the realm, runs its top-level code and setup(D) (a throw -> 'E<c|t|s> <err>'), a number state ->
+ *  'N<state>', then run(st, 0, v, 1): a throw -> 'T', a number -> that number, anything else -> 'R'. Every throw is
+ *  caught in the realm, so no realm object ever reaches the main realm. */
+const REALM_PROBE = '"use strict"; (function () {\n' +
+    'const D = {}, S = String, G = globalThis, U8 = Uint8Array, DV = DataView, F = Function;\n' +
+    'const msg = (e) => { try { return S(e); } catch (e2) { return "an unprintable throw"; } };\n' +
+    'return function p9(op, k, v) {\n' +
+    '    if (op !== "go") {\n' +
+    '        try {\n' +
+    '            if (op === "n" || op === "s" || op === "b") { D[k] = v; return "ok"; }\n' +
+    '            if (op !== "v") return "Xunknown op";\n' +
+    '            const i = v.indexOf(":"), tag = v.slice(0, i), s = v.slice(i + 1), u = new U8(s.length);\n' +
+    '            for (let j = 0; j < s.length; j++) u[j] = s.charCodeAt(j);\n' +
+    '            D[k] = tag === "DataView" ? new DV(u.buffer) : new G[tag](u.buffer);\n' +
+    '            return "ok";\n' +
+    '        } catch (e) { return "X" + msg(e); }\n' +
+    '    }\n' +
+    '    let f, st, ph = "c";\n' +
+    '    try { f = new F(k); ph = "t"; f = f(); ph = "s"; st = f.setup(D); } catch (e) { return "E" + ph + " " + msg(e); }\n' +
+    '    if (typeof st === "number") return "N" + S(st);\n' +
+    '    let got;\n' +
+    '    try { got = f.run(st, 0, v, 1); } catch (e) { return "T"; }\n' +
+    '    return typeof got === "number" ? got : "R";\n' +
+    '};\n' +
+    '})()';
+const REALM_PHASE = { c: 'the column compile', t: 'the column top-level code', s: 'setup()' };
+// the view tags the probe realm rebuilds (a Buffer goes in as Uint8Array); TA_TAG is %TypedArray%.prototype's own
+// toStringTag getter (undefined for a non-typed-array, not spoofable by an own Symbol.toStringTag)
+const REALM_VIEWS = new Set(['DataView', 'Int8Array', 'Uint8Array', 'Uint8ClampedArray', 'Int16Array', 'Uint16Array', 'Int32Array',
+    'Uint32Array', 'Float16Array', 'Float32Array', 'Float64Array', 'BigInt64Array', 'BigUint64Array']);
+const TA_TAG = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(Uint8Array.prototype), Symbol.toStringTag).get;
+/** The main-realm data encoder (allowlist): per lane.data key, in key order, [op, key, primitive] for the probe realm's
+ *  p9; anything that is not an allowlisted view or a number / string / boolean is copyData's STOP HARNESS. */
+function realmData(d) {
+    const out = [];
+    for (const k of Object.keys(d)) {
+        const v = d[k];
+        if (typeof v === 'number') out.push(['n', k, v]);
+        else if (typeof v === 'string') out.push(['s', k, v]);
+        else if (typeof v === 'boolean') out.push(['b', k, v]);
+        else {
+            const tag = !ArrayBuffer.isView(v) ? undefined : Buffer.isBuffer(v) ? 'Uint8Array' : v instanceof DataView ? 'DataView' : TA_TAG.call(v);
+            if (!REALM_VIEWS.has(tag)) stop('HARNESS', 'lane data.' + k + ': only typed arrays and scalars are copied per copy');
+            out.push(['v', k, tag + ':' + Buffer.from(v.buffer, v.byteOffset, v.byteLength).toString('latin1')]);
+        }
+    }
+    return out;
+}
+/** C-85 A51 / A52: one probe run of src in a FRESH createContext realm (its object maps never meet the timed copies'):
+ *  the data ops, then 'go' over ops [0, n) at reps 1. Returns the realm's number, 'T' (a run() throw) or 'R' (run()
+ *  returned no number). No realm, a data-op failure, an unknown status, a compile / top-level / setup() throw in the
+ *  realm (ECMAScript globals only, Q-FX5A-HOSTG (a)) or a number setup() state (M17, C-70): STOP HARNESS, pre-clock.
+ *  No realm handle outlives the call; a realm throw is caught (the driver's, else the catch below keeps only its text). */
+function probeOnce(at, src, data, n) {
+    let r, bad = null;
+    try {
+        const p9 = runInContext(REALM_PROBE, createContext({}));
+        for (let i = 0; i < data.length && bad === null; i++) { const s = p9(data[i][0], data[i][1], data[i][2]); if (s !== 'ok') bad = typeof s === 'string' ? s.slice(1) : 'data op status ' + typeof s; }
+        if (bad === null) r = p9('go', src, n);
+    } catch (e) {
+        try { bad = String(e); } catch (e2) { bad = 'an unprintable throw'; }
+    }
+    if (bad !== null) stop('HARNESS', at + ': no probe realm (' + bad + ')');
+    if (typeof r === 'string' && r[0] === 'N') stop('HARNESS', at + ': setup() returned a number (' + r.slice(1) + '); return an object holding it');
+    if (typeof r === 'string' && r[0] === 'E' && Object.hasOwn(REALM_PHASE, r[1])) stop('HARNESS', at + ': ' + REALM_PHASE[r[1]] + ' threw in the probe realm (' + r.slice(3) + '); the probe realm has ECMAScript globals only (C-85)');
+    if (r === 'T' || r === 'R') return r;   // T: a run() throw counts as reached (law 7); R: run() returned no number
+    if (typeof r !== 'number') stop('HARNESS', at + ': no probe realm (status ' + String(r).slice(0, 80) + ')');
+    return r;
+}
+/** C-77 P-9 (M3, C-85): pre-clock, per selected lane, A and B: one probe copy (the columnSource text of the raw SRC,
+ *  independent of any injection, with `return;` at the column's anchor), run by probeOnce in its OWN createContext realm
+ *  (C-85 A51 / A52); setup() on the data rebuilt there, run() once over ops [0, n) at reps 1, n = L.NQ (= ops >>> 1,
+ *  buildLane; A49 Q-FX5-P9WIN: checkSpec caps minWindow at ops / 2; one zero record cannot mimic the reference fold). Only
+ *  primitives come back; want1 / want2 = foldWant stay in this realm. A run() throw ('T') or no number ('R') never equals
+ *  a want: reached (law 7: never a STOP). C-85 A54 (Q-FX5A-ZEROSUM (a)): a run() that returns want1 over [0, n) may be a
+ *  legal lane whose reference fold equals the neutralized output (e.g. a zero sum), so a second window [0, n + 1) runs
+ *  in a NEW realm with the same src text; STOP ANCHOR only when it matches want2 too (a fold that never reads the entry
+ *  output cannot prove reach either: A49 Q-FX5-P9BLIND). want1 === want2 (op n folds 0) cannot tell the two apart: STOP
+ *  HARNESS before any second realm. M17 (C-70) and every realm failure: probeOnce's STOP HARNESS, pre-clock. */
+function reachProbe(L, SRC) {
+    // n + 1 <= ops always: n = L.NQ = ops >>> 1 (buildLane) and ops >= 4 (checkSpec :375, 'ops must be a power of two in
+    // [4, 2^24]'), so op n is in the lane's domain; no runtime guard
+    const n = L.NQ, want1 = foldWant(L, 0, n, 1), want2 = foldWant(L, 0, n + 1, 1), data = realmData(L.data);
+    for (const side of ['A', 'B']) {
+        const def = L.spec[side], at = L.id + ' ' + side + ' reach-probe';
+        const src = columnSource({ id: side, def, text: atAnchor(SRC[def.source], def.anchor, 'return;', L.id + ' ' + side + ' anchor') }, at);
+        const r1 = probeOnce(at, src, data, n);
+        if (r1 !== want1) continue;
+        if (want2 === want1) stop('HARNESS', at + ': probe cannot discriminate (C-85 A54): with its anchored entry neutralized run() returns the reference fold ' + want1 + ' over ops [0, ' + n + ') and op ' + n + ' folds 0, so ops [0, ' + (n + 1) + ') read the same; give op ' + n + ' a non-zero reference fold');
+        const r2 = probeOnce(at, src, data, n + 1);
+        if (r2 === want2) stop('ANCHOR', L.id + ' ' + side + ': run() returned the reference fold while its anchored entry returns at ' + JSON.stringify(def.anchor) + ' (run() must call the anchored entry for every op and rep)');
+    }
 }
 /** ab-gate :597-604 checkArr, generic: every typed array of the copy's data (the object its setup received) equals the
  *  lane's data byte for byte, every scalar is unchanged (Object.is: NaN equals NaN); else STOP ORACLE. Returns the elements
@@ -949,13 +1060,13 @@ async function runLane(ctx, L, cols, K, inject) {
     const ab = hasAB ? summarize(ratioVec(rounds.AB, rounds.A)) : null;
     if (!aaOk(aa)) voids.push('AA-DRIFT ' + fmtS(aa, 3));
     if (!slowOk(slow)) voids.push('SLOW-DEAD ' + fmtS(slow, 3));
-    // Q-REPS-2: B is judged against A at its own reps too; the two words must agree (the SAME word()), else REPS-DRIFT
+    // Q-REPS-2: B is judged against A at its own reps too; the two words must agree (the SAME wordP(), M22), else REPS-DRIFT
     const bab = hasAB ? summarize(ratioVec(rounds.B, rounds.AB)) : null;
-    const wordAB = hasAB ? word(bab) : 'n/a';
-    if (hasAB && wordAB !== word(ratio)) voids.push('REPS-DRIFT B/AB ' + fmtS(bab, 3) + ' reads ' + wordAB + ' but B/A ' + fmtS(ratio, 3) + ' reads ' + word(ratio) + ' (AB = A at B\'s reps ' + repsB + ' vs A\'s ' + reps + ')');
+    const wordAB = hasAB ? wordP(bab) : 'n/a';
+    if (hasAB && wordAB !== wordP(ratio)) voids.push('REPS-DRIFT B/AB ' + fmtS(bab, 3) + ' reads ' + wordAB + ' but B/A ' + fmtS(ratio, 3) + ' reads ' + wordP(ratio) + ' (AB = A at B\'s reps ' + repsB + ' vs A\'s ' + reps + ')');
     const ns = {};
     for (const c of liveCols) ns[c.id] = summarize(rounds[c.id]);
-    const row = { lane: L.id, gated: isGated(ctx, L.id), ratio, delta, aa, slow, ab, bab, wordAB, ns, bop, win: n, reps, repsB, voids, word: word(ratio) };
+    const row = { lane: L.id, gated: isGated(ctx, L.id), ratio, delta, aa, slow, ab, bab, wordAB, ns, bop, win: n, reps, repsB, voids, word: wordP(ratio) };
     say(ctx, 'RESULT lane=' + L.id + gateTag(ctx, L.id) + ' A=' + fmtS(ns.A, 2) + ' B=' + fmtS(ns.B, 2) + ' ns/op' +
         ' B/A=' + fmtS(ratio, 3) + ' word=' + row.word + ' B-A=' + fmtS(delta, 2) + 'ns' +
         ' aa=' + fmtS(aa, 3) + ' slow=' + fmtS(slow, 3) + ' ab=' + (hasAB ? fmtS(ab, 3) : 'n/a') + ' B/AB=' + (hasAB ? fmtS(bab, 3) : 'n/a') + ' wordAB=' + wordAB +
@@ -1309,7 +1420,7 @@ function warmShape(sp, lines, res, shape) {
             if (badNeg.length > 0) shape.push('RESULT lane=' + id + ' bop entry ' + badNeg.join(',') + ' negative (C-55: allocBop prints >= 0 or Infinity)');
             // C-54: the rest of the RESULT line, any lane: A, B, B/A, B-A, aa, slow in fmtS grammar (NUM_RE[NUM_RE..NUM_RE] + unit),
             // NaN[NaN..NaN] only beside the VOID NAN item of a column that field is computed from; the printed word = the word its
-            // B/A reads (wordG; NaN reads NONE, as runLane's word() prints); win and spin integers; the tag as the spec gates the lane.
+            // B/A reads (wordG; NaN reads NONE, as runLane's wordP() prints); win and spin integers; the tag as the spec gates the lane.
             const vt = rL.indexOf(' VOID=['), nanV = vt < 0 ? [] : rL.slice(vt + 7).replace(/\]$/, '').split('; ').filter((v) => /^NAN [A-Z]+$/.test(v)).map((v) => v.slice(4));
             for (const [k, sfx, deps] of RESULT_NUMS) {
                 const t = field(rl, k), x = t !== null && t.endsWith(sfx) ? t.slice(0, t.length - sfx.length) : null;
@@ -1625,7 +1736,7 @@ export function verdictOf(sp, lines) {
     let toolNote = '';          // FX-4B (C-75): the tool-sha note on the VERDICT tail; stays '' in the legacy dialect
     if (tool) {
         // M11 (C-83): every VOID line reads VOID <KIND> lane=<id>: <text> on a spec lane (the RESULT tail vs VOID line
-        // cross-check is FX-4's, Q-FX3-VOIDXCHK (a))
+        // cross-checked since FX-4A (C-84 A44), Q-FX3-VOIDXCHK (a))
         const vBad = [], vGhost = [];
         for (const l of lines) {
             if (!l.startsWith('VOID ')) continue;
@@ -1972,6 +2083,25 @@ function markerClash(out) {
     }
     return desc;
 }
+/** FX-7 G1 (C-91 (1), C-79 branch E): pure, cold path. The warm-skew row's own checks on the child's output `out` for
+ *  lane `lane` and K = `k`: (a) the round-0 WARM line's AA/A is >= WS_MIN (the skew landed in round 0); (b) the RAW
+ *  line's AA field holds exactly k counted rounds; (c) every counted AA value is <= AA_HI (a NaN / unparseable value fails
+ *  closed). A missing line or field fails closed and never throws. Returns '' when all hold, else the concatenated
+ *  ' ...;' clauses (c names the first offending value). Self-contained (WS_MIN, AA_HI, num), sliceable like markerClash. */
+function warmSkewWhy(out, lane, k) {
+    const ls = String(out).split('\n');
+    const wl = ls.find((l) => l.startsWith('WARM lane=' + lane + ' ')), rl = ls.find((l) => l.startsWith('RAW lane=' + lane + ' '));
+    const w0 = wl === undefined ? NaN : num((/ AA\/A=(\S+)/.exec(wl) || [])[1]);
+    const raa = rl === undefined ? null : (/ AA=(\S+)/.exec(rl) || [])[1];
+    let why = '';
+    if (!(w0 >= WS_MIN)) why += ' WARM AA/A ' + w0 + ' not >= ' + WS_MIN.toFixed(2) + ' (the skew did not land in round 0);';
+    if (raa === undefined || raa === null || raa.split(',').length !== k) why += ' RAW AA ' + raa + ' does not hold exactly ' + k + ' counted round(s);';
+    if (typeof raa === 'string') {
+        const bad = raa.split(',').find((v) => !(num(v) <= AA_HI));
+        if (bad !== undefined) why += ' RAW AA ' + raa + ' has counted round ' + JSON.stringify(bad) + ' not <= ' + AA_HI + ';';
+    }
+    return why;
+}
 /** --selftest (untimed rows, then the timed children) and --selftest-untimed (the untimed rows only): 0 all ok | 1 FAIL.
  *  Every row runs (a row that cannot run is a FAIL, never a skip) and ran === total is checked. */
 function selftest(ctx, untimedOnly) {
@@ -1979,7 +2109,8 @@ function selftest(ctx, untimedOnly) {
     const row = (ok, txt, out) => { ran++; say(ctx, 'SELFTEST ' + txt + ' -> ' + (ok ? 'ok' : 'FAIL')); if (!ok) { bad++; if (out) for (const t of failReplay(out)) say(ctx, t); } };
     // J2 (C-30): the same pre-clock source check a timed run makes (frozen sha256 pins, live byte identity), then this
     // run's own frozen HEADER lines
-    loadSources(ctx, null);
+    const SRC = loadSources(ctx, null);
+    for (const l of ctx.spec.lanes) reachProbe(buildLane(l), SRC);   // C-77 P-9 + C-70 M17 in the selftest parent (covers --selftest-untimed)
     for (const f of ctx.spec.frozen) say(ctx, frozenHeader(f));
     const lanes = ctx.spec.lanes, l0 = lanes.find((l) => isGated(ctx, l.id));
     const runId = (l0 === undefined ? lanes[0] : l0).id;
@@ -2079,14 +2210,9 @@ function selftest(ctx, untimedOnly) {
             if (rm === null) extra += ' RESULT reps field absent or unparsed;';
             else if (rm[1] !== rm[2] ? rm[3] !== rm[2] : rm[3] !== undefined) extra += ' RESULT reps=' + field(rl, 'reps') + ' (want ' + (rm[1] !== rm[2] ? ',AB:' + rm[2] + ' at the end' : 'no AB') + ');';
         }
-        if (name === 'warm-skew') {
-            // round 0 really was skewed (WARM AA/A > the band), and the counted AA holds exactly K values (C-62 (4): K = 3), in band
-            const wl = r.out.split('\n').find((l) => l.startsWith('WARM lane=' + lane + ' ')), rl = r.out.split('\n').find((l) => l.startsWith('RAW lane=' + lane + ' '));
-            const w0 = wl === undefined ? NaN : num((/ AA\/A=(\S+)/.exec(wl) || [])[1]);
-            const raa = rl === undefined ? null : (/ AA=(\S+)/.exec(rl) || [])[1];
-            if (!(w0 > AA_HI)) extra += ' WARM AA/A ' + w0 + ' not > ' + AA_HI + ' (the skew did not land in round 0);';
-            if (raa === undefined || raa === null || raa.split(',').length !== k) extra += ' RAW AA ' + raa + ' does not hold exactly ' + k + ' counted round(s);';
-        }
+        // round 0 really was skewed (WARM AA/A >= WS_MIN), and the counted AA holds exactly K values (C-62 (4): K = 3), each
+        // <= AA_HI (C-79 branch E); checked on the child's own output (it prints RAW; an ok row echoes no RAW to the parent)
+        if (name === 'warm-skew') extra += warmSkewWhy(r.out, lane, k);
         // U8 (C-37): one real child line matched by >= 2 INJECTIONS markers fails this row (no new row: counts unchanged)
         const clash = markerClash(r.out);
         if (clash !== '') extra += clash + ';';
@@ -2125,9 +2251,12 @@ async function main(ctx, o) {
     const K = o.K === null ? ctx.jspec.K : o.K, C = ctx.jspec.C;
     const sel = laneSelection(ctx, o.run);
     floorSweep(ctx, sel, K);   // C-59: every workFloor pair checked before loadSources, HEADER, gcControl and any clock read
-    // C-83 Q-FX2-FOLD (a): pre-clock fold probe, buildLane once per selected lane (result discarded; make() runs twice per run)
-    for (const l of ctx.spec.lanes) if (sel.includes(l.id)) buildLane(l);
+    // C-83 Q-FX2-FOLD (a): pre-clock fold probe, buildLane once per selected lane (kept for P-9 below; make() runs twice per run)
+    const pre = new Map();
+    for (const l of ctx.spec.lanes) if (sel.includes(l.id)) pre.set(l.id, buildLane(l));
     const SRC = loadSources(ctx, inject);
+    for (const L of pre.values()) reachProbe(L, SRC);   // C-77 P-9 + C-70 M17: every selected lane, pre-clock, before the HEADER
+    pre.clear();   // C-85 A52: the pre-built lanes (data, records) are not kept past the probe; the lane loop builds its own
     const runName = o.run === 'ALL' ? 'ALL' : sel.join(',');   // M18: rung=ALL only for a literal --run ALL (or --oracle-only's default)
     say(ctx, 'HEADER rung=' + runName + (o.oracleOnly ? ' ORACLE-ONLY (no clock)' : ' TIMED') + ' node ' + process.version + ' arch ' + process.arch + ' v8 ' + process.versions.v8 +
         ' cpu ' + os.cpus()[0].model + ' K=' + K + ' C=' + C + ctx.jspec.shape.map(([k, v]) => ' ' + k + '=' + v).join('') + ' inject=' + inject);
@@ -2137,7 +2266,7 @@ async function main(ctx, o) {
     say(ctx, 'HEADER columns: A = base kernel, B = candidate, AA = A twin (fresh compilation), SLOW = A + spin at the A anchor, AB = A twin (fresh compilation) timed at B\'s reps, present only when B\'s reps differ from A\'s (then B/AB and wordAB are printed; else n/a); K + 1 rounds per window, round 0 a warm round discarded from every column (WARM line); flags ' + REQUIRED_FLAGS.join(' '));
     for (const l of ctx.spec.lanes) say(ctx, 'HEADER lane ' + l.id + ' A=' + l.A.source + ' B=' + l.B.source + ' ops=' + l.ops + ' minWindow=' + l.minWindow + ' spin=' + l.spin + ' recLen=' + l.recLen);
     say(ctx, 'HEADER rule: per OS, PASS = every gated lane reads its GATED word with its controls valid (aa median in [' + AA_LO + ', ' + AA_HI + '], slow median > ' + SLOW_MED +
-        ' and q1 > ' + SLOW_Q1 + ', B/AB (B against AB = A at B\'s reps) reading the same word as B/A when B\'s reps differ from A\'s (else REPS-DRIFT; ab = AB / A is REPORTED, no band; equal reps print ab, B/AB, wordAB = n/a), bop A, B, AA, SLOW (+ AB when present) each in [0, 1/64), all finite); FINDING = a clean gated lane reads another word (even with other gated lanes VOID); NO VERDICT = any VOID or missing gated lane, a wrong run shape (one HEADER rung=ALL TIMED with K=' + ctx.jspec.K + ' C=' + ctx.jspec.C + ' and the shape fields, inject=null, one HEADER spec line with this lane file\'s lane-sha256 and transform=, one PROV start / end, one RESULT per lane) or any STOP / CRASH. NO VERDICT is never a PASS.');
+        ' and q1 > ' + SLOW_Q1 + ', B/AB (B against AB = A at B\'s reps) reading the same word as B/A when B\'s reps differ from A\'s (else REPS-DRIFT; ab = AB / A is REPORTED, no band; equal reps print ab, B/AB, wordAB = n/a), bop A, B, AA, SLOW (+ AB when present) each in [0, 1/64), all finite); FINDING = a clean gated lane reads another word (even with other gated lanes VOID); NO VERDICT = any VOID or missing gated lane, a wrong run shape (one HEADER rung=ALL TIMED with K=' + ctx.jspec.K + ' C=' + ctx.jspec.C + ' and the shape fields, inject=null, one HEADER spec line with this lane file\'s lane-sha256 and transform=, one PROV start / end, one RESULT per lane) or any STOP / CRASH. Tier scope: run() of every column and the tool\'s timedRounds were in TurboFan; a kernel entry that is not inlined into run() is not tier-checked. NO VERDICT is never a PASS.');
     say(ctx, 'HEADER GATED ' + Object.keys(ctx.spec.gated).map((id) => id + '=' + ctx.spec.gated[id]).join(' ') + '; every other lane REPORTED');
     provenance(ctx, 'start');
     if (!o.oracleOnly) await gcControl(ctx);

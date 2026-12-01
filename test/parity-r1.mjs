@@ -4,6 +4,8 @@
 // compared: exit 1 when GITHUB_ACTIONS=true (the lane binds the live LiteOhlc files by ABSOLUTE paths, X5 / C-17: hosted
 // runs must not depend on a local path), when a LiteOhlc source the lane needs is missing, or on any difference.
 // The expected text is read from the golden file; the LiteOhlc paths are read from the lane file's own LIVE_PKG constant.
+// FX-5A (C-80): the golden's line 9 (HEADER rule) is the proto's rule text + the tier-scope sentence once (re-captured from
+// ABGate.js 624cae14); it is the only golden line that is no longer the proto's.
 import { spawnSync } from 'node:child_process';
 import { readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';

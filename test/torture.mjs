@@ -33,6 +33,18 @@
 //   or without the VOID, so the VOID's verdict effect is gated by judge.extra's C-48 rows, not here.
 // T2b (A6): 5 in-process TIMED runGate(toy, { run: 'toy:clean', K: 3, out }) runs, each `out` tracked (cleanup null,
 //   tag a string): tracker.size() === 0 after GC, each exit 2. Must-fail control: the 5 outs kept -> size() reads 5.
+// T5 (FX-5A A4, C-77 P-9 / C-85 A51 A52): 100 in-process runGate(toy, { run: 'toy:clean', oracleOnly: true, out }) cycles with
+//   node:vm's createContext wrapped (createRequire('node:vm') + syncBuiltinESMExports, so the tool's ESM import binding
+//   sees the wrapper; restored after): every sandbox it returns is tracked (cleanup null, tag a string): exactly 200 (one
+//   realm per side, A and B), tracker.size() === 0 after <= 20 gc rounds, findings 0, v8 number_of_native_contexts back
+//   to its pre-cycle value (delta 0). A build without the realm probe (624cae14, same-realm) tracks 0: the row fails.
+//   Must-fail control: the wrapper also keeps every sandbox in an array -> size() reads 200.
+//   T5 GC (A4, RISK 4): right after the 100 cycles (their realms unreachable, maybe not yet collected), one TIMED
+//   runGate(toy, { run: 'toy:clean', K: 3 }): exit 2, exactly 1 WINDOW line tool-bytes=0 scavenges=0, exactly 1 SETTLE line
+//   settled=yes, 0 VOID GC-WINDOW, no STOP / CRASH, bop 0.0000 on each of the 4 columns.
+// T5b (FX-5A retry A14, C-85 A54): the same realm wrapper over 50 --oracle-only cycles of test/fixtures/fx5/zs-a.gate.mjs
+//   (3 sandboxes per cycle: A runs the second window): exactly 150 tracked, tracker.size() === 0 after <= 20 gc rounds;
+//   must-fail control: kept -> 150.
 // The GATE line's gc numbers come from @zakkster/lite-gc-profiler over the 3 T1 runs: REPORTED only (the tool forces
 // its own collections: gcControl, gcWindow, the B/op windows), never gated here.
 // AB_TORTURE_TOOL=<path> runs every row against another build (revert check: the frozen pre-E2 build must fail).
@@ -43,6 +55,8 @@ import { GcProfiler } from '@zakkster/lite-gc-profiler';
 import { createLeakTracker, createOwnerCascadeOrphanKernel } from '@zakkster/lite-leak';
 import { spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { createRequire, syncBuiltinESMExports } from 'node:module';
+import { getHeapStatistics } from 'node:v8';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -335,6 +349,82 @@ const t2bc = await retentionTimed(true);
 const keepRedB = t2bc.size === T2B_RUNS;
 row(keepRedB, 'T2b control retained (must read red)', 'outs kept in an array: tracker.size()=' + t2bc.size + ' (want ' + T2B_RUNS + ') -> ' + (keepRedB ? 'red' : 'NOT RED') +
     (t2bc.codes === '' ? '' : ' (' + t2bc.codes.trim() + ')'));
+
+// ---- T5 (FX-5A A4): every P-9 probe realm is collected across --oracle-only runs -----------------------------------
+const T5_CYCLES = 100, T5_SIDES = 2, T5_WANT = T5_CYCLES * T5_SIDES;
+const VM = createRequire(import.meta.url)('node:vm');
+const REAL_CC = VM.createContext;
+const nativeContexts = () => getHeapStatistics().number_of_native_contexts;
+async function realmRetention(keep, gate = TOY, lane = LANE, cycles = T5_CYCLES, timed = true) {
+    const tracker = createLeakTracker({ name: (keep ? 'ab-gate-realm-keep' : 'ab-gate-realm') + (gate === TOY ? '' : '-zs'), onLeak: () => {}, onWarning: (w) => warns.push(w.kind + ':' + w.reason) });
+    tracker.registerKernel(createOwnerCascadeOrphanKernel());
+    const kept = [];
+    let codes = '', tracked = 0;
+    for (let a = 0; a < 4; a++) { globalThis.gc(); await settle(20); }
+    const nc0 = nativeContexts();
+    // the wrapper closes over the tracker and the counters, never over a sandbox (it only passes it on)
+    VM.createContext = function createContext(...args) {
+        const s = REAL_CC.apply(this, args);
+        tracker.track(s, null, 'realm#' + tracked);
+        tracked++;
+        if (keep) kept.push(s);
+        return s;
+    };
+    syncBuiltinESMExports();
+    try {
+        for (let i = 0; i < cycles; i++) {
+            const code = await runGate(gate, { run: lane, oracleOnly: true, out: sinkOut() });
+            if (code !== 0) codes += ' cycle ' + i + ' exit ' + code;
+        }
+    } finally {
+        VM.createContext = REAL_CC;
+        syncBuiltinESMExports();
+    }
+    const live0 = tracker.size();   // REPORTED: realms not yet collected when the cycles end
+    // T5 GC (RISK 4): a timed run while those realms may still await collection (control pass: not run)
+    const gcRun = keep || !timed ? null : await gateRun({ run: LANE, K });
+    let rounds = 0;
+    for (; rounds < 20 && tracker.size() > 0; rounds++) { globalThis.gc(); await settle(20); }
+    globalThis.gc(); await settle(20);
+    const size = tracker.size(), findings = tracker.audit().length, ncDelta = nativeContexts() - nc0;
+    kept.length = 0;
+    return { size, findings, codes, tracked, rounds, ncDelta, gcRun, live0 };
+}
+const t5 = await realmRetention(false);
+row(t5.size === 0 && t5.findings === 0 && t5.codes === '' && t5.tracked === T5_WANT && t5.rounds <= 20 && t5.ncDelta === 0, 'T5 P-9 realm retention',
+    T5_CYCLES + ' oracle-only runs: createContext sandboxes tracked ' + t5.tracked + ' (want ' + T5_WANT + ') tracker.size()=' + t5.size +
+    ' (want 0; ' + t5.live0 + ' uncollected when the cycles ended, before the T5 GC timed run) after ' + t5.rounds + ' more gc rounds (want <= 20) native-contexts delta ' + t5.ncDelta + ' (want 0) findings=' + t5.findings +
+    (t5.codes === '' ? ' every exit 0' : t5.codes));
+const g5 = t5.gcRun, w5 = windowsOf(g5.text);
+const s5 = g5.text.split('\n').filter((l) => SETTLE_RE.test(l));
+const r5 = g5.text.split('\n').find((l) => l.startsWith('RESULT lane=' + LANE + ' ')) || '';
+const bop5 = ((/ bop=(\S+)/.exec(r5) || [])[1] || '').split(',').filter((x) => x !== '');
+const gcWin5 = has(g5.text, /^VOID GC-WINDOW /), stop5 = has(g5.text, /^(STOP|CRASH) /);
+const settled5 = s5.length === 1 && SETTLE_RE.exec(s5[0])[1] === LANE && SETTLE_RE.exec(s5[0])[4] === 'yes';
+const bopOk5 = bop5.length === 4 && bop5.every((x) => /^[A-Z]+:0\.0000$/.test(x));
+row(g5.code === 2 && w5.length === 1 && w5[0].lane === LANE && w5[0].bytes === 0 && w5[0].scav === 0 && settled5 && !gcWin5 && !stop5 && bopOk5, 'T5 GC after the realm cycles',
+    'timed ' + LANE + ' K=' + K + ' exit ' + g5.code + ' (want 2) WINDOW' + w5.map((x) => ' [tool-bytes=' + x.bytes + ' scavenges=' + x.scav + ']').join('') +
+    ' (want 1 line 0 / 0) SETTLE ' + (s5.join(' | ') || '(none)') + ' (want 1, settled=yes) VOID GC-WINDOW ' + gcWin5 + ' STOP/CRASH ' + stop5 +
+    ' bop ' + (bop5.join(',') || '(none)') + ' (want 4 x 0.0000)');
+const t5c = await realmRetention(true);
+const keepRed5 = t5c.size === T5_WANT && t5c.tracked === T5_WANT;
+row(keepRed5, 'T5 control retained (must read red)', 'sandboxes kept in an array: tracker.size()=' + t5c.size + ' (want ' + T5_WANT + ') tracked ' + t5c.tracked +
+    ' native-contexts delta ' + t5c.ncDelta + ' -> ' + (keepRed5 ? 'red' : 'NOT RED'));
+// T5b (FX-5A retry DELTA-2 A14, C-85 A54): 50 --oracle-only cycles of the zero-sum fixture zs-a: side A matches window 1
+//   (its neutralized fold is the reference fold 0 over [0, 128)) and runs a SECOND realm for [0, 129); side B misses window 1.
+//   So exactly 3 sandboxes per cycle = 150, every exit 0, tracker.size() === 0 after <= 20 gc rounds, native-contexts delta 0.
+//   Must-fail control: the sandboxes kept -> size() reads 150. A single-window build (d9e48ff7) STOPs ANCHOR on A: exit 1, 1 realm per
+//   cycle (B is never probed), so the row fails (.handoff/evidence/fx5a-retry/b2p-t5b-oldcode.log).
+const T5B_GATE = join(HERE, 'fixtures', 'fx5', 'zs-a.gate.mjs'), T5B_LANE = 'fx5:zs', T5B_CYCLES = 50, T5B_WANT = T5B_CYCLES * 3;
+const t5b = await realmRetention(false, T5B_GATE, T5B_LANE, T5B_CYCLES, false);
+row(t5b.size === 0 && t5b.findings === 0 && t5b.codes === '' && t5b.tracked === T5B_WANT && t5b.rounds <= 20 && t5b.ncDelta === 0, 'T5b P-9 second-window realm retention',
+    T5B_CYCLES + ' oracle-only zs-a runs: createContext sandboxes tracked ' + t5b.tracked + ' (want ' + T5B_WANT + ') tracker.size()=' + t5b.size +
+    ' (want 0; ' + t5b.live0 + ' uncollected when the cycles ended) after ' + t5b.rounds + ' gc rounds (want <= 20) native-contexts delta ' + t5b.ncDelta + ' (want 0) findings=' + t5b.findings +
+    (t5b.codes === '' ? ' every exit 0' : t5b.codes));
+const t5bc = await realmRetention(true, T5B_GATE, T5B_LANE, T5B_CYCLES, false);
+const keepRed5b = t5bc.size === T5B_WANT && t5bc.tracked === T5B_WANT;
+row(keepRed5b, 'T5b control retained (must read red)', 'sandboxes kept in an array: tracker.size()=' + t5bc.size + ' (want ' + T5B_WANT + ') tracked ' + t5bc.tracked +
+    ' native-contexts delta ' + t5bc.ncDelta + ' -> ' + (keepRed5b ? 'red' : 'NOT RED'));
 
 // ---- A5 (G-B B4, plan-GB ASSERTION A5): allocRow + judge retention over the 114 judge rows -------------------------
 // DETERMINISTIC count rows (no timing claim). (a) allocRow, read from the tool's own `--selftest-untimed` allocBop row

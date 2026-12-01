@@ -1,5 +1,5 @@
 {
-  "note": "U7 / G-B B4 (plan-GB TASK 8, ASSERTION A3). Each mutant: an EXACT-ONCE replacement (find -> replace) in a temp copy of ABGate.js; files = the test files that must turn >= 1 test red (default: the 114 judge rows + their API tests + judge.extra). A3 note, recorded honestly: \"proto 74f1a3d4's judge reads PASS on the forged-AB row\" is FALSE -- that row (reps A:4,B:1,AB:1/4) is green on E1 because the reps regex is anchored; C11h unanchors it to show the row has teeth. FX-4A B2 (fx4a-judge, C-84 A44 / A45 / A46, plan-FX4A TASK 6): 41 mutants over windowShape, voidXchk, laneStateG's WINDOW tool-bytes label, SETTLE_RE / WINDOW_RE and the 4 new JUDGED_HEADS entries HEADER frozen / CONTROL / SETTLE / WINDOW; killer test/judge.fx4.test.mjs. NOT registered (equivalent or text-only, named by the FX-4A reviewers): ps.length === 1 -> true / >= 1 (the early filter); the settled yes/no ternary -> sm[3] !== 'no' (SETTLE_RE admits yes|no only); ctl.length !== ctlOk -> ctl.length > 1 in the CONTROL CONDITION (equivalent once ctlOk === 1); settle.get(id).length === 1 -> >= 1 (wantOne already refuses any count but 1: text-only); tr !== null && TR_RE.test(tr) -> tr !== null (an unparsed transform= only adds HEADER frozen reasons: stricter, never fail-open). FX-4B B2 (fx4-judge, C-74 / C-75 / C-84 A47, plan-FX4B TASK 7): 106 mutants from an anchor probe over every regex anchor, quantifier, class, alternation and literal of GATED_LINE_RE / GATED_ENTRY_RE / TOOL_SHA_RE, every STAT_RAW / STAT_ORDER / STAT_POS entry, every comparator in statsShape / the HEADER GATED and tool-sha checks / judgeBelt HASOWN, quantG / summ3G, RAW_TOL, RAW_EPS, the ownSha8 compare and the note append (the plan's 14 included; killer test/judge.fx4.test.mjs, the 2 HASOWN inh mutants test/judge.fx3.test.mjs). NOT registered (equivalent or text-only, each probed against judge.fx4 + judge.rows + judge.extra + judge.fx3 + teeth + parity.abgate and survived): rawOff <= -> < (differs only at an exact double tie with RAW_TOL + RAW_EPS, which RAW_EPS keeps off the 3- / 4-decimal grid); quantG i + 1 < n -> <= (p <= 0.75 and K >= 11 never reach the last index); statsShape length !== 1 -> < 1 on res (a lane with 2+ RESULT lines is already several RESULT lines), raws / warms length === 1 -> >= 1 (2 RAW / WARM lines are already C-12), the vs.length !== K and every-finite skips dropped (a wrong count / non-finite RAW is already C-12 / C-28 / C-34), RAW and WARM > 0 without the isFinite guard and the WARM head / WARM_COLS_RE guard dropped (non-finite or malformed values are already C-34 / C-40): text-only, an extra reason on a log already refused; med > 0 -> >= 0 and q3 > 0 -> >= 0 (implied by q1 > 0 with q1 <= med <= q3; out of order is already its own reason); body (.+) or \\S* (every entry must still match the anchored GATED_ENTRY_RE, so an empty, tab- or ;-holding entry is unparsed either way); sl.length === 1 -> >= 1 (2 HEADER spec lines are already refused); ownSha8 without the memo (same value, cost only); judgeBelt own() through the prototype chain (an inherited laneIds / shape / gated returns the HASOWN text before own() values are read).",
+  "note": "U7 / G-B B4 (plan-GB TASK 8, ASSERTION A3). Each mutant: an EXACT-ONCE replacement (find -> replace) in a temp copy of ABGate.js; files = the test files that must turn >= 1 test red (default: the 114 judge rows + their API tests + judge.extra). A3 note, recorded honestly: \"proto 74f1a3d4's judge reads PASS on the forged-AB row\" is FALSE -- that row (reps A:4,B:1,AB:1/4) is green on E1 because the reps regex is anchored; C11h unanchors it to show the row has teeth. FX-4A B2 (fx4a-judge, C-84 A44 / A45 / A46, plan-FX4A TASK 6): 41 mutants over windowShape, voidXchk, laneStateG's WINDOW tool-bytes label, SETTLE_RE / WINDOW_RE and the 4 new JUDGED_HEADS entries HEADER frozen / CONTROL / SETTLE / WINDOW; killer test/judge.fx4.test.mjs. NOT registered (equivalent or text-only, named by the FX-4A reviewers): ps.length === 1 -> true / >= 1 (the early filter); the settled yes/no ternary -> sm[3] !== 'no' (SETTLE_RE admits yes|no only); ctl.length !== ctlOk -> ctl.length > 1 in the CONTROL CONDITION (equivalent once ctlOk === 1); settle.get(id).length === 1 -> >= 1 (wantOne already refuses any count but 1: text-only); tr !== null && TR_RE.test(tr) -> tr !== null (an unparsed transform= only adds HEADER frozen reasons: stricter, never fail-open). FX-4B B2 (fx4-judge, C-74 / C-75 / C-84 A47, plan-FX4B TASK 7): 106 mutants from an anchor probe over every regex anchor, quantifier, class, alternation and literal of GATED_LINE_RE / GATED_ENTRY_RE / TOOL_SHA_RE, every STAT_RAW / STAT_ORDER / STAT_POS entry, every comparator in statsShape / the HEADER GATED and tool-sha checks / judgeBelt HASOWN, quantG / summ3G, RAW_TOL, RAW_EPS, the ownSha8 compare and the note append (the plan's 14 included; killer test/judge.fx4.test.mjs, the 2 HASOWN inh mutants test/judge.fx3.test.mjs). NOT registered (equivalent or text-only, each probed against judge.fx4 + judge.rows + judge.extra + judge.fx3 + teeth + parity.abgate and survived): rawOff <= -> < (differs only at an exact double tie with RAW_TOL + RAW_EPS, which RAW_EPS keeps off the 3- / 4-decimal grid); quantG i + 1 < n -> <= (p <= 0.75 and K >= 11 never reach the last index); statsShape length !== 1 -> < 1 on res (a lane with 2+ RESULT lines is already several RESULT lines), raws / warms length === 1 -> >= 1 (2 RAW / WARM lines are already C-12), the vs.length !== K and every-finite skips dropped (a wrong count / non-finite RAW is already C-12 / C-28 / C-34), RAW and WARM > 0 without the isFinite guard and the WARM head / WARM_COLS_RE guard dropped (non-finite or malformed values are already C-34 / C-40): text-only, an extra reason on a log already refused; med > 0 -> >= 0 and q3 > 0 -> >= 0 (implied by q1 > 0 with q1 <= med <= q3; out of order is already its own reason); body (.+) or \\S* (every entry must still match the anchored GATED_ENTRY_RE, so an empty, tab- or ;-holding entry is unparsed either way); sl.length === 1 -> >= 1 (2 HEADER spec lines are already refused); ownSha8 without the memo (same value, cost only); judgeBelt own() through the prototype chain (an inherited laneIds / shape / gated returns the HASOWN text before own() values are read). FX-5A B2 (fx5-producer, C-77 / C-70 / C-54 / C-80, A48 A49): 11 mutants over reachProbe (call sites in main and the selftest parent, the max(minWindow, NQ) window, the compare, the law-7 throw, the probe M17 check), the buildEntry M17 backstop, wordP at the 3 runLane sites and the HEADER rule tier-scope sentence; killers test/producer.fx5.test.mjs and test/teeth.test.mjs (D4k). X24 re-anchored on the new pre-clock buildLane line (same mutation). FX-5A retry B2 (C-85 A51 / A52 / A53, plan-FX5A-v2-delta TASK 11): X5-3..X5-6 re-pinned to the realm reachProbe / REALM_PROBE text (same mutations; X5-6 now drops the driver's M17 status N) and + 5 (X5-12 mainFirstLaneOnly, X5-13 selftestFirstLane, X5-14 catchBreak, X5-15 selftestTimedSkip, X5-16 probeSameRealm): 16 fx5-producer; killers test/producer.fx5.test.mjs (A1 two-lane / throwA-wrongB, A6 realm-map, A8 hostglobal). FX-5A retry B2' (C-85 A54, plan-FX5A-v2-delta DELTA-2 TASK 17): X5-3 / X5-4 / X5-5 / X5-14 re-pinned to the two-window reachProbe (X5-5 now spans window 1 and window 2: a throw passes window 1 and STOPs at window 2; X5-14 breaks on any window-1 non-match, a superset of the old 'T' / 'R' break) + 4 fx5-producer (X5-17 secondWindowSkipped, X5-18 wantsEqualAccepted, X5-19 reuseRealm, X5-20 secondWindowNQ); killer test/producer.fx5.test.mjs (A9-A13). FX-5A retry 3 (review r2 LITERAL, A57 burst 27): + 3 fx5-producer (X5-21 muEncoderOffset / X5-22 muRealmZeroView = review r2 BLOCKER 1 MU1 / MU2 on the realm data path, X5-23 probeMainRealmIntrinsicF = the review r2 nit X5-16v); killer test/producer.fx5.test.mjs (A1 realm data rd-wrong for X5-21 / X5-22; A6 realm-map + A8 hostglobal for X5-23). FX-5A retry 4 (review r3 LITERAL + A59 realm-data branch sweep, burst 28; branch ids .handoff/evidence/b28/SWEEP-A59.md): + 18 fx5-producer (X5-24 / X5-25 / X5-26 = review r3 MY1 encoder byteLength / MY4 realm scalar 0 / MY3 zeroed DataView; X5-27..X5-41 = realm op s / b dropped, encoder string / boolean arm off, Buffer tag Int8Array, DataView arm off, TA_TAG -> Uint8Array, realm rebuild U8, byte loop & 127, REALM_VIEWS refusal off, BigUint64Array dropped, REALM_PHASE t / c dropped, the T / R reached arms dropped); killer test/producer.fx5.test.mjs (A59 rx / ry / rt / rh wrong + ok, refused kinds rf, go-ec / go-et / go-t / go-r). NOT registered (each applied and run against producer.fx5, 77 / 77 green = survived): realmData without the Buffer.isBuffer arm (TA_TAG gives Uint8Array for a Buffer: equivalent); without the !ArrayBuffer.isView arm (TA_TAG returns undefined for every non-typed-array, so B33 still refuses it: equivalent); the encoder op letters n / s / b swapped (the realm treats the three alike: equivalent). Not fixture-fed (unreachable from lane data: the encoder emits only valid ops into a fresh createContext realm): B5 unknown op, B10 data-op catch, B17 / B18 non-ok status, B19 outer catch, B20 no probe realm via a data op, B24 unknown status (backstops, recorded only). Float16Array dropped from REALM_VIEWS is killed by A59 rh-wrong / rh-ok on Node >= 24 but not registered (B35 holds one mutant, X5-37; the rh rows are a named skip without a global Float16Array): 41 fx5-producer, 379 in all. FX-5A retry 5 (review r4 BLOCKER 1 + BLOCKER 2, SPEC C-85 A60, burst 28): + 11 fx5-producer (X5-42..X5-45 = the realm rebuild tag remaps Uint32 -> Int32 / Int32 -> Uint32 / BigUint64 -> BigInt64 / BigInt64 -> BigUint64, X5-46 = encoder number v | 0, X5-47..X5-49 = realm scalar v || 0 / v + 0 / boolean -> number, X5-50 = encoder key order reversed: the 9 r4 survivors; X5-51 = Uint8ClampedArray rebuilt as Uint8Array, the r4 nit, seen by tag; X5-52 = Float16Array dropped from REALM_VIEWS, the retry-4 NOT registered entry, now registered because the group runs on node 26 only); killer test/producer.fx5.test.mjs A60 rq-wrong (kernel kq.js: ONE identity oracle over the whole realm data boundary -- key order, typeof, the Float64 bytes of a number, char codes of a string, a boolean, a view's toString tag, length, byteLength and every byte -- over every accepted kind; X5-52 also A59 rh-wrong / rh-ok). Covered by construction, NOT registered one by one: every other G[tag] remap (any remap changes the toString tag rq folds) and every other scalar store or encoder arm that changes a value in rq's data (rq folds typeof and the exact value of each key; a change that leaves every value in its data unchanged is not seen). The fx5-producer group runs ONLY on the pin node 26 (A60 Q-FX5A-SKIP (a)): on any other major its mutants and its control file set are not run and the group reports one named NO VERDICT skip (mutants.test.mjs fx5Runs): 52 fx5-producer, 390 in all. FX-7 G1 B2 (SPEC C-91 (1) / C-79 branch E, plan-FX7 G1 TASK 5): + 3 fx7-g1 (MW1 = the warm-skew marker tail back to the pre-FX7 (?!0\\.|1\\.0[0-4]|1\\.0500 ), MW2 = warmSkewWhy's round-0 check back to !(w0 > AA_HI), MW3 = warmSkewWhy's counted RAW AA <= AA_HI clause disabled); killer test/fx7.g1.test.mjs (source text + lines.json / surface.mjs (row 4); a file of its own because the selftest.untimed file set's control inherits the C-38 lines.json reds until the strict re-capture): 393 in all.",
   "mutants": [
     {
       "id": "F1-wordMedHi",
@@ -1918,8 +1918,8 @@
     {
       "id": "X24-noPreClockProbe",
       "group": "fx2-contract",
-      "why": "FX-2 (C-83) Q-FX2-FOLD (a) main: the pre-clock fold probe removed; a timed run reaches buildLane only after armTimed reads the clock (killer: producer A4 M21 timed-under-trap part, preClock)",
-      "find": "    for (const l of ctx.spec.lanes) if (sel.includes(l.id)) buildLane(l);\n",
+      "why": "FX-2 (C-83) Q-FX2-FOLD (a) main: the pre-clock fold probe removed; a timed run reaches buildLane only after armTimed reads the clock (killer: producer A4 M21 timed-under-trap part, preClock) (FX-5A: find re-anchored on the new pre-clock line that keeps the built lanes for P-9; same mutation, the pre-clock buildLane removed)",
+      "find": "    for (const l of ctx.spec.lanes) if (sel.includes(l.id)) pre.set(l.id, buildLane(l));\n",
       "replace": "",
       "files": [
         "test/producer.contract.test.mjs"
@@ -3623,6 +3623,556 @@
       "replace": "fin3(s) && !(s.q1 <= s.med && s.med < s.q3)",
       "files": [
         "test/judge.fx4.test.mjs"
+      ]
+    },
+    {
+      "id": "X5-1-p9OffMain",
+      "group": "fx5-producer",
+      "why": "FX-5A (C-77 P-9 / C-70 M17 / C-54 M22 / C-80, A48 A49): main: the P-9 reach probe call removed (killer: producer.fx5 A1 reach-wrong --oracle-only / --run under the trap, exit 0 instead of STOP ANCHOR)",
+      "find": "    for (const L of pre.values()) reachProbe(L, SRC);   // C-77 P-9 + C-70 M17: every selected lane, pre-clock, before the HEADER\n",
+      "replace": "",
+      "files": [
+        "test/producer.fx5.test.mjs"
+      ]
+    },
+    {
+      "id": "X5-2-p9OffSelftest",
+      "group": "fx5-producer",
+      "why": "FX-5A (C-77 P-9 / C-70 M17 / C-54 M22 / C-80, A48 A49): selftest parent: the P-9 reach probe call removed (killer: producer.fx5 A1 reach-wrong --selftest-untimed, exit 0)",
+      "find": "    for (const l of ctx.spec.lanes) reachProbe(buildLane(l), SRC);   // C-77 P-9 + C-70 M17 in the selftest parent (covers --selftest-untimed)\n",
+      "replace": "",
+      "files": [
+        "test/producer.fx5.test.mjs"
+      ]
+    },
+    {
+      "id": "X5-3-p9WindowMinWindow",
+      "group": "fx5-producer",
+      "why": "FX-5A (C-77 P-9 / C-70 M17 / C-54 M22 / C-80, A48 A49): reachProbe: the window back to minWindow, pre-A49 Q-FX5-P9WIN: n = L.NQ -> L.minWindow (both windows move: [0, minWindow) and [0, minWindow + 1), and the C-85 A54 want1 === want2 check reads op minWindow, not op NQ) (killer: producer.fx5 A12 ze: op 128 = NQ folds 0, so the live probe STOPs HARNESS; with n = minWindow 64 want1 !== want2 and A passes, exit 0). Re-pinned FX-5A retry B2' (C-85 A54): the killer moved from teeth T3 D4k (minWindow 1, op-0 record [0, 0]) to producer.fx5 A12, because the second window [0, 2) clears the D4k lane (teeth.test is 121 / 121 green on this mutant, .handoff/evidence/fx5a-retry/b2p-mutant-kills.log).",
+      "find": "const n = L.NQ, want1 = ",
+      "replace": "const n = L.minWindow, want1 = ",
+      "files": [
+        "test/producer.fx5.test.mjs"
+      ]
+    },
+    {
+      "id": "X5-4-p9CompareFlipped",
+      "group": "fx5-producer",
+      "why": "FX-5A (C-77 P-9 / C-70 M17 / C-54 M22 / C-80, A48 A49): reachProbe: the ANCHOR compare negated, r2 === want2 -> r2 !== want2 (killers: producer.fx5 A1 reach-wrong (B matches both windows, no STOP) and A9 / A10 zs-a / zs-b (the zero-sum side matches window 1 only, STOP ANCHOR)) Re-pinned FX-5A retry B2' (C-85 A54: reachProbe probes a second window [0, n + 1) in a new realm; the B2 site is gone).",
+      "find": "if (r2 === want2) stop('ANCHOR'",
+      "replace": "if (r2 !== want2) stop('ANCHOR'",
+      "files": [
+        "test/producer.fx5.test.mjs"
+      ]
+    },
+    {
+      "id": "X5-5-p9ThrowNotReached",
+      "group": "fx5-producer",
+      "why": "FX-5A (C-77 P-9 / C-70 M17 / C-54 M22 / C-80, A48 A49): reachProbe: a run() throw (probeOnce status 'T') counted as NOT reached in both windows (window 1 passes on, window 2 STOPs ANCHOR), law 7 broken (killer: producer.fx5 A1 law 7 reach-throw, exit 0; also A1 throwA-wrongB, the STOP names A) Re-pinned FX-5A retry B2' (C-85 A54: reachProbe probes a second window [0, n + 1) in a new realm; the B2 site is gone).",
+      "find": "        if (r1 !== want1) continue;\n        if (want2 === want1) stop('HARNESS', at + ': probe cannot discriminate (C-85 A54): with its anchored entry neutralized run() returns the reference fold ' + want1 + ' over ops [0, ' + n + ') and op ' + n + ' folds 0, so ops [0, ' + (n + 1) + ') read the same; give op ' + n + ' a non-zero reference fold');\n        const r2 = probeOnce(at, src, data, n + 1);\n        if (r2 === want2) stop('ANCHOR'",
+      "replace": "        if (r1 !== want1 && r1 !== 'T') continue;\n        if (want2 === want1) stop('HARNESS', at + ': probe cannot discriminate (C-85 A54): with its anchored entry neutralized run() returns the reference fold ' + want1 + ' over ops [0, ' + n + ') and op ' + n + ' folds 0, so ops [0, ' + (n + 1) + ') read the same; give op ' + n + ' a non-zero reference fold');\n        const r2 = probeOnce(at, src, data, n + 1);\n        if (r2 === want2 || r2 === 'T') stop('ANCHOR'",
+      "files": [
+        "test/producer.fx5.test.mjs"
+      ]
+    },
+    {
+      "id": "X5-6-m17ProbeOff",
+      "group": "fx5-producer",
+      "why": "FX-5A (C-77 P-9 / C-70 M17 / C-54 M22 / C-80, A48 A49): REALM_PROBE: the driver's M17 setup() number check (status 'N') removed, run() gets the number state, so only the post-HEADER buildEntry backstop sees it (killer: producer.fx5 A2 setup-number, the reach-probe STOP text, preClock) Re-pinned FX-5A retry B2 (C-85 A51 / A52: the probe runs in its own createContext realm; the old site is gone).",
+      "find": "    '    if (typeof st === \"number\") return \"N\" + S(st);\\n' +\n",
+      "replace": "",
+      "files": [
+        "test/producer.fx5.test.mjs"
+      ]
+    },
+    {
+      "id": "X5-7-m17BackstopOff",
+      "group": "fx5-producer",
+      "why": "FX-5A (C-77 P-9 / C-70 M17 / C-54 M22 / C-80, A48 A49): buildEntry: the M17 backstop removed (killer: producer.fx5 A2 backstop, setup() number on call 5 = a buildEntry copy past the 2 probe calls, exit 0)",
+      "find": "    if (typeof state === 'number') stop('HARNESS', L.id + ' ' + col.id + '#' + copy + ': setup() returned a number (' + state + '); return an object holding it');\n",
+      "replace": "",
+      "files": [
+        "test/producer.fx5.test.mjs"
+      ]
+    },
+    {
+      "id": "X5-8-wordPwordAB",
+      "group": "fx5-producer",
+      "why": "FX-5A (C-77 P-9 / C-70 M17 / C-54 M22 / C-80, A48 A49): runLane M22: wordAB back to the full-precision word() (killer: producer.fx5 A3 source row, 0 bare word( in runLane)",
+      "find": "const wordAB = hasAB ? wordP(bab) : 'n/a';",
+      "replace": "const wordAB = hasAB ? word(bab) : 'n/a';",
+      "files": [
+        "test/producer.fx5.test.mjs"
+      ]
+    },
+    {
+      "id": "X5-9-wordPRepsDrift",
+      "group": "fx5-producer",
+      "why": "FX-5A (C-77 P-9 / C-70 M17 / C-54 M22 / C-80, A48 A49): runLane M22: the REPS-DRIFT compare and text back to word(ratio) (killer: producer.fx5 A3 source row)",
+      "find": "if (hasAB && wordAB !== wordP(ratio)) voids.push('REPS-DRIFT B/AB ' + fmtS(bab, 3) + ' reads ' + wordAB + ' but B/A ' + fmtS(ratio, 3) + ' reads ' + wordP(ratio)",
+      "replace": "if (hasAB && wordAB !== word(ratio)) voids.push('REPS-DRIFT B/AB ' + fmtS(bab, 3) + ' reads ' + wordAB + ' but B/A ' + fmtS(ratio, 3) + ' reads ' + word(ratio)",
+      "files": [
+        "test/producer.fx5.test.mjs"
+      ]
+    },
+    {
+      "id": "X5-10-wordPRowWord",
+      "group": "fx5-producer",
+      "why": "FX-5A (C-77 P-9 / C-70 M17 / C-54 M22 / C-80, A48 A49): runLane M22: the printed RESULT word back to word(ratio) (killer: producer.fx5 A3 source row)",
+      "find": "voids, word: wordP(ratio) };",
+      "replace": "voids, word: word(ratio) };",
+      "files": [
+        "test/producer.fx5.test.mjs"
+      ]
+    },
+    {
+      "id": "X5-11-tierSentenceOff",
+      "group": "fx5-producer",
+      "why": "FX-5A (C-77 P-9 / C-70 M17 / C-54 M22 / C-80, A48 A49): main C-80: the HEADER rule tier-scope sentence removed (killer: producer.fx5 C-80 row)",
+      "find": " Tier scope: run() of every column and the tool\\'s timedRounds were in TurboFan; a kernel entry that is not inlined into run() is not tier-checked.",
+      "replace": "",
+      "files": [
+        "test/producer.fx5.test.mjs"
+      ]
+    },
+    {
+      "id": "X5-12-mainFirstLaneOnly",
+      "group": "fx5-producer",
+      "why": "FX-5A retry B2 (C-77 P-9 / C-85 A51 / A52, plan-FX5A-v2-delta TASK 11; review r1 LITERAL): main: only the FIRST pre-built lane is probed (killer: producer.fx5 A1 two-lane --oracle-only, fx5:wrong is the second lane, exit 0)",
+      "find": "    for (const L of pre.values()) reachProbe(L, SRC);",
+      "replace": "    reachProbe(pre.values().next().value, SRC);",
+      "files": [
+        "test/producer.fx5.test.mjs"
+      ]
+    },
+    {
+      "id": "X5-13-selftestFirstLane",
+      "group": "fx5-producer",
+      "why": "FX-5A retry B2 (C-77 P-9 / C-85 A51 / A52, plan-FX5A-v2-delta TASK 11; review r1 LITERAL): selftest parent: only the first spec lane is probed (killer: producer.fx5 A1 two-lane --selftest-untimed and --selftest, exit 0 / no STOP)",
+      "find": "    for (const l of ctx.spec.lanes) reachProbe(buildLane(l), SRC);",
+      "replace": "    for (const l of ctx.spec.lanes.slice(0, 1)) reachProbe(buildLane(l), SRC);",
+      "files": [
+        "test/producer.fx5.test.mjs"
+      ]
+    },
+    {
+      "id": "X5-14-catchBreak",
+      "group": "fx5-producer",
+      "why": "FX-5A retry B2' (C-85 A54, plan-FX5A-v2-delta DELTA-2 TASK 17): reachProbe: a side whose window-1 run() does not return want1 (reached, a throw 'T' or no number 'R' included) breaks out of the side loop instead of continuing, so B is never probed after a reached A (killer: producer.fx5 A1 throwA-wrongB, exit 0; and every A1 reach-wrong / two-lane / A11 / A13 row whose A side reaches) Re-pinned FX-5A retry B2' (C-85 A54: reachProbe probes a second window [0, n + 1) in a new realm; the B2 site is gone).",
+      "find": "        if (r1 !== want1) continue;\n",
+      "replace": "        if (r1 !== want1) break;\n",
+      "files": [
+        "test/producer.fx5.test.mjs"
+      ]
+    },
+    {
+      "id": "X5-15-selftestTimedSkip",
+      "group": "fx5-producer",
+      "why": "FX-5A retry B2 (C-77 P-9 / C-85 A51 / A52, plan-FX5A-v2-delta TASK 11; review r1 LITERAL): selftest parent: the probe runs under --selftest-untimed only, never under --selftest (killer: producer.fx5 A1 two-lane --selftest, 30000 ms, exit 0 / no STOP)",
+      "find": "    for (const l of ctx.spec.lanes) reachProbe(buildLane(l), SRC);",
+      "replace": "    if (untimedOnly) for (const l of ctx.spec.lanes) reachProbe(buildLane(l), SRC);",
+      "files": [
+        "test/producer.fx5.test.mjs"
+      ]
+    },
+    {
+      "id": "X5-16-probeSameRealm",
+      "group": "fx5-producer",
+      "why": "FX-5A retry B2 (C-77 P-9 / C-85 A51 / A52, plan-FX5A-v2-delta TASK 11; review r1 LITERAL): reachProbe: the driver evaluated by (0, eval) in the MAIN realm, so the probe compiles with the main realm's Function and shares its object maps (killer: producer.fx5 A6 realm-map row (probe states 2 != 0; the `last:d->d` trace line is also absent: a variant whose driver takes the intrinsic Function, invisible to the probe-count hook, is killed by the d->d check alone, .handoff/evidence/fx5a-retry/b2-x516-ddteeth.log) and A8 hostglobal (Buffer resolves in the main realm, exit 0))",
+      "find": "runInContext(REALM_PROBE, createContext({}))",
+      "replace": "(0, eval)(REALM_PROBE)",
+      "files": [
+        "test/producer.fx5.test.mjs"
+      ]
+    },
+    {
+      "id": "X5-17-secondWindowSkipped",
+      "group": "fx5-producer",
+      "why": "FX-5A retry B2' (C-85 A54, plan-FX5A-v2-delta DELTA-2 TASK 17): secondWindowSkipped: the second probe window never runs, r2 = want2 (a window-1 match is STOP ANCHOR again, the pre-A54 single window) (killer: producer.fx5 A9 zs-a / A10 zs-b, a false STOP ANCHOR on the zero-sum side)",
+      "find": "        const r2 = probeOnce(at, src, data, n + 1);\n",
+      "replace": "        const r2 = want2;\n",
+      "files": [
+        "test/producer.fx5.test.mjs"
+      ]
+    },
+    {
+      "id": "X5-18-wantsEqualAccepted",
+      "group": "fx5-producer",
+      "why": "FX-5A retry B2' (C-85 A54, plan-FX5A-v2-delta DELTA-2 TASK 17): wantsEqualAccepted: the want1 === want2 STOP HARNESS line removed, so a lane whose op n folds 0 reaches the second window, which cannot discriminate (killer: producer.fx5 A12 ze, STOP ANCHOR instead of STOP HARNESS)",
+      "find": "        if (want2 === want1) stop('HARNESS', at + ': probe cannot discriminate (C-85 A54): with its anchored entry neutralized run() returns the reference fold ' + want1 + ' over ops [0, ' + n + ') and op ' + n + ' folds 0, so ops [0, ' + (n + 1) + ') read the same; give op ' + n + ' a non-zero reference fold');\n",
+      "replace": "",
+      "files": [
+        "test/producer.fx5.test.mjs"
+      ]
+    },
+    {
+      "id": "X5-19-reuseRealm",
+      "group": "fx5-producer",
+      "why": "FX-5A retry B2' (C-85 A54, plan-FX5A-v2-delta DELTA-2 TASK 17): reuseRealm: probeOnce reuses one realm for every probe (globalThis.__p9ctx ??= createContext({})), so realm state leaks from window 1 into window 2 (killer: producer.fx5 A13 rg-wrong, 0 STOP ANCHOR)",
+      "find": "createContext({})",
+      "replace": "(globalThis.__p9ctx ??= createContext({}))",
+      "files": [
+        "test/producer.fx5.test.mjs"
+      ]
+    },
+    {
+      "id": "X5-20-secondWindowNQ",
+      "group": "fx5-producer",
+      "why": "FX-5A retry B2' (C-85 A54, plan-FX5A-v2-delta DELTA-2 TASK 17): secondWindowNQ: the second probe runs ops [0, n), not [0, n + 1), so it re-reads window 1 against want2 (killer: producer.fx5 A11 zs-wrong (want1 0, want2 -1), 0 STOP ANCHOR; also A1 reach-wrong / two-lane / A13)",
+      "find": "        const r2 = probeOnce(at, src, data, n + 1);\n",
+      "replace": "        const r2 = probeOnce(at, src, data, n);\n",
+      "files": [
+        "test/producer.fx5.test.mjs"
+      ]
+    },
+    {
+      "id": "X5-21-muEncoderOffset",
+      "group": "fx5-producer",
+      "why": "FX-5A retry 3 (review r2 BLOCKER 1 MU1, C-85 A51 / A52, SPEC A57): realmData encoder: a view is sent as its WHOLE underlying buffer (Buffer.from(v.buffer)), dropping byteOffset / byteLength, so the probe realm rebuilds a view over other bytes (killer: producer.fx5 A1 realm data rd-wrong, tab at byteOffset 64 over 0x5555: the neutralized run() misses want1, exit 0, 0 STOP ANCHOR)",
+      "find": "Buffer.from(v.buffer, v.byteOffset, v.byteLength)",
+      "replace": "Buffer.from(v.buffer)",
+      "files": [
+        "test/producer.fx5.test.mjs"
+      ]
+    },
+    {
+      "id": "X5-22-muRealmZeroView",
+      "group": "fx5-producer",
+      "why": "FX-5A retry 3 (review r2 BLOCKER 1 MU2, C-85 A51 / A52, SPEC A57): REALM_PROBE rebuild: a typed array is built from the byte COUNT (new G[tag](u.length)), a zeroed view, not over the copied bytes (killer: producer.fx5 A1 realm data rd-wrong: tab reads 0, the neutralized run() misses want1, exit 0, 0 STOP ANCHOR)",
+      "find": "new G[tag](u.buffer)",
+      "replace": "new G[tag](u.length)",
+      "files": [
+        "test/producer.fx5.test.mjs"
+      ]
+    },
+    {
+      "id": "X5-23-probeMainRealmIntrinsicF",
+      "group": "fx5-producer",
+      "why": "FX-5A retry 3 (review r2 NIT, X5-16v of .handoff/evidence/fx5a-retry/b2-x516-ddteeth.log): reachProbe's driver evaluated by (0, eval) in the MAIN realm with F = (function () {}).constructor (the intrinsic Function, invisible to realm-map's Function hook, so probeN stays 0): the probe shares the main realm's object maps (killer: producer.fx5 A6 realm-map row, no `last:d->d` trace line; also A8 hostglobal, Buffer resolves in the main realm, exit 0)",
+      "find": "runInContext(REALM_PROBE, createContext({}))",
+      "replace": "(0, eval)(REALM_PROBE.replace('F = Function', 'F = (function () {}).constructor'))",
+      "files": [
+        "test/producer.fx5.test.mjs"
+      ]
+    },
+    {
+      "id": "X5-24-encoderLenDropped",
+      "group": "fx5-producer",
+      "why": "FX-5A retry 4 (review r3 LITERAL + SPEC A59 sweep, C-85 A51 / A52; branch ids .handoff/evidence/b28/SWEEP-A59.md): B34 realmData encoder: byteLength dropped (review r3 MY1), so a view not ending at its buffer end is sent with the bytes after it (killer: producer.fx5 A59 rx-wrong, tab ends before its buffer end; also ry-wrong / rt-wrong / rh-wrong: the realm view is longer, op % length reads other elements, the neutralized run() misses want1, exit 0, 0 STOP ANCHOR)",
+      "find": "Buffer.from(v.buffer, v.byteOffset, v.byteLength)",
+      "replace": "Buffer.from(v.buffer, v.byteOffset)",
+      "files": [
+        "test/producer.fx5.test.mjs"
+      ]
+    },
+    {
+      "id": "X5-25-realmScalarZero",
+      "group": "fx5-producer",
+      "why": "FX-5A retry 4 (review r3 LITERAL + SPEC A59 sweep, C-85 A51 / A52; branch ids .handoff/evidence/b28/SWEEP-A59.md): B2 / B3 / B4 REALM_PROBE scalar op: D[k] = 0 instead of the scalar (review r3 MY4) (killer: producer.fx5 A59 rx-wrong, the kernel reads number m; also ry-wrong, string s / boolean t: the neutralized run() misses want1 or throws, exit 0)",
+      "find": "D[k] = v; return \"ok\";",
+      "replace": "D[k] = 0; return \"ok\";",
+      "files": [
+        "test/producer.fx5.test.mjs"
+      ]
+    },
+    {
+      "id": "X5-26-realmDataViewZero",
+      "group": "fx5-producer",
+      "why": "FX-5A retry 4 (review r3 LITERAL + SPEC A59 sweep, C-85 A51 / A52; branch ids .handoff/evidence/b28/SWEEP-A59.md): B8 REALM_PROBE DataView rebuild over a zeroed buffer of the same length (review r3 MY3) (killer: producer.fx5 A59 rx-wrong, dv at byteOffset 8; also ry-wrong, dv at byteOffset 0 ending at its buffer end)",
+      "find": "tag === \"DataView\" ? new DV(u.buffer)",
+      "replace": "tag === \"DataView\" ? new DV(new ArrayBuffer(u.length))",
+      "files": [
+        "test/producer.fx5.test.mjs"
+      ]
+    },
+    {
+      "id": "X5-27-realmDropsOpS",
+      "group": "fx5-producer",
+      "why": "FX-5A retry 4 (review r3 LITERAL + SPEC A59 sweep, C-85 A51 / A52; branch ids .handoff/evidence/b28/SWEEP-A59.md): B3 REALM_PROBE: op \"s\" left out of the scalar set, a string datum reads \"Xunknown op\" (killer: producer.fx5 A59 ry-wrong / ry-ok: STOP HARNESS no probe realm instead of STOP ANCHOR / clean)",
+      "find": "op === \"n\" || op === \"s\" || op === \"b\"",
+      "replace": "op === \"n\" || op === \"b\"",
+      "files": [
+        "test/producer.fx5.test.mjs"
+      ]
+    },
+    {
+      "id": "X5-28-realmDropsOpB",
+      "group": "fx5-producer",
+      "why": "FX-5A retry 4 (review r3 LITERAL + SPEC A59 sweep, C-85 A51 / A52; branch ids .handoff/evidence/b28/SWEEP-A59.md): B4 REALM_PROBE: op \"b\" left out of the scalar set, a boolean datum reads \"Xunknown op\" (killer: producer.fx5 A59 ry-wrong / ry-ok)",
+      "find": "op === \"n\" || op === \"s\" || op === \"b\"",
+      "replace": "op === \"n\" || op === \"s\"",
+      "files": [
+        "test/producer.fx5.test.mjs"
+      ]
+    },
+    {
+      "id": "X5-29-encoderStringArmOff",
+      "group": "fx5-producer",
+      "why": "FX-5A retry 4 (review r3 LITERAL + SPEC A59 sweep, C-85 A51 / A52; branch ids .handoff/evidence/b28/SWEEP-A59.md): B27 realmData: the string arm never taken, a string datum falls to the view check and is refused (killer: producer.fx5 A59 ry-wrong / ry-ok: STOP HARNESS lane data.s)",
+      "find": "else if (typeof v === 'string') out.push(['s', k, v]);",
+      "replace": "else if (false) out.push(['s', k, v]);",
+      "files": [
+        "test/producer.fx5.test.mjs"
+      ]
+    },
+    {
+      "id": "X5-30-encoderBooleanArmOff",
+      "group": "fx5-producer",
+      "why": "FX-5A retry 4 (review r3 LITERAL + SPEC A59 sweep, C-85 A51 / A52; branch ids .handoff/evidence/b28/SWEEP-A59.md): B28 realmData: the boolean arm never taken, a boolean datum is refused (killer: producer.fx5 A59 ry-wrong / ry-ok: STOP HARNESS lane data.t)",
+      "find": "else if (typeof v === 'boolean') out.push(['b', k, v]);",
+      "replace": "else if (false) out.push(['b', k, v]);",
+      "files": [
+        "test/producer.fx5.test.mjs"
+      ]
+    },
+    {
+      "id": "X5-31-bufferTagInt8",
+      "group": "fx5-producer",
+      "why": "FX-5A retry 4 (review r3 LITERAL + SPEC A59 sweep, C-85 A51 / A52; branch ids .handoff/evidence/b28/SWEEP-A59.md): B30 realmData: a Buffer is sent as Int8Array, bytes > 127 read negative in the realm (killer: producer.fx5 A59 ry-wrong, buf bytes 131.. at byteOffset >= 8: the neutralized run() misses want1, exit 0)",
+      "find": "Buffer.isBuffer(v) ? 'Uint8Array'",
+      "replace": "Buffer.isBuffer(v) ? 'Int8Array'",
+      "files": [
+        "test/producer.fx5.test.mjs"
+      ]
+    },
+    {
+      "id": "X5-32-dataViewArmOff",
+      "group": "fx5-producer",
+      "why": "FX-5A retry 4 (review r3 LITERAL + SPEC A59 sweep, C-85 A51 / A52; branch ids .handoff/evidence/b28/SWEEP-A59.md): B31 realmData: the DataView arm dropped, TA_TAG gives undefined for a DataView and it is refused (killer: producer.fx5 A59 rx-wrong / rx-ok / ry-wrong / ry-ok: STOP HARNESS lane data.dv)",
+      "find": "v instanceof DataView ? 'DataView' : TA_TAG.call(v)",
+      "replace": "TA_TAG.call(v)",
+      "files": [
+        "test/producer.fx5.test.mjs"
+      ]
+    },
+    {
+      "id": "X5-33-taTagUint8",
+      "group": "fx5-producer",
+      "why": "FX-5A retry 4 (review r3 LITERAL + SPEC A59 sweep, C-85 A51 / A52; branch ids .handoff/evidence/b28/SWEEP-A59.md): B32 realmData: every typed array sent as Uint8Array (and a cross-realm DataView accepted as one) (killer: producer.fx5 A59 rt-wrong / rx-wrong / rh-wrong, A1 rd-wrong: a reinterpreted view; A59 refused kind xdv: no STOP HARNESS)",
+      "find": "TA_TAG.call(v)",
+      "replace": "'Uint8Array'",
+      "files": [
+        "test/producer.fx5.test.mjs"
+      ]
+    },
+    {
+      "id": "X5-34-realmRebuildU8",
+      "group": "fx5-producer",
+      "why": "FX-5A retry 4 (review r3 LITERAL + SPEC A59 sweep, C-85 A51 / A52; branch ids .handoff/evidence/b28/SWEEP-A59.md): B9 REALM_PROBE: every typed array rebuilt as the realm Uint8Array, not G[tag] (killer: producer.fx5 A59 rt-wrong / rx-wrong / rh-wrong, A1 rd-wrong)",
+      "find": "new G[tag](u.buffer)",
+      "replace": "new U8(u.buffer)",
+      "files": [
+        "test/producer.fx5.test.mjs"
+      ]
+    },
+    {
+      "id": "X5-35-byteLoop127",
+      "group": "fx5-producer",
+      "why": "FX-5A retry 4 (review r3 LITERAL + SPEC A59 sweep, C-85 A51 / A52; branch ids .handoff/evidence/b28/SWEEP-A59.md): B7 REALM_PROBE byte loop: charCodeAt(j) & 127, every byte > 127 loses its top bit (killer: producer.fx5 A59 ry-wrong, Buffer bytes > 127; also rt-wrong / rx-wrong / rh-wrong, A1 rd-wrong)",
+      "find": "u[j] = s.charCodeAt(j);",
+      "replace": "u[j] = s.charCodeAt(j) & 127;",
+      "files": [
+        "test/producer.fx5.test.mjs"
+      ]
+    },
+    {
+      "id": "X5-36-realmViewsRefusalOff",
+      "group": "fx5-producer",
+      "why": "FX-5A retry 4 (review r3 LITERAL + SPEC A59 sweep, C-85 A51 / A52; branch ids .handoff/evidence/b28/SWEEP-A59.md): B33 realmData: the REALM_VIEWS refusal never fires, a refused kind reaches the encoder (CRASH TypeError, or the realm \"X\" status -> STOP HARNESS no probe realm) (killer: producer.fx5 A59 refused kind null / undefined / object / array / bigint / symbol / function / arraybuffer / sab / xdv: not exactly 1 STOP HARNESS lane data.x)",
+      "find": "if (!REALM_VIEWS.has(tag)) stop(",
+      "replace": "if (false) stop(",
+      "files": [
+        "test/producer.fx5.test.mjs"
+      ]
+    },
+    {
+      "id": "X5-37-realmViewsDropBigUint64",
+      "group": "fx5-producer",
+      "why": "FX-5A retry 4 (review r3 LITERAL + SPEC A59 sweep, C-85 A51 / A52; branch ids .handoff/evidence/b28/SWEEP-A59.md): B35 REALM_VIEWS: 'BigUint64Array' dropped from the allowlist (killer: producer.fx5 A59 rt-wrong / rt-ok: STOP HARNESS lane data.bu64)",
+      "find": "'BigInt64Array', 'BigUint64Array']",
+      "replace": "'BigInt64Array']",
+      "files": [
+        "test/producer.fx5.test.mjs"
+      ]
+    },
+    {
+      "id": "X5-38-phaseTopLevelDropped",
+      "group": "fx5-producer",
+      "why": "FX-5A retry 4 (review r3 LITERAL + SPEC A59 sweep, C-85 A51 / A52; branch ids .handoff/evidence/b28/SWEEP-A59.md): B11 Et: REALM_PHASE 't' dropped, a top-level throw in the probe realm reads 'no probe realm (status Et ...)' (killer: producer.fx5 A59 go-et)",
+      "find": "t: 'the column top-level code', ",
+      "replace": "",
+      "files": [
+        "test/producer.fx5.test.mjs"
+      ]
+    },
+    {
+      "id": "X5-39-phaseCompileDropped",
+      "group": "fx5-producer",
+      "why": "FX-5A retry 4 (review r3 LITERAL + SPEC A59 sweep, C-85 A51 / A52; branch ids .handoff/evidence/b28/SWEEP-A59.md): B11 Ec: REALM_PHASE 'c' dropped, a column that does not compile reads 'no probe realm (status Ec ...)' (killer: producer.fx5 A59 go-ec)",
+      "find": "c: 'the column compile', ",
+      "replace": "",
+      "files": [
+        "test/producer.fx5.test.mjs"
+      ]
+    },
+    {
+      "id": "X5-40-tArmDropped",
+      "group": "fx5-producer",
+      "why": "FX-5A retry 4 (review r3 LITERAL + SPEC A59 sweep, C-85 A51 / A52; branch ids .handoff/evidence/b28/SWEEP-A59.md): B14 / B23 probeOnce: the 'T' (run() throw) arm of the reached return dropped, a probe-realm throw is STOP HARNESS (killer: producer.fx5 A59 go-t; also A1 reach-throw / throwA-wrongB)",
+      "find": "if (r === 'T' || r === 'R') return r;",
+      "replace": "if (r === 'R') return r;",
+      "files": [
+        "test/producer.fx5.test.mjs"
+      ]
+    },
+    {
+      "id": "X5-41-rArmDropped",
+      "group": "fx5-producer",
+      "why": "FX-5A retry 4 (review r3 LITERAL + SPEC A59 sweep, C-85 A51 / A52; branch ids .handoff/evidence/b28/SWEEP-A59.md): B16 / B23 probeOnce: the 'R' (run() returned no number) arm dropped, a probe-realm non-number is STOP HARNESS (killer: producer.fx5 A59 go-r)",
+      "find": "if (r === 'T' || r === 'R') return r;",
+      "replace": "if (r === 'T') return r;",
+      "files": [
+        "test/producer.fx5.test.mjs"
+      ]
+    },
+    {
+      "id": "X5-42-rebuildU32asI32",
+      "group": "fx5-producer",
+      "why": "FX-5A retry 5 (review r4 BLOCKER 1, SPEC C-85 A60): B9 REALM_PROBE rebuild: a Uint32Array rebuilt as an Int32Array (same bytes, sign reinterpreted; r4 survivor: kt.js folds u32 through | 0); rq reads the realm toString tag (killer: producer.fx5 A60 rq-wrong, the kq.js identity oracle: B's neutralized fold misses want1, exit 0, 0 STOP ANCHOR)",
+      "find": "new G[tag](u.buffer)",
+      "replace": "new G[tag === \"Uint32Array\" ? \"Int32Array\" : tag](u.buffer)",
+      "files": [
+        "test/producer.fx5.test.mjs"
+      ]
+    },
+    {
+      "id": "X5-43-rebuildI32asU32",
+      "group": "fx5-producer",
+      "why": "FX-5A retry 5 (review r4 BLOCKER 1, SPEC C-85 A60): B9 REALM_PROBE rebuild: an Int32Array rebuilt as a Uint32Array (r4 survivor: kx / rd Int32 values are small positive); rq reads the tag (killer: producer.fx5 A60 rq-wrong, the kq.js identity oracle: B's neutralized fold misses want1, exit 0, 0 STOP ANCHOR)",
+      "find": "new G[tag](u.buffer)",
+      "replace": "new G[tag === \"Int32Array\" ? \"Uint32Array\" : tag](u.buffer)",
+      "files": [
+        "test/producer.fx5.test.mjs"
+      ]
+    },
+    {
+      "id": "X5-44-rebuildBU64asB64",
+      "group": "fx5-producer",
+      "why": "FX-5A retry 5 (review r4 BLOCKER 1, SPEC C-85 A60): B9 REALM_PROBE rebuild: a BigUint64Array rebuilt as a BigInt64Array (r4 survivor: kt.js folds through BigInt.asIntN(32, x)); rq reads the tag (killer: producer.fx5 A60 rq-wrong, the kq.js identity oracle: B's neutralized fold misses want1, exit 0, 0 STOP ANCHOR)",
+      "find": "new G[tag](u.buffer)",
+      "replace": "new G[tag === \"BigUint64Array\" ? \"BigInt64Array\" : tag](u.buffer)",
+      "files": [
+        "test/producer.fx5.test.mjs"
+      ]
+    },
+    {
+      "id": "X5-45-rebuildB64asBU64",
+      "group": "fx5-producer",
+      "why": "FX-5A retry 5 (review r4 BLOCKER 1, SPEC C-85 A60): B9 REALM_PROBE rebuild: a BigInt64Array rebuilt as a BigUint64Array (r4 survivor, same fold); rq reads the tag (killer: producer.fx5 A60 rq-wrong, the kq.js identity oracle: B's neutralized fold misses want1, exit 0, 0 STOP ANCHOR)",
+      "find": "new G[tag](u.buffer)",
+      "replace": "new G[tag === \"BigInt64Array\" ? \"BigUint64Array\" : tag](u.buffer)",
+      "files": [
+        "test/producer.fx5.test.mjs"
+      ]
+    },
+    {
+      "id": "X5-46-encoderNumberInt32",
+      "group": "fx5-producer",
+      "why": "FX-5A retry 5 (review r4 BLOCKER 1, SPEC C-85 A60): B26 realmData: a number scalar sent as v | 0 (1.375 -> 1, NaN -> 0, -0 -> 0; r4 survivor: only int32 scalars were fed); rq folds the Float64 bytes (killer: producer.fx5 A60 rq-wrong, the kq.js identity oracle: B's neutralized fold misses want1, exit 0, 0 STOP ANCHOR)",
+      "find": "if (typeof v === 'number') out.push(['n', k, v]);",
+      "replace": "if (typeof v === 'number') out.push(['n', k, v | 0]);",
+      "files": [
+        "test/producer.fx5.test.mjs"
+      ]
+    },
+    {
+      "id": "X5-47-realmScalarOrZero",
+      "group": "fx5-producer",
+      "why": "FX-5A retry 5 (review r4 BLOCKER 1, SPEC C-85 A60): B2 / B3 / B4 REALM_PROBE scalar op: D[k] = v || 0 ('' / NaN / -0 / false -> 0: null-is-not-zero class; r4 survivor); rq folds typeof + exact value (killer: producer.fx5 A60 rq-wrong, the kq.js identity oracle: B's neutralized fold misses want1, exit 0, 0 STOP ANCHOR)",
+      "find": "D[k] = v; return \"ok\";",
+      "replace": "D[k] = v || 0; return \"ok\";",
+      "files": [
+        "test/producer.fx5.test.mjs"
+      ]
+    },
+    {
+      "id": "X5-48-realmScalarPlusZero",
+      "group": "fx5-producer",
+      "why": "FX-5A retry 5 (review r4 BLOCKER 1, SPEC C-85 A60): B2 / B3 / B4 REALM_PROBE scalar op: D[k] = v + 0 (-0 -> 0, '' -> '0', true -> 1; r4 survivor); rq folds typeof + exact value (killer: producer.fx5 A60 rq-wrong, the kq.js identity oracle: B's neutralized fold misses want1, exit 0, 0 STOP ANCHOR)",
+      "find": "D[k] = v; return \"ok\";",
+      "replace": "D[k] = v + 0; return \"ok\";",
+      "files": [
+        "test/producer.fx5.test.mjs"
+      ]
+    },
+    {
+      "id": "X5-49-realmBooleanToNumber",
+      "group": "fx5-producer",
+      "why": "FX-5A retry 5 (review r4 BLOCKER 1, SPEC C-85 A60): B4 REALM_PROBE scalar op: a boolean stored as +v (true -> 1, false -> 0; r4 survivor: ky.js reads booleans by truthiness only); rq folds typeof (killer: producer.fx5 A60 rq-wrong, the kq.js identity oracle: B's neutralized fold misses want1, exit 0, 0 STOP ANCHOR)",
+      "find": "D[k] = v; return \"ok\";",
+      "replace": "D[k] = op === \"b\" ? +v : v; return \"ok\";",
+      "files": [
+        "test/producer.fx5.test.mjs"
+      ]
+    },
+    {
+      "id": "X5-50-encoderKeysReversed",
+      "group": "fx5-producer",
+      "why": "FX-5A retry 5 (review r4 BLOCKER 1, SPEC C-85 A60): realmData: Object.keys(d).reverse(), the realm D holds the keys in reverse copyData order (the order promised at the REALM_PROBE doc; r4 survivor: no row read key order); rq folds every key name in Object.keys order (killer: producer.fx5 A60 rq-wrong, the kq.js identity oracle: B's neutralized fold misses want1, exit 0, 0 STOP ANCHOR)",
+      "find": "const out = [];\n    for (const k of Object.keys(d)) {",
+      "replace": "const out = [];\n    for (const k of Object.keys(d).reverse()) {",
+      "files": [
+        "test/producer.fx5.test.mjs"
+      ]
+    },
+    {
+      "id": "X5-51-rebuildC8asU8",
+      "group": "fx5-producer",
+      "why": "FX-5A retry 5 (review r4 BLOCKER 1, SPEC C-85 A60): B9 REALM_PROBE rebuild: a Uint8ClampedArray rebuilt as a Uint8Array (review r4 nit: equivalent for value reads, same bytes; a run() writing lane data is STOP ORACLE); rq reads the realm toString tag (killer: producer.fx5 A60 rq-wrong, the kq.js identity oracle: B's neutralized fold misses want1, exit 0, 0 STOP ANCHOR)",
+      "find": "new G[tag](u.buffer)",
+      "replace": "new G[tag === \"Uint8ClampedArray\" ? \"Uint8Array\" : tag](u.buffer)",
+      "files": [
+        "test/producer.fx5.test.mjs"
+      ]
+    },
+    {
+      "id": "X5-52-realmViewsDropFloat16",
+      "group": "fx5-producer",
+      "why": "FX-5A retry 5 (review r4 BLOCKER 1, SPEC C-85 A60): B35 REALM_VIEWS: 'Float16Array' dropped from the allowlist, a Float16Array datum is refused (STOP HARNESS lane data.f16) instead of rebuilt (not registered at retry 4: the rh rows skip without a global Float16Array; A60 runs this group on node 26 only, where it exists); also killed by A59 rh-wrong / rh-ok (killer: producer.fx5 A60 rq-wrong, the kq.js identity oracle: B's neutralized fold misses want1, exit 0, 0 STOP ANCHOR)",
+      "find": "'Uint32Array', 'Float16Array', 'Float32Array'",
+      "replace": "'Uint32Array', 'Float32Array'",
+      "files": [
+        "test/producer.fx5.test.mjs"
+      ]
+    },
+    {
+      "id": "MW1-wsMarkerPreFX7",
+      "group": "fx7-g1",
+      "why": "FX-7 G1 B2 (C-91 (1), plan-FX7 G1 TASK 5): INJECTIONS['warm-skew'].marker tail back to the pre-FX7 (?!0\\.|1\\.0[0-4]|1\\.0500 ): a clean round-0 WARM line at AA/A 1.0550 / 1.0588 / 1.0733 reads as skewed again (the b26 capture refusal); killer: fx7.g1 'A2 warm-skew marker' (0 matches on those lines) and the SLOW_MED drift guard (1.4999 matches)",
+      "find": "AA\\/A=(?!0\\.|1\\.[0-4])\\d+\\.\\d{4} ",
+      "replace": "AA\\/A=(?!0\\.|1\\.0[0-4]|1\\.0500 )\\d+\\.\\d{4} ",
+      "files": [
+        "test/fx7.g1.test.mjs"
+      ]
+    },
+    {
+      "id": "MW2-wsRound0AboveBand",
+      "group": "fx7-g1",
+      "why": "FX-7 G1 B2 (C-91 (1)): warmSkewWhy's round-0 check back to the pre-FX7 !(w0 > AA_HI): a round 0 at 1.0501..1.4999 counts as the landed skew; killer: fx7.g1 'A2 warmSkewWhy' (W1.4999 -> the 'not >= 1.50' reason)",
+      "find": "if (!(w0 >= WS_MIN)) why +=",
+      "replace": "if (!(w0 > AA_HI)) why +=",
+      "files": [
+        "test/fx7.g1.test.mjs"
+      ]
+    },
+    {
+      "id": "MW3-wsRawAAClauseOff",
+      "group": "fx7-g1",
+      "why": "FX-7 G1 B2 (C-79 branch E): warmSkewWhy's counted-AA clause disabled (if (false)): a counted RAW AA round above AA_HI, or NaN, passes the warm-skew row; killer: fx7.g1 'A2 warmSkewWhy' (AA=1.0010,1.0600,1.0020 -> the 'not <= 1.05' reason)",
+      "find": "if (typeof raa === 'string') {",
+      "replace": "if (false) {",
+      "files": [
+        "test/fx7.g1.test.mjs"
       ]
     }
   ]

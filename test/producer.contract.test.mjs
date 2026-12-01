@@ -7,7 +7,8 @@
 //   A1  M5 copyData: Buffer real copy, DataView, NaN scalar
 //   A2  M16 / M15: frozen names, shape, lane id __proto__, inherited workFloor; inherited live / K / C (review r1 B2)
 //   A3  M18 rung / ORACLE-ONLY name, M31 QUIET_LOCK_HOST / os.cpus
-//   A4  M8 workFloor reason charset + ']', M21 constant foldOf (oracle-only and timed route; records differing at the last op only)
+//   A4  M8 workFloor reason charset + ']', M21 constant foldOf (oracle-only and timed route; records differing at the last op only); FX-5A A49:
+//       the identical-record M21 shape with a fold-blind run() is STOP ANCHOR (P-9), its twin whose fold reads the entry output is clean
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -286,15 +287,30 @@ test('A4 M21 control: the unmodified toy (non-constant foldOf) stays --oracle-on
     assert.equal(r.status, 0, r.out.slice(0, 400));
     assert.match(r.out, /-> clean$/m);
 });
-test('A4 M21 control (Q-FX2-BLIND): ref writes the same record for every op AND foldOf is constant -> --oracle-only exit 0, -> clean', () => {   // CONTROL
-    // every op's record is [5, 2] (ref and the kernel's one()), foldOf = () => 7 = 5 + 2, the run folds + 7: a constant fold over IDENTICAL records is legal
-    const gate = variant((t) => {
-        t = rep(t, 'function ref(op, out, off) {', 'function ref(op, out, off) { out[off] = 5; out[off + 1] = 2; return;');
-        t = rep(t, 'const foldOf = (rec, off) => (rec[off] + rec[off + 1]) | 0;', 'const foldOf = () => 7;');
-        t = rep(t, '(st.x, op, st.out); return st.out; }', '(st.x, op, st.out); st.out[0] = 5; st.out[1] = 2; return st.out; }');
-        return rep(t, '(x, i, out); acc = (acc + out[0] + out[1]) | 0;', '(x, i, out); acc = (acc + 7) | 0;');
-    });
-    const r = cli(gate, ['--oracle-only', '--run', 'toy:clean']);
+// FX-5A (SPEC A49 Q-FX5-P9BLIND (a)): the A43-legal M21 shape -- every op's record is [5, 2] (ref and the kernel's one()),
+// foldOf = () => 7 = 5 + 2, the run folds + 7 and never reads the entry output -- cannot prove reach, so C-77 P-9 refuses it
+// (STOP ANCHOR, pre-clock). A43 still holds for M21: foldBlind does NOT fire (no STOP HARNESS line). Red on the frozen build (exit 0).
+const identicalRecords = (runFold) => variant((t) => {
+    t = rep(t, 'function ref(op, out, off) {', 'function ref(op, out, off) { out[off] = 5; out[off + 1] = 2; return;');
+    t = rep(t, 'const foldOf = (rec, off) => (rec[off] + rec[off + 1]) | 0;', 'const foldOf = () => 7;');
+    t = rep(t, '(st.x, op, st.out); return st.out; }', '(st.x, op, st.out); st.out[0] = 5; st.out[1] = 2; return st.out; }');
+    return rep(t, '(x, i, out); acc = (acc + out[0] + out[1]) | 0;', '(x, i, out); acc = (acc + ' + runFold + ') | 0;');
+});
+test('A4 M21 (Q-FX2-BLIND) x P-9 (A49): identical records, constant foldOf, a run() fold that never reads the entry output -> exit 1 STOP ANCHOR preClock, no STOP HARNESS', () => {
+    const r = cli(identicalRecords('7'), ['--oracle-only', '--run', 'toy:clean']);
+    assert.equal(r.status, 1, r.out.slice(0, 600));
+    assert.equal(stopLine(r.out), 'STOP ANCHOR: toy:clean A: run() returned the reference fold while its anchored entry returns at "function kInto(x, op, out) {" (run() must call the anchored entry for every op and rep)');
+    assert.ok(!/^STOP HARNESS/m.test(r.out), 'M21 (foldBlind) must not fire on identical records (A43): ' + r.out.slice(0, 400));
+    const t = cli(identicalRecords('7'), ['--run', 'toy:clean'], trap);
+    assert.equal(t.status, 1, 'timed: ' + t.out.slice(0, 400));
+    assert.match(stopLine(t.out), /^STOP ANCHOR: toy:clean A: run\(\) returned the reference fold /);
+    assertPreClock(t, 'fold-blind run');
+});
+// the twin: the same identical-record shape (records [5, 2], foldOf () => 7), but the run folds 7 only for an op whose entry
+// wrote a record (out not [0, 0]), so its fold reads the entry output and the P-9 probe (entry returns early) sees 0, not 7 x n
+test('A4 M21 control (Q-FX2-BLIND, A49 twin): identical records, constant foldOf, a run() fold that reads the entry output -> --oracle-only exit 0, -> clean', () => {   // CONTROL
+    const r = cli(identicalRecords('(out[0] !== 0 || out[1] !== 0 ? 7 : 0)'), ['--oracle-only', '--run', 'toy:clean']);
     assert.equal(r.status, 0, r.out.slice(0, 600));
+    assert.equal(stopLine(r.out), '');
     assert.match(r.out, /-> clean$/m);
 });

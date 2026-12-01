@@ -10,7 +10,7 @@
 //   M12 harnessControls gets unfrozen rows                                  -> test "harnessControls rows are deep-frozen"
 //   M15 (import.test.mjs)
 //   M16 a module-level shared log                                           -> test "the log is per run"
-//   M20 runLane builds C_COPIES copies, not the declared C                  -> test "timed run builds the declared C copies"
+//   M20 runLane builds C_COPIES copies, not the declared C                  -> test "timed run builds the declared C copies" (main-realm setups only: the P-9 probe's setups run in its own realm, C-85 A51 / A52)
 //   M25 armNatives does not reset __labLate                                 -> test "__labLate is reset on every run"
 //   M28 a K=13 test must anchor on ^HEADER rung=                            -> the K=13 tests use /^HEADER rung=.../m
 //   M30 HEADER rule prints fixed K / C                                      -> test "declared K / C in the HEADER rung and rule lines"
@@ -261,7 +261,10 @@ test('declared K (13) with a research --K 3: the HEADER prints the K used (3), t
     assert.match(r.out, /^HEADER rung=ALL ORACLE-ONLY \(no clock\) node .* K=3 C=4 ops=/m);
     assert.match(r.out, /^HEADER rule: .*with K=13 C=4 and the shape fields,/m);
 });
-test('timed run builds the declared C copies (M20): 5 columns x C=4 = 20 setups for one lane, the default C=3 gives 15', () => {
+// C-85 A51 / A52 (FX-5A retry): the P-9 probe's 2 setups (A, B) run in the probe's own createContext realm, whose globalThis is not
+// this realm's, so the main-realm __setups counter sees only the 5 x C timed-copy setups: 20 / 15, as on the pre-FX5 838cb01e. The
+// same-realm r1 build 624cae14 reads 22 / 17 (its probe setups count here), so the row also guards the realm move.
+test('timed run builds the declared C copies (M20): 5 columns x C=4 = 20 main-realm setups for one lane, the default C=3 gives 15 (the P-9 probe setups run in its own realm)', () => {
     const r = drive([
         { gate: variant({ C: 4, count: true }), opts: { run: 'toy:clean', K: 3 }, env: {} },
         { gate: variant({ count: true }), opts: { run: 'toy:clean', K: 3 }, env: {} },

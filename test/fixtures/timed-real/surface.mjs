@@ -22,7 +22,7 @@ export const PINS = [
     "' fold (' + where + '): got ' + got + ' want ' + want", "verifyRun(e, got, e.wants[x], L, 'timed')",
     "' data.' + k + ' (' + where + ') differs from the lane data'", "stop('ORACLE', at + ' at byte ' + i)", "checkArr(e, L, 'after warm')",
     "voids.push('ALLOC ' + c + ' ' + fmt(bop[c], 3) + ' B/op')", "voids.push('SLOW-DEAD ' + fmtS(slow, 3))", "voids.push('AA-DRIFT ' + fmtS(aa, 3))",
-    "voids.push('REPS-DRIFT B/AB ' + fmtS(bab, 3) + ' reads ' + wordAB + ' but B/A ' + fmtS(ratio, 3) + ' reads ' + word(ratio) + ' (AB = A at B\\'s reps ' + repsB + ' vs A\\'s ' + reps + ')')",
+    "voids.push('REPS-DRIFT B/AB ' + fmtS(bab, 3) + ' reads ' + wordAB + ' but B/A ' + fmtS(ratio, 3) + ' reads ' + wordP(ratio) + ' (AB = A at B\\'s reps ' + repsB + ' vs A\\'s ' + reps + ')')",
     "'WARM lane=' + L.id + ' round 0 (discarded, not in any median) ' + liveCols.map((c) => c.id + '/A=' + fmt(warm0[c.id] / warm0.A, 4)).join(' ')",
     "voids.push('NOT-TF tool timedRounds (TF at window start ' + toolTfStart + ', end ' + toolTfEnd + ')')",
     "say(ctx, 'SETTLE lane=' + L.id + ' skipped (' + INJECT_ENV + '=no-settle)')",
@@ -66,6 +66,10 @@ export const CLEAN_ZERO = ['bent-oracle', 'late-bend', 'post-bend', 'arr-bend', 
  *  one HeapNumber per op inside the window: torture T1's own control). Every other WINDOW line reads exactly 0. */
 export const WINDOW_POS = ['tool-deopt null', 'boxed null'];
 export const ALLOC_MAX = 1 / 64;
+/** FX-7 G1 (C-79 branch E, C-91 (1)): the A/A band's upper edge, pinned to ABGate.js's exported AA_HI (this file never
+ *  imports ABGate.js; test/fx7.g1.test.mjs checks this pin against the source text). Every counted RAW AA round of the
+ *  warm-skew child must be <= it (a NaN / unparseable value fails closed). */
+export const AA_HI = 1.05;
 /** The loosened family prefixes of A2's must-fail controls. */
 export const LOOSE = {
     'bent-oracle': /^STOP ORACLE: /m, 'late-bend': /^STOP ORACLE: /m, 'post-bend': /^STOP ORACLE: /m, 'arr-bend': /^STOP ORACLE: /m,
@@ -117,7 +121,8 @@ const REPS_RE = /^A:(\d+),B:(\d+)(?:,AB:(\d+))?$/;
 /** The child-level rules on real lines -> reasons. exit = the injection's want (clean 2); C-11 / C-34: AB on RESULT,
  *  RAW and WARM iff reps differ, the ab-drift child in the differ branch (C-62 (1)), both branches seen >= 1; A4: one
  *  WINDOW line per child that printed a RESULT, tool-bytes exactly 0 except WINDOW_POS (> 0), clean children bop A / AA
- *  / SLOW finite and < 1/64. */
+ *  / SLOW finite and < 1/64; FX-7 G1 (C-79 branch E): the warm-skew child has exactly one RAW line whose AA field holds
+ *  exactly K (the table's warm-skew K) counted rounds, each <= AA_HI (NaN fails closed). */
 export function childGate(table, children) {
     const bad = [];
     const keys = Object.keys(children).sort().join('|'), want = CHILDREN.map((c) => c.key).sort().join('|');
@@ -158,6 +163,18 @@ export function childGate(table, children) {
             if (m === null) { bad.push(c.key + ': WINDOW unparsed ' + JSON.stringify(w)); continue; }
             const b = Number(m[2]);
             if (pos ? !(b > 0) : b !== 0) bad.push(c.key + ': WINDOW tool-bytes=' + m[2] + ' (want ' + (pos ? '> 0, the control' : '0') + ')');
+        }
+        if (c.key === 'warm-skew null') {
+            const K = (table['warm-skew'] || {}).K;
+            if (raw.length !== 1) bad.push(c.key + ': ' + raw.length + ' RAW lines (want 1: C-79 branch E reads its counted AA)');
+            else {
+                const aa = fieldOf(raw[0], 'AA'), vs = aa === null ? [] : aa.split(',');
+                if (vs.length !== K) bad.push(c.key + ': RAW AA=' + aa + ' holds ' + vs.length + ' counted round(s) (want K = ' + K + ')');
+                for (const v of vs) {
+                    const x = /^\d+(\.\d+)?$/.test(v) ? Number(v) : NaN;
+                    if (!(x <= AA_HI)) bad.push(c.key + ': RAW AA counted round ' + JSON.stringify(v) + ' not <= ' + AA_HI + ' (C-79 branch E)');
+                }
+            }
         }
         if (c.inject === null) {
             const bop = res.length === 1 ? fieldOf(res[0], 'bop') : null, got = {};
@@ -216,5 +233,12 @@ export function realControls(table, children) {
     if (!why(childGate(table, ex), /^clean null: exit 0 \(want 2\)$/)) miss.push('control clean null exit 0 not rejected by the exit rule');
     const eq = edit('ab-drift null', (ls) => ls.map((l) => (l.startsWith('RESULT ') ? l.replace(/ reps=A:(\d+),B:\d+,AB:\d+/, ' reps=A:$1,B:$1') : l)));
     if (!why(childGate(table, eq), /^ab-drift null: reps equal /)) miss.push('control ab-drift equal reps not rejected by C-62 (1)');
+    // FX-7 G1 (C-79 branch E): the warm-skew child with its first counted AA round set to 1.0600 (above AA_HI), or to NaN
+    for (const [what, v, re] of [['1.0600', '1.0600', /^warm-skew null: RAW AA counted round "1\.0600" not <= 1\.05 \(C-79 branch E\)$/],
+        ['NaN', 'NaN', /^warm-skew null: RAW AA counted round "NaN" not <= 1\.05 \(C-79 branch E\)$/]]) {
+        const ws = edit('warm-skew null', (ls) => ls.map((l) => (l.startsWith('RAW ') ? l.replace(/ AA=[^,\s]+/, ' AA=' + v) : l)));
+        if (JSON.stringify(ws) === JSON.stringify(children)) miss.push('control warm-skew null RAW AA ' + what + ': the edit changed nothing');
+        else if (!why(childGate(table, ws), re)) miss.push('control warm-skew null RAW AA ' + what + ' not rejected by C-79 branch E');
+    }
     return { miss, loose };
 }

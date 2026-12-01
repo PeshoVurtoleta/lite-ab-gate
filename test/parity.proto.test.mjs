@@ -6,6 +6,10 @@
 // frozen-only HEADER line, the additive WINDOW line and the additive SETTLE line (U9E, C-48). The toy lane binds live,
 // stops nowhere and runs no clock, so on these runs NONE of them may appear: a declared-diff line showing up here is itself a failure (nothing hides in the allowance).
 // The golden's expected text is read from the golden file, never from ABGate.js output. The r1 lane is `npm run parity:r1`.
+// FX-5A (C-80): golden/toy-oracle-only.log line 7 and golden/r1-oracle-only.log line 9 (the HEADER rule line) were re-captured
+// from ABGate.js 624cae14: the proto 74f1a3d4 rule text + " Tier scope: run() of every column and the tool's timedRounds were in
+// TurboFan; a kernel entry that is not inlined into run() is not tier-checked." once, before " NO VERDICT is never a PASS.". That
+// is the ONLY line of either golden that is no longer the proto's (a C-80 declared diff, carried in the golden itself).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
