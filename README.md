@@ -261,6 +261,7 @@ npm run verify      # npm test && npm run torture
 REPORTED: 632 tests at 4ef420d (node v26.8.2), + docs.test.
 
 The selftest injection table holds markers: 14 (10 timed). Every marker is an anchored regular expression over the one line the tool prints for that failure, so it matches only its own message, and a real child line that matches two markers fails the selftest (C-21, C-37). Captured real timed-child lines are an `npm test` fixture, and `npm test` goes red when the marker surface changes (C-38).
+The `warm-skew` injection row requires round 0 AA/A >= 1.50 (1 + 2 x (SLOW_MED - 1)) and every counted AA round <= AA_HI.
 
 The two timed scripts never run inside `npm test`, `npm run verify` or `prepublishOnly` (C-3, C-39). Run them under the quiet-host lock; BUSY (75) or NOISY (76) means no verdict, so record it as PENDING and do not retry in a loop:
 

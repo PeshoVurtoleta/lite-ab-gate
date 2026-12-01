@@ -72,6 +72,8 @@ const code = await runGate("bench/ab.gate.mjs", { run: "ALL" });   // 0 PASS | 1
 
 npm test (deterministic assertions only; a few spec tests run short K=3 timed children that assert no timing number): spec validation, the judge on fixture lines, parity against the prototype and ab-gate 7e0f9262 logs, untimed selftest rows, workFloor rows, mutants, hot-body parity, docs tests (markers: 14 (10 timed)), types. npm run torture (node >= 26): zero tool bytes in the window and retention. STATISTICAL, outside npm test and never in verify: the timed selftest (`npm run selftest:timed`) and the hoisted-loop re-proof (`npm run reproof`), both under `quiet-lock run --strict`; and the hosted both-OS verdict from the workflow.
 
+The timed `--selftest` row `warm-skew` requires round 0 AA/A >= 1.50 (1 + 2 x (SLOW_MED - 1)) and every counted AA round <= AA_HI.
+
 ## What this is not
 
 Not a benchmark runner (no throughput table, no absolute-time gate). Not an npm test gate. Not a way to re-run a lane until it passes. Not a number that transfers across CPUs or node versions. Not a profiler.
