@@ -213,10 +213,29 @@ const warmSpun = (text, anchor, iters, flag) => atAnchor(text, anchor, 'if (glob
     '; __i++) { __s[__i & 255] = (__s[(__i + 1) & 255] + __i) | 0; } }', 'warm-skew anchor');
 
 // ---------------------------------------------------------------- natives + TF check (ab-gate :290-302)
-const TF_BIT = 32;
+// C-89: V8 numbers kTurboFanned 1 << 5 from 14.1 (V8 commit 7779ff03ebc7 removed kAlwaysOptimize, first tag 14.1.1) and
+// 1 << 6 below; a non-string or unparsable version -> 0, which armNatives STOPs CLASSIFIER on. Pure, cold (module init).
+function tfBitFor(v) {
+    if (typeof v !== 'string') return 0;
+    const m = /^(\d+)\.(\d+)\./.exec(v);
+    if (m === null) return 0;
+    const a = +m[1], b = +m[2];
+    return (a > 14 || (a === 14 && b >= 1)) ? 1 << 5 : 1 << 6;
+}
+const TF_BIT = tfBitFor(process.versions.v8);
+// C-90 (3) IDENT: the node:v8 bindings as imported; a gate can swap both live bindings (require('node:v8') +
+// syncBuiltinESMExports()). Checked cold in armNatives and after each lane's B/op loop, never inside a measured span.
+const GCP0 = GCProfiler, GHS0 = getHeapSpaceStatistics;
+function identCheck(where, lane) {
+    if (GCProfiler !== GCP0 || getHeapSpaceStatistics !== GHS0) {
+        stop('CLASSIFIER', 'node:v8 GCProfiler / getHeapSpaceStatistics swapped (' + (lane === undefined ? where : 'lane ' + lane + ' ' + where) + ')');
+    }
+}
 let optStatus = null, forceOpt = null;
 function armNatives() {
     for (const f of REQUIRED_FLAGS) if (!process.execArgv.includes(f)) stop('FLAGS', 'needs ' + f + ' (got ' + process.execArgv.join(' ') + ')');
+    identCheck('armNatives');
+    if (TF_BIT === 0) stop('CLASSIFIER', 'TF_BIT: v8 version ' + JSON.stringify(process.versions.v8) + ' unparsable (C-89)');
     // the injection cells, created on the first run (never at import); the two flags start at 0 on every run
     if (globalThis.__labSpin === undefined) globalThis.__labSpin = new Int32Array(256);
     if (globalThis.__labBox === undefined) globalThis.__labBox = new Array(256).fill(null);
@@ -234,6 +253,19 @@ function armNatives() {
     const pIn = new Function('x', 'return (x * 7 + 1) | 0;');
     forceTf(pTf); pIn(1);
     if ((optStatus(pTf) & TF_BIT) === 0 || (optStatus(pIn) & TF_BIT) !== 0) stop('CLASSIFIER', 'TF_BIT self-check failed');
+    // C-92 (1): ask V8 first. Maglev off (node 22 ships without it) -> %OptimizeMaglevOnNextCall is never called (it would
+    // print "Maglev is not enabled." to stdout). Maglev on -> a FRESH probe (LiteUtils #161) forced to Maglev must carry
+    // TF_BIT >> 1 (kMaglevved) and must not carry TF_BIT. A missing intrinsic or a non-boolean answer fails closed.
+    let mgOn;
+    try { mgOn = new Function('return %IsMaglevEnabled();')(); } catch { mgOn = undefined; }
+    if (typeof mgOn !== 'boolean') stop('CLASSIFIER', 'IsMaglevEnabled unavailable');
+    if (mgOn === true) {
+        const pMg = new Function('x', 'return (x * 5 + 1) | 0;');
+        new Function('f', '%PrepareFunctionForOptimization(f); f(1); f(2); %OptimizeMaglevOnNextCall(f); f(3);')(pMg);
+        const sMg = optStatus(pMg);
+        if ((sMg & TF_BIT) !== 0) stop('CLASSIFIER', 'Maglev probe carries TF_BIT (status ' + sMg + ')');
+        if ((sMg & (TF_BIT >> 1)) === 0) stop('CLASSIFIER', 'Maglev probe not Maglevved (status ' + sMg + ')');
+    }
 }
 
 // ---------------------------------------------------------------- GC window, B/op (ab-gate :304-351)
@@ -1033,6 +1065,7 @@ async function runLane(ctx, L, cols, K, inject) {
         const b = allocBop(e, n);
         if (!(e.col in bop) || b > bop[e.col]) bop[e.col] = b;
     }
+    identCheck('after B/op', L.id);   // C-90 (3): after the B/op loop, outside the newSpaceUsed..allocBop span
     for (const e of live) verifyAll(e, L, L.expect, 'after the B/op lane');
     for (const e of live) checkArr(e, L, 'after the B/op lane');
     for (const c in bop) if (!(bop[c] < ALLOC_MAX)) voids.push('ALLOC ' + c + ' ' + fmt(bop[c], 3) + ' B/op');
@@ -2087,7 +2120,7 @@ function markerClash(out) {
  *  lane `lane` and K = `k`: (a) the round-0 WARM line's AA/A is >= WS_MIN (the skew landed in round 0); (b) the RAW
  *  line's AA field holds exactly k counted rounds; (c) every counted AA value is <= AA_HI (a NaN / unparseable value fails
  *  closed). A missing line or field fails closed and never throws. Returns '' when all hold, else the concatenated
- *  ' ...;' clauses (c names the first offending value). Self-contained (WS_MIN, AA_HI, num), sliceable like markerClash. */
+ *  ' ...;' clauses (c names the first offending value). Self-contained (WS_MIN, SLOW_MED, AA_HI, num, NUM_RE), sliceable like markerClash. */
 function warmSkewWhy(out, lane, k) {
     const ls = String(out).split('\n');
     const wl = ls.find((l) => l.startsWith('WARM lane=' + lane + ' ')), rl = ls.find((l) => l.startsWith('RAW lane=' + lane + ' '));
