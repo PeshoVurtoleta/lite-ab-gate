@@ -432,7 +432,7 @@ function sampleReadme() {
         'The reason is "<KIND> <text>".', '- A refusal prints STOP HARNESS: spec: <lane>.workFloor(...)', '',
         'A workFloor reason must not start with one of ' + kinds.replace(/'/g, '').replace(/,\s*/g, ', ') +
         ' (prefix rule: NANO x is reserved); checked pre-clock only for a workFloor pure in (start, n), else the backstop.', '',
-        '## Verdicts', '', 'The VOID kinds include TIER-SETTLE and WINDOW-BYTES.', '',
+        '## Verdicts', '', 'The VOID kinds include TIER-SETTLE.', '',
         'Every gate run is one dispatch; re-dispatch only on NO VERDICT.', '',
         'Versions 11.19, 441.36 and 56610 are not the banned numbers.', '',
         'markers: ' + Object.keys(injectionsOf(src)).length + ' (' + TIMED.length + ' timed)', '',
@@ -454,7 +454,7 @@ function sampleLlms() {
         '## Contract', '',
         '- VOID kinds (a workFloor reason may not START WITH one; prefix match): ' + kinds + '. Reason `"<KIND> <text>"`; a reserved-kind refusal prints STOP HARNESS: spec: ...',
         '- workFloor is checked pre-clock only when its answer depends on (start, n) alone; otherwise the per-lane check is a backstop.', '',
-        '## Allocation', '', 'TIER-SETTLE and WINDOW-BYTES are also named here.', '',
+        '## Allocation', '', 'TIER-SETTLE is also named here.', '',
         'Flags: ' + ns.REQUIRED_FLAGS.join(' '), '',
         'markers: ' + Object.keys(injectionsOf(readFileSync(join(ROOT, 'ABGate.js'), 'utf8'))).length + ' (' + TIMED.length + ' timed)', ''].join('\n');
 }
@@ -502,9 +502,9 @@ const MUTANTS = [
     ['D13', 'TIER-SETTLE dropped from the README workFloor section only (still named under Verdicts)', (W) => ({ ...W,
         readme: W.readme.split('\n').map((l) => (l.startsWith('A workFloor reason must not start') ? l.replace('TIER-SETTLE', 'TIER') : l)).join('\n') })],
     ['D13', 'TIER-SETTLE dropped from llms Contract', (W) => ({ ...W, llms: sub(W.llms, 'NAN, TIER-SETTLE. Reason', 'NAN, TIER. Reason') })],
-    ['D13', 'WINDOW-BYTES dropped from the README workFloor section only (FX-5B; still named under Verdicts)', (W) => ({ ...W,
+    ['D13', 'WINDOW-BYTES dropped from the README workFloor section only (FX-5B)', (W) => ({ ...W,
         readme: sub(W.readme, 'GC-WINDOW, WINDOW-BYTES, NAN, TIER-SETTLE (prefix rule', 'GC-WINDOW, NAN, TIER-SETTLE (prefix rule') })],
-    ['D13', 'WINDOW-BYTES dropped from llms Contract (FX-5B; still named under Allocation)', (W) => ({ ...W,
+    ['D13', 'WINDOW-BYTES dropped from llms Contract (FX-5B)', (W) => ({ ...W,
         llms: sub(W.llms, 'GC-WINDOW, WINDOW-BYTES, NAN, TIER-SETTLE. Reason', 'GC-WINDOW, NAN, TIER-SETTLE. Reason') })],
     ['D13', 'WINDOW-BYTES dropped from the d.ts workFloor JSDoc (FX-5B)', (W) => ({ ...W,
         dts: sub(W.dts, 'GC-WINDOW, WINDOW-BYTES (the in-window loop allocated tool bytes), NAN', 'GC-WINDOW, NAN') })],

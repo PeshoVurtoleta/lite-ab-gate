@@ -12,7 +12,7 @@ so that any bytes the window reads belong to the kernel under test.
 
 - The timed loop is a TF-forced `timedRounds` with a `Float64Array(2)` time slot (t0 / t1), armed once per timed run
   on 5 tool-owned non-allocating dummy entries plus a forced optimization. If it is not TF after a window the lane is
-  VOID NOT-TF (tool) (C-23).
+  VOID NOT-TF (tool) (C-23). A window that allocated tool bytes is VOID WINDOW-BYTES tool-bytes=<n> != 0.
 - Each timed lane prints `WINDOW lane=<id> tool-bytes=<n> scavenges=<k>`; `npm run torture` gates zero tool bytes in
   the window (C-23).
 - Zero tool bytes is scoped to node >= 26 (C-31). On Node 22 `performance.now()` boxes 16 B per read, so the WINDOW

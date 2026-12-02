@@ -21,6 +21,11 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const TOOL = process.env.AB_GATE_TOOL !== undefined && process.env.AB_GATE_TOOL !== '' ? process.env.AB_GATE_TOOL : join(ROOT, 'ABGate.js');
 const SRC = readSrc(TOOL);
 const N = 1024, DEN = 3 * N;   // (ALLOC_REPS - 1) * n * reps with reps 1
+// the model (DEN, window numbering) assumes the tool's ALLOC_REPS 4 / ALLOC_WINDOWS 5 (stub.mjs reads them from the source)
+test('stub model consts: the tool source has ALLOC_REPS 4 and ALLOC_WINDOWS 5', () => {
+    assert.match(SRC, /^const ALLOC_REPS = 4;/m);
+    assert.match(SRC, /^const ALLOC_WINDOWS = 5;/m);
+});
 const run = (sc, n = N, s1 = 0) => cell(SRC, sc, n, s1);
 const val = (sc) => { const r = run(sc); assert.equal(r.err, null, 'threw: ' + (r.err && r.err.message)); return r.v; };
 // a run that allocates `rate` B/op into one term of the model state, in every window (so MIN cannot hide it)

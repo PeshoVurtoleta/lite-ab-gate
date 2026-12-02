@@ -26,7 +26,7 @@
 //       `const b = allocBop(e, n, starts[1]);`, count 1): a recording stub sees s1 401 and n 1024 for both entries, starts [7, 401, 9]
 //       (frozen: s1 undefined, then anchor count 0); roundStart(L, 0) >= 1 and
 //       = 39313 & (NQ - 1) for NQ 2^1 .. 2^20, NQ 512 -> 401 (frozen: control, same line)
-// Red / green record: .handoff/evidence/fx5b/b3/b3a-live.r{1,2,3}.log (green on 699cac7f), b3a-frozen.log (frozen dd97de33).
+// Red / green record: .handoff/evidence/fx5b/b3/b3a-live.r{1,2,3}.log (green on 699cac7f), b3a-frozen.log (frozen dd97de33); b2c: .handoff/evidence/fx5b/b2c/{live.r1,live.r2,frozen}.log.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -219,7 +219,7 @@ test('A2c B/op loop: allocBop sees s1 = starts[1] = 401 (starts [7, 401, 9]) and
     assert.equal(count(SRC, BOP_CALL), 1, 'anchor ' + JSON.stringify(BOP_CALL) + ' found ' + count(SRC, BOP_CALL) + ' times (want 1)');
     assert.equal(count(bopBlock(), BOP_CALL), 1, 'the starts[1] call is inside the B/op block');
 });
-test('A2c roundStart(L, 0) >= 1 for NQ = 2^1 .. 2^20 (39313 is odd), = 39313 & (NQ - 1); NQ 512 -> 401', () => {   // (frozen: control, same line)
+test('A2c roundStart(L, 0) >= 1 for NQ = 2^1 .. 2^20 (39313 is odd), = 39313 & (NQ - 1); NQ 512 -> 401 (control: green on frozen)', () => {   // (frozen: control, same line)
     const roundStart = new Function(lineAt('const roundStart = ') + '\nreturn roundStart;')();
     for (let k = 1; k <= 20; k++) {
         const NQ = 2 ** k, s1 = roundStart({ NQ }, 0);

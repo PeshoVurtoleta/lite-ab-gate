@@ -19,6 +19,9 @@ export const readSrc = (path) => readFileSync(path, 'utf8');
 // -> { v, err, reads, calls, starts, stops }
 export function cell(src, sc = {}, n = 1024, s1 = 0) {
     const text = sliceOf(src);
+    // ALLOC_REPS / ALLOC_WINDOWS are read from the tool source under test (ABGate.js `const ALLOC_REPS = n;`), not hard-coded;
+    // the model comments above (calls 1, 2 dry; 5 windows per allocWindow) and the tests' DEN assume 4 / 5 (asserted in the stub test).
+    const consts = ['ALLOC_REPS', 'ALLOC_WINDOWS'].map((k) => { const m = new RegExp('^const ' + k + ' = (\\d+);', 'm').exec(src); if (m === null) throw new Error(k + ' missing'); return 'const ' + k + ' = ' + m[1] + ';\n'; }).join('');
     const S = { nw: 1e6, old: 5e6, nlo: 0, lo: 0, ab: 4096 };
     let k = 0, q = 1e9, calls = 0, inst = 0, starts = 0, stops = 0;
     const cost = sc.cost || (() => C0);
@@ -43,7 +46,7 @@ export function cell(src, sc = {}, n = 1024, s1 = 0) {
     process.memoryUsage = () => ({ arrayBuffers: sc.ab ? sc.ab(k) : S.ab });
     globalThis.gc = () => {};
     try {
-        allocBop = new Function('GCProfiler', 'getHeapSpaceStatistics', 'forceOpt', 'const ALLOC_REPS = 4;\nconst ALLOC_WINDOWS = 5;\n' + text + '\nreturn allocBop;')(GCP, ghs, forceOpt);
+        allocBop = new Function('GCProfiler', 'getHeapSpaceStatistics', 'forceOpt', consts + text + '\nreturn allocBop;')(GCP, ghs, forceOpt);
     } finally { process.memoryUsage = savedMemu; }
     const e = { state: {}, reps: 1, run: function run(s, start, nn, reps) {
         calls++;

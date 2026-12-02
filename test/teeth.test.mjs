@@ -265,6 +265,7 @@ for (const fn of ['word', 'wordG']) {
 }
 
 // ---------------------------------------------------------------- T5 allocBop on windows that are not 65536 (OM7)
+// (MIN vs PEAK over the windows is pinned by producer.fx5b A1d, not here.)
 // A child with the torture flags evaluates the sliced newSpaceUsed .. allocBop (heapAllUsed, HEAP_T0 .. HEAP_C / MEMU, SELF_CAP,
 // allocWindow, allocBop(e, n, s1)) with its own consts; every call passes s1 = 0 (start 0 only). There is no clamp (FX-5B, C-90
 // (2)): bN < b1 or a null window set reads Infinity, never 0. A run that only writes an Int32Array allocates nothing: the MIN
