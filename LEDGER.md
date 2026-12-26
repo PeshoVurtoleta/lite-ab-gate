@@ -144,6 +144,15 @@ Source: `LiteBisect/LEDGER.md` for I1-I5 (all ids verified to exist there on 202
 - **Law:** none new (laws 1 and 5 apply: a mechanism enters only with its kill rule and a run).
 - **Gate:** none yet (a LEAD: no design change without a new mechanism measured on ABGate.js). Reopens as a `C<n>`
   entry when the probe runs on this package.
+- *Addendum 2026-12-26 (REPORTED, untimed; C11):* the local half of this lead's probe ran on ABGate.js 699cac7f. Maglev
+code of one family of `run` copies (pair S, P1 probe gate) read 2248 B in 4 of 8 processes and 2240 B in 4, all copies
+together; TurboFan code was identical in 8 of 8; the example and P2 gates read identical Maglev sizes in 8 of 8. A
+process-level size change cannot by itself move AA/A within a run. The hosted half (a Maglev compile inside rounds
+1..K of a drifting leg) is not measured: I6 -> see C11; the hosted half stays a LEAD.
+- **Placement (F1; .handoff/research/learning-resources/RESEARCH.md F1; Q-LR-PLACE (a) "Extend P-3", ruled 2026-12-12):** code placement is a second untimed, per-process variable: the TurboFan code objects had the same
+  offsets within a 16 KB page in 15 of 20 processes, and SLOW's code size differed in 3 of 20; NOT shown that placement moves any
+  ab-gate ratio (20 processes, --oracle-only --log-code, node v26.8.2, host PRELIMINARY; not reviewed).
+
 
 ### I7. LEAD L-2: a byte-identical function body can compile to different code when the text around it changes -- a scope note on the NULL lane *(LiteUtils #159 point (2), FOUND 2026-11-28; LEAD, UNVERIFIED for lite-ab-gate, recorded 2026-12-01)*
 - **Quoted title:** "#159 code-size-diff C6 real-code rung (burst c6): no wrong verdict on 37 real rows, but the real code broke two premises the canned drivers held (tier reach; run-to-run size, #160)."
@@ -170,6 +179,13 @@ Source: `LiteBisect/LEDGER.md` for I1-I5 (all ids verified to exist there on 202
   see a context difference it never compiles).
 - **Gate:** none yet (a LEAD and a scope note; no design change without a new mechanism measured on ABGate.js).
   Reopens as a `C<n>` entry when an A' control runs on this package.
+- *Addendum 2026-12-26 (REPORTED, untimed):* probe P2a (--oracle-only --log-code, ABGate.js 699cac7f) compared a
+byte-identical kernel in two module texts (ctxA / ctxB): the kMix copies compiled to equal code sizes. The timed half,
+P2b (whether the surrounding text moves TIME), is PENDING on the quiet lock; no result is claimed. I7 stays a LEAD.
+Evidence: .handoff/research/literature-2026-12-26/probes/P2/, .handoff/research/literature-2026-12-26/probes/RESULTS.md.
+- **Placement (F1; .handoff/research/learning-resources/RESEARCH.md F1; Q-LR-PLACE (a) "Extend P-3", ruled 2026-12-12):** C = 3 compilations in one process do not sample code placement, and a re-run mostly repeats the
+  same placement (untimed, 20 processes, node v26.8.2, host PRELIMINARY; not reviewed); no timing effect is shown.
+
 
 ---
 
@@ -298,13 +314,15 @@ LitePerfGate path (`LitePerfGate/.handoff/research/timing-ab/<same relative path
 
 ## A. Designs refused or parked
 
-### A1. FX-5A: a run() that throws only in the probe realm counts as reached (fail-open lead, accepted) *(FOUND 2026-11-30 burst 26, FX-5A planner DELTA plan-FX5A-v2-delta.md RISK 2; PARKED, SPEC A52 / C-85; status: OPEN lead -- FX-5A committed 962c682 (review r5 APPROVED 74c91a33 burst 29; ABGate.js 7b741a68 after FX-7 G1))*
+### A1. FX-5A: a run() that throws only in the probe realm counts as reached (fail-open lead, accepted) *(FOUND 2026-11-30 burst 26, FX-5A planner DELTA plan-FX5A-v2-delta.md RISK 2; PARKED, SPEC A52 / C-85; status: OPEN lead -- FX-5A committed 962c682 (review r5 APPROVED 74c91a33 burst 29; ABGate.js 7b741a68 after FX-7 G1); REOPENED 2026-12-03 (Q-RX-P9BUF (a), SPEC C-97))*
 - **What happened:** A51 moved the P-9 reach probe into its own vm realm. A52 (Q-FX5A-HOSTG (a), "ECMAScript globals only") says a realm compile / top-level / setup() throw is STOP HARNESS, but a run() throw in the probe still counts as reached (SPEC A52: "fail-open lead for a run() that throws only in the realm: LEDGER"). A lane whose run() throws in the realm only (for example because it touches a host global the realm lacks) is therefore taken as having read its entry output, so the reach check is skipped for it. The planner DELTA flagged it as RISK 2; the maintainer ruled the HOSTG option, not a fix for this lead.
 - **Reason:** the realm has no host globals by design (option (b), injecting a fixed host list from the main realm, would let main-realm maps into the probe and was not chosen); the realm cannot tell "run() threw because the lane is wrong" from "threw because the realm is bare".
 - **Evidence:** .handoff/lite-ab-gate/SPEC.md A52; .handoff/lite-ab-gate/plan-FX5A-v2-delta.md (RISK 2); .handoff/HISTORY.md burst 26. The A59 sweep (.handoff/evidence/b28/SWEEP-A59.md) listed realm B14 `T` as a go path with no row; retry 4 added one in the parked FX5A4 diff: producer.fx5 'A59 go-t' (run() throws only in the realm, wrong B -> --oracle-only exit 0, clean), which pins the lead and does not refuse it.
 - **Law:** law 7 (a harness failure is STOP -> NO VERDICT, never evidence) -- this lead is the one place the probe reads a failure as reached.
 - **Gate:** test/producer.fx5.test.mjs 'A59 go-t' pins the fail-open behaviour.
 - **Reopens with:** a lane that throws in the probe realm only and passes the reach check; or a ruling to refuse a realm-only run() throw. Must clear producer.fx5 and the fx5-producer mutants.
+- **Addendum 2026-12-03 (Q-RX-P9BUF (a), SPEC C-97 FX-RX; status: REOPENED, closes when FX-RX lands):** the "Reopens with" above is met. realmData (ABGate.js:710 at 699cac7f) sends a Buffer into the probe realm as Uint8Array, so a run() calling a Buffer-only method throws there, reads 'T' = reached, and STOP ANCHOR never fires (exit 0 on a B that skips its anchored entry): a SUPPORTED input, not only a host global (.handoff/audit-merge/extra-2026-12-03/TRIAGE.md row R4d; rerun-untimed-699cac7f.txt, 2026-12-03, untimed, node v26.8.2). Ruled (maintainer, in chat, 2026-12-03): "Differential probe, fail closed (Recommended)": when the neutralized probe returns 'T', probeOnce runs the UN-neutralized column source in a fresh realm; if that also returns 'T', P-9 cannot verify reach -> STOP HARNESS ("run() throws in the probe realm even with its entry intact; the probe realm has ECMAScript globals only and a Buffer arrives as Uint8Array (C-85)"). A neutralized-only 'T' stays reached (law 7). Flips 'A59 go-t' from a pin to a refusal row; LEDGER A1 closes. Cost: one more realm per lane only on the 'T' path; a Buffer-method kernel must use Uint8Array-compatible calls or is refused.
+
 
 ### A2. FX-5A: P-7 (a late-bend --selftest child per non-first lane) was NOT adopted; the pre-clock probe P-9 covers every lane instead *(DECLINED 2026-11-29 burst 18, Q-X-REACH (a), SPEC C-77 / C-82; recorded burst 32 2026-12-01)*
 - **What happened:** the D-XAUDIT-1 cross audit finding M3 (fable-3): run() was never proven to enter its anchored entry except on the first gated lane, so a copied column could time the wrong entry and read clean; the audit's P-7 late-bend child caught it in run 5. Q-X-REACH offered (a) P-9 (a pre-clock, untimed probe on every selected lane, A and B), (b) P-7 only (--selftest runs one late-bend child per lane other than the first gated one, one K=3 timed child each; a direct --run stays unchecked), (c) both, (d) docs only. The maintainer ruled (a). P-7 is not adopted (C-77: "P-7 not adopted (LEDGER entry in the unit)"; C-82 asks every decline for a LEDGER entry in its unit; plan-FX5A-v1 TASK 9 named this one).
@@ -321,6 +339,23 @@ LitePerfGate path (`LitePerfGate/.handoff/research/timing-ab/<same relative path
 - **Law:** law 4 (the coverage claim is read from the census outcome, not assumed).
 - **Gate:** test A1d (the 32 periodic-burst cells, all read 0 by design: the documented miss).
 - **Reopens with:** a consumer whose lane allocates in a periodic burst, or a PEAK / burst-aware reader that clears the census (0 clean-lane misses) and A1d.
+
+### A4. FX-5B: growth of a resizable ArrayBuffer is invisible to ALLOC; documented, no code change *(FOUND 2026-12-03, outside report, TRIAGE R4e; RULED Q-RX-RAB (a) "Document + LEDGER", SPEC C-97 (FX-RX); status: accepted gap, docs owed)*
+- **What happened:** a resizable ArrayBuffer grown by resize() is not counted in process.memoryUsage().arrayBuffers: +0 B at create / resize / fill / shrink while rss moved +2,097,152 B (R4e; untimed, re-run by the triage 2026-12-03, node v26.8.2, V8 14.6.202.34-node.28, REPORTED). In the report author's timed probe T2 (not re-run; 1 run, host PRELIMINARY) a B that resizes 2 MiB per call read bop B:0.0000, WINDOW tool-bytes=0, TIER-SETTLE settled.
+- **Reason:** ruled (maintainer, in chat, 2026-12-03): README / llms.txt / ADR 0001 say the bytes-per-op reader does not see growth of a resizable ArrayBuffer (V8 14.6 does not count it in arrayBuffers; REPORTED, the triage's re-run); this entry records it; no code change. Not chosen: also STOP HARNESS on a resizable buffer in lane.data (does not cover a buffer setup() creates); an rss term (rss is noisy and process-wide).
+- **Evidence:** .handoff/audit-merge/extra-2026-12-03/TRIAGE.md (row R4e, Q-RX-RAB); rerun-untimed-699cac7f.txt (same folder); .handoff/research/outside-2026-12-03/timed-logs/T2.log.
+- **Law:** law 3 (an allocation gate must be able to see what it gates).
+- **Gate:** none (documented gap).
+- **Reopens with:** a consumer whose lane grows a resizable ArrayBuffer, or a V8 / Node reading that counts the growth (it must clear the FX-5B census and the ALLOC rows).
+
+### A5. LEAD: a tenuring deopt between allocBop's forceOpt and b1's first counted window can under-read B/op (UNVERIFIED) *(FOUND 2026-12-02, measure-refs research pass, source reading only; RULED Q-MR-ALLOCTIER (a) "LEAD now, P-5 before the D-XAUDIT-2 freeze", SPEC C-87 / C-98; status: OPEN lead)*
+- **What happened:** nothing has been observed. By reading ABGate.js 699cac7f: a flip to tenured deoptimizes run()'s TurboFan code; allocWindow has no tier check (allocBop forces TF once per start, :376). A deopt after :376 and before b1's first counted window (:380), with run() re-tiered by bN (:381), can under-read B/op (:382). UNVERIFIED; no run.
+- **Reason:** recorded as a lead; the cold per-window tier check without a probe (option (b)) and post-1.0 (option (c)) were not chosen.
+- **Probe (P-5, untimed counts, outcomes pre-registered):** runs in a slot outside the unit list that the orchestrator schedules before the D-XAUDIT-2 freeze. A FINDING becomes a D-XAUDIT-2 finding (C-87 merge), fixed by a cold per-window tier check in allocWindow (run() not TF before or after a counted window's run() -> that window is invalid; < 2 valid -> null -> Infinity, VOID ALLOC); not reproduced (a qualifying run reached) -> closed with the run; NOT REACHED -> stays OPEN. Outcome definitions: PROPOSAL-measure-refs.md section 2.
+- **Evidence:** .handoff/research/measure-refs/PROPOSAL-measure-refs.md (rank 3b, P-5, Q-MR-ALLOCTIER, section 4 Rulings); RESEARCH.md beside it, section 5.3 item 4 (its review log says the last round's text was not re-reviewed after application).
+- **Law:** law 3.
+- **Gate:** none yet (a LEAD).
+- **Reopens with:** (it is open) the P-5 run.
 
 ## B. Defects found and fixed
 
@@ -772,6 +807,24 @@ LitePerfGate path (`LitePerfGate/.handoff/research/timing-ab/<same relative path
 - **Gate:** test A1g (stub reader, k swept over every window position) and A77 rows; mutants dropping the settle, HEAP_C or the trailing-pair cost check.
 - **Reopens with:** a reader read path that allocates a different amount per tier, or any clamp of a negative net term.
 
+### B28. A later or underscore-spelled V8 flag in execArgv overrides a required flag and still passes FLAGS (fail-open) *(FOUND 2026-12-03, outside report, checked by the orchestrator (TRIAGE R2a-c); RULED Q-RX-FLAGS (a), SPEC C-97 (FX-RX); status: OPEN, scheduled FX-RX)*
+- **What happened:** armNatives (ABGate.js:236 at 699cac7f) checks `execArgv.includes(f)` only. A later `--concurrent-recompilation` / `--no-single-threaded-gc` / `--max-semi-space-size=64`, or the `_` spelling of any of them, passes FLAGS (rc 0); new_space grows 8,388,608 -> 8,912,896 B (untimed, re-run by the triage 2026-12-03, node v26.8.2, REPORTED). Accidental path: an npm script that appends flags.
+- **Root cause:** presence of the required string was checked, not the flag's final value; the V8 FlagList is last-wins and treats `-` == `_`.
+- **Fix (ruled, not built; maintainer, in chat, 2026-12-03):** "Last-wins canonical check (Recommended)": armNatives normalizes each execArgv entry (`_` -> `-` in the flag name), walks it left to right, and STOPs FLAGS when the final value of any required family differs from REQUIRED_FLAGS: --[no-]expose-gc, --[no-]allow-natives-syntax, --[no-]concurrent-recompilation, --[no-]single-threaded-gc, --min-semi-space-size, --max-semi-space-size, plus --semi-space-size and --minor-ms (both refused). Cold; new STOP text -> docs + mutants; a fails-on-old row per form (trailing, underscore, negation).
+- **Evidence:** .handoff/audit-merge/extra-2026-12-03/TRIAGE.md (rows R2a-c, Q-RX-FLAGS); rerun-untimed-699cac7f.txt (same folder).
+- **Law:** law 4.
+- **Gate:** none yet (FX-RX).
+- **Reopens with:** (it is open) closes when FX-RX lands with its fails-on-old rows. Not probed: `v8.setFlagsFromString` at gate import leaves no execArgv trace (TRIAGE).
+
+### B29. In-process swaps beyond C-90 (3) pass the identity check: performance.now (a false PASS in the report's probe), GCProfiler.prototype.start / .stop, globalThis.gc *(FOUND 2026-12-03, outside report, checked by the orchestrator (TRIAGE R3a-c); RULED Q-RX-IDENT (a), SPEC C-97 (FX-RX); status: OPEN, scheduled FX-RX)*
+- **What happened:** R3b: `const PERF = performance` (ABGate.js:958 at 699cac7f) keeps the object, not `.now`; a primed Float64 performance.now installed at gate import passes armNatives and --oracle-only, and the report author's timed probe T1 read `VERDICT PASS gated=1/1` on a 2x-slower B (not re-run by the triage; 1 run; labelled QUIET but its start PROV shows another node at 14.8% CPU = NOISY by the suite rule). Accidental path: a fake-timer library. R3a: swapping GCProfiler.prototype.start / .stop keeps `GCProfiler === GCP0`; it feeds gcWindow / allocWindow / notMinor; not driven to a false PASS end to end. R3c: `globalThis.gc = () => {}` passes armNatives / --oracle-only; no end-to-end PASS shown.
+- **Root cause:** C-90 (3) checks the node:v8 bindings, not these members.
+- **Fix (ruled, not built; maintainer, in chat, 2026-12-03):** "Extend identCheck (Recommended)": capture at import PERF_NOW0 = performance.now, GCP_START0 / GCP_STOP0 = GCProfiler.prototype.start / .stop, and in armNatives GC0 = globalThis.gc; identCheck (cold: armNatives and after each lane's B/op loop) STOPs CLASSIFIER on any mismatch. timedRounds unchanged (re-check its code with the LEDGER C3 method). README "What this is not" names the limit: a preload that swaps them before ABGate.js loads is not detected.
+- **Evidence:** .handoff/audit-merge/extra-2026-12-03/TRIAGE.md (rows R3a-c, Q-RX-IDENT); rerun-untimed-699cac7f.txt (same folder); .handoff/research/outside-2026-12-03/timed-logs/T1.log. R3d (copyView's `.slice`) and R3e (Error.prepareStackTrace) were judged NOT A DEFECT.
+- **Law:** law 4.
+- **Gate:** none yet (FX-RX).
+- **Reopens with:** (it is open) closes when FX-RX lands; a preload swap before ABGate.js loads stays outside the check.
+
 ## C. Measurements (this package's own runs on ABGate.js)
 
 Placement: the U9D numbers below were measured on ABGate.js d4991c39 (frozen copy of HEAD 224bf19), so they are section C,
@@ -879,6 +932,8 @@ not X.
 - **Law:** none new; consistent with law 3 (an allocation gate reads the path it measures; here the moved bytes are a first-call cost, not a window cost).
 - **Gate:** none yet (diagnosis; one lane `bounds:1e5:1e5`, gate test/fixtures/settle/r1-frozen.gate.mjs, K=3, one host, node 26.8.2; not a claim about other lanes). U9 re-proof numbers come from the pre-probe build 1d4d4255 (C-71) and are unaffected.
 - **Reopens with:** a change to the probe site or to timedRounds' callers, or another lane showing a pass-1 byte shift. See D3 (the probe's origin).
+- **Addendum 2026-12-03 (TRIAGE R5a / T5; SPEC C-97): timedRounds depends on NoElementsProtector.** A B that poisons the protector in setup() (`Array.prototype[1] = 0`) deoptimized the already-TurboFanned column A and the tool's own timedRounds: VOID NOT-TF tool timedRounds (TF at window start false, end false) + VOID TIER-SETTLE + VOID WINDOW-BYTES (36864 B) -> NO VERDICT (fail-closed). The report reads the dependency as `live[(y + x) % N]` (its reading, not traced here). Evidence: .handoff/audit-merge/extra-2026-12-03/TRIAGE.md (row R5a / T5); the author's timed log .handoff/research/outside-2026-12-03/timed-logs/T5.log (1 run, 2026-12-03, quiet-lock preliminary, load1 3.13 -> 2.80, not re-run by the triage); the untimed R5a probe (rerun-untimed-699cac7f.txt) reproduced the column-A deopt.
+
 
 ### C4. FX-5A measurement traps: %HaveSameMap is blind to in-place generalization, and an untimed trace without the gc() path lied about the timed state *(FOUND 2026-11-30 bursts 26-27, FX-5A retry B3 helper + A7 diagnosis rung; RULED Q-FX5A-MAPROW (a) A53, Q-FX5A-A7 (a) A57, Q-FX5A-A7RULE (a) A58; scope node v26.8.2 arm64 only; status: the fixtures and rows are in the tree with FX-5A retry 5 (review r5 APPROVED 74c91a33 burst 29; ABGate.js 7b741a68 after FX-7 G1); committed 962c682)*
 - **What happened:** (1) burst 26: the retry helper (B3) measured `%HaveSameMap` true on both 838cb01e and 624cae14 (node 26.8.2): V8 generalizes Double -> Tagged IN PLACE on the shared map, so a map-identity row cannot tell the builds apart. Ruled (a) A53: replace it with a --trace-generalization row (the child requires the timed field's `last` d->d line; a d->t line from the probe realm's own map is tolerated) plus a must-see control (its own two `new Function` copies on {m:1, z:0.5} print z:d->t, else FAIL as blind), NO VERDICT off node 26 (the trace format is node 26's). (2) burst 26: the A7 timed must-fail fixture (test/fx5-realm.timed.mjs) read 0 VOID ALLOC on its must-fail build 624cae14 (.handoff/evidence/fx5a-retry/timed/a7.log, K 3), although an untimed --oracle-only trace showed `last:d->t` on 624cae14 (b2-x516-ddteeth.log). Ruled (a) A57: diagnose first. (3) burst 27 mechanism (INTAKE): on the --run path gcControl's gc() (624cae14: gcControl call site :2172, its gcWindow's gc() at :239) runs after the same-realm probe and before buildEntries, so the probe's state and closure are dead and the weakly held generalized `last` map is collected; each timed setup() builds a fresh Double map and allocBop reads 0 B/op. The --oracle-only path has no gc(), so its trace shows the generalized map: an untimed trace without the gc() path lied about what the timed states get. A7 = variant VK: the fixture keeps one module-level {n, last} object alive across gcControl. Diagnosis (clock-free replay, no gc between probe and timed copies): 624cae14 15 x 16.0000 B/op, 838cb01e and 9f4a02ca 15 x 0.0000; with one gc() (as gcControl): 624cae14 15 x 0.0000 again; VK with gc(): 624cae14 15 x 16.0000.
@@ -938,6 +993,27 @@ not X.
 - **Law:** law 3.
 - **Gate:** none (a check); the 5 controls are in the c3 folder.
 - **Reopens with:** a build that adds an arrow / method function, a different V8, or a trace flag that scopes by function.
+
+### C11. Maglev code size of the `run` copies varies per process on ABGate.js; the timed TurboFan code repeats *(MEASURED 2026-12-26, literature session probe P2a; REPORTED, untimed code sizes, gates nothing; scope node v26.8.2 arm64, one host)*
+- **What happened:** in the P1 probe gate, 8 processes of --oracle-only read the Maglev code of 36 `run` copies (one
+  lane family, pair S) as 2248 B in 4 processes and 2240 B in 4. All copies of that family moved together
+  (process-level). Their TurboFan code was identical (1320 / 1336 B) in 8 of 8. The example gate and the P2 gate read
+  identical Maglev sizes in 8 of 8.
+- **Also seen:** the SLOW copies' TurboFan code was 8-16 B smaller in some processes: example gate 2 of 8, P2 gate 1 of
+  8, P1 gate 1 of 8 (p1-4 only: run 1808 / 1832 -> 1792 / 1816, its kernels -8 B); example gate run 1940 -> 1924,
+  kInto 1204 -> 1196. The A / AA / B TurboFan sizes repeated in every
+  process.
+- **Reading:** this reproduces the "size varies" half of I6 locally. A process-level size change moves A and AA
+  together, and the window runs TurboFan code whose sizes repeat (the tool checks the TF bit of `run` every round), so
+  by itself it cannot move AA/A within a run. It does not explain C2 (the moves are per process, not per build).
+  Not tested: whether a Maglev compile lands inside rounds 1..K (not reachable untimed). The hosted half stays a LEAD.
+- **Evidence:** build HEAD 05e7d1c, ABGate.js 699cac7f (.handoff/research/literature-2026-12-26/probes/frozen/); .handoff/research/literature-2026-12-26/probes/P2/run-a.sh, .handoff/research/literature-2026-12-26/probes/P2/out/a/;
+  .handoff/research/literature-2026-12-26/probes/RESULTS.md. 24 processes (3 gates x 8), 2026-12-26 02:37Z-02:38Z, Apple M4 Pro, node v26.8.2
+  (V8 14.6.202.34-node.28), load1 2.59-2.86, run bare under the small-probe rule (quiet lock held by another package).
+- **Law:** none new.
+- **Gate:** none (REPORTED).
+- **Reopens with:** a hosted leg that shows a Maglev compile or size change inside rounds 1..K of a drifting run (I6's
+  probe; needs a dispatch), a size change in the TurboFan code of an A / AA / B copy, or a different V8.
 
 ## D. Process lessons
 
@@ -1069,3 +1145,18 @@ not X.
 - **Law:** law 4.
 - **Gate:** none (process); B2b registers capLe against flip-settle and loopNoSettled against A1g (b) k 28.
 - **Reopens with:** a plan row that names two mutants and one cell.
+
+### D16. Measurement trap: `sysctl -n` on a missing perflevel can print nothing and exit 0 -- exit 0 is not "present" *(FOUND 2026-12-26, literature session Q3; DET; scope one host, macOS 27.2.1; process)*
+Class choice: D (process lesson). It is not C (no measurement of this package's code on ABGate.js) and not B (no
+reader of these keys exists, so no defect was fixed).
+- **What happened:** on a 2-perflevel M4 Pro, `sysctl -n hw.perflevel2.name` printed nothing and exited 0, while
+  hw.perflevel3.* exited 1 ("unknown oid").
+- **Root cause:** not diagnosed; the exit status alone does not tell present from absent.
+- **Rule:** a reader bounds N by hw.nperflevels (read first) and treats an empty value as absent. Related: the legacy
+  keys hw.l1dcachesize / hw.l2cachesize read the E-core values (65536 / 4194304 here; guide B.2 p.308), so never record
+  them as "the cache".
+- **Evidence:** .handoff/research/literature-2026-12-26/probes/P3/sysctl-host.txt; .handoff/research/literature-2026-12-26/LOG.md note 7.
+- **Law:** law 4.
+- **Gate:** none (process); no reader yet.
+- **Reopens with:** a provenance reader of hw.perflevelN.* (it then needs a row on the empty / exit 0 case), or a
+  3-level or virtual host that behaves differently.
