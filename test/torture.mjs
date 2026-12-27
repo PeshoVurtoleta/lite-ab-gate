@@ -184,7 +184,7 @@ function child(file, args, env) {
     const e = { ...process.env, ...env };
     if (env.AB_GATE_INJECT === undefined) delete e.AB_GATE_INJECT;
     delete e.AB_TORTURE_TOOL;
-    const r = spawnSync(process.execPath, [...REQUIRED_FLAGS, file, ...args], { cwd: TOY_DIR, env: e, encoding: 'utf8', timeout: 300000 });
+    const r = spawnSync(process.execPath, [...REQUIRED_FLAGS, file, ...args], { cwd: TOY_DIR, env: e, encoding: 'utf8', timeout: 300000, killSignal: 'SIGKILL' });
     return { code: r.status, text: (r.stdout || '') + (r.stderr || '') };
 }
 

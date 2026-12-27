@@ -231,9 +231,31 @@ function identCheck(where, lane) {
         stop('CLASSIFIER', 'node:v8 GCProfiler / getHeapSpaceStatistics swapped (' + (lane === undefined ? where : 'lane ' + lane + ' ' + where) + ')');
     }
 }
+/** C-78: an execArgv list as one printable line: space-joined; an entry that is not all printable non-space ASCII (a
+ *  multi-line `node -e` script) is JSON-quoted with non-ASCII escaped, so no entry can put a line break in a log line. */
+function argvText(argv) {
+    return argv.map((e) => (/^[\x21-\x7e]+$/.test(e) ? e : JSON.stringify(e).replace(/[^\x20-\x7e]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0')))).join(' ');
+}
+/** C-78 (M19): '' when clean, else the text after 'STOP FLAGS: ' for the first entry of a required flag family that is not
+ *  one of the six literals: V8 takes the last value given, so a literal beside a conflicting spelling proves nothing.
+ *  V8's spellings of one flag (census, node 26): `-` or `--`, `_` read as `-`, an optional `=value`, and `no-` / `no` for
+ *  the four boolean families (node refuses to start on a negated size flag). Pure. */
+function flagConflict(argv) {
+    for (const e of argv) {
+        if (REQUIRED_FLAGS.includes(e)) continue;
+        const name = e.split('=')[0].replaceAll('_', '-');
+        const m = /^--?(?:(?:no-?)?(expose-gc|allow-natives-syntax|concurrent-recompilation|single-threaded-gc)|(min-semi-space-size|max-semi-space-size))$/.exec(name);
+        if (m === null) continue;
+        const fam = m[1] === undefined ? m[2] : m[1];
+        return 'conflicting ' + argvText([e]) + ' (the ' + fam + ' family allows only ' + REQUIRED_FLAGS.find((f) => f.includes(fam)) + '; got ' + argvText(argv) + ')';
+    }
+    return '';
+}
 let optStatus = null, forceOpt = null;
 function armNatives() {
     for (const f of REQUIRED_FLAGS) if (!process.execArgv.includes(f)) stop('FLAGS', 'needs ' + f + ' (got ' + process.execArgv.join(' ') + ')');
+    const fw = flagConflict(process.execArgv);   // C-78: pinned to the six literals; FX-RX extends flagConflict
+    if (fw !== '') stop('FLAGS', fw);
     identCheck('armNatives');
     if (TF_BIT === 0) stop('CLASSIFIER', 'TF_BIT: v8 version ' + JSON.stringify(process.versions.v8) + ' unparsable (C-89)');
     // the injection cells, created on the first run (never at import); the two flags start at 0 on every run
@@ -1242,7 +1264,7 @@ const RESULT_FIELDS = Object.freeze(['A', 'B', 'ns/op', 'B/A', 'word', 'B-A', 'a
 const RESULT_NUMS = Object.freeze([['A', '', ['A']], ['B', '', ['B']], ['B/A', '', ['A', 'B']], ['B-A', 'ns', ['A', 'B']], ['aa', '', ['A', 'AA']], ['slow', '', ['A', 'SLOW']]]);
 // FX-3 (C-83, M11): a RESULT VOID tail item and a VOID line, as runLane / oracleLane print them (the kind grammar is
 // floorCheck's C-59 one, repeated here so the judge never shares the producer's code); M14-light: the line families that
-// must print before PROV end (STOP / CRASH / REPORTED / VERDICT may follow it: harnessControls STOPs after PROV end)
+// must print before PROV end (REPORTED / VERDICT follow it; harnessControls runs, and STOPs, before PROV end: C-76)
 const VOID_ITEM_RE = /^[A-Z][A-Z0-9-]* \S/;
 const VOID_LINE_RE = /^VOID [A-Z][A-Z0-9-]* lane=(\S+): \S/;
 const JUDGED_HEADS = Object.freeze(['HEADER rung=', 'HEADER spec ', 'PROV start ', 'RESULT ', 'WARM ', 'RAW ', 'VOID ', 'HEADER frozen ', 'CONTROL ', 'SETTLE ', 'WINDOW ', 'HEADER GATED ']);
@@ -1935,15 +1957,18 @@ function parseCli(argv) {
     const o = { laneFile: null, run: null, K: null, kGiven: false, selftest: false, selftestUntimed: false, oracleOnly: false, verdictFile: null };
     if (argv.length === 0 || argv[0].startsWith('--')) stop('CLI', 'usage: ABGate.js <lane-file.mjs> --run ALL|<ids> [--K k] | --oracle-only | --selftest | --verdict-file <log|->');
     o.laneFile = argv[0];
+    const seen = new Set();
     for (let i = 1; i < argv.length; i++) {
         const a = argv[i];
+        if (seen.has(a)) stop('CLI', 'duplicate flag ' + a);   // C-100
+        seen.add(a);
         if (a === '--selftest') { o.selftest = true; continue; }
         if (a === '--selftest-untimed') { o.selftestUntimed = true; continue; }   // J2: the untimed selftest rows only (no clock)
         if (a === '--oracle-only') { o.oracleOnly = true; continue; }
         const v = argv[++i];
         if (v === undefined) stop('CLI', a + ' needs a value');
         if (a === '--run') o.run = v;
-        else if (a === '--K') { o.K = Number(v); o.kGiven = true; }
+        else if (a === '--K') { o.K = /^[1-9][0-9]*$/.test(v) ? Number(v) : NaN; o.kGiven = true; }   // C-100: decimal digits only; NaN -> finishOpts' --K 1..51
         else if (a === '--verdict-file') o.verdictFile = v;
         else stop('CLI', 'unknown flag ' + a + didYouMean(a, ['--run', '--K', '--oracle-only', '--selftest', '--selftest-untimed', '--verdict-file']));
     }
@@ -1981,7 +2006,7 @@ function verdictFile(ctx, path) {
 // ---------------------------------------------------------------- selftest (ab-gate :1143-1216)
 function child(ctx, args, env, input) {
     const r = spawnSync(process.execPath, [...process.execArgv, ME, ctx.laneFile, ...args],
-        { encoding: 'utf8', env, input, maxBuffer: 1 << 24, timeout: SELFTEST_CASE_MS });
+        { encoding: 'utf8', env, input, maxBuffer: 1 << 24, timeout: SELFTEST_CASE_MS, killSignal: 'SIGKILL' });
     const out = (r.stdout || '') + (r.stderr || '');
     const vs = out.split('\n').filter((l) => l.startsWith('VERDICT '));
     return { status: r.status, out, vline: vs.length === 1 ? vs[0] : null, nV: vs.length };
@@ -2256,7 +2281,7 @@ function selftest(ctx, untimedOnly) {
     const ar = allocRow();
     row(ar.ok, ar.txt, null);
     // (3) a spec whose gated map is {} STOPs HARNESS, exit 1 (blocker 1)
-    const eg = child(ctx, ['--verdict-file', '-'], envWith(SPEC_INJECT), '');
+    const eg = child(ctx, ['--oracle-only'], envWith(SPEC_INJECT), undefined);   // C-100: --verdict-file refuses the env itself
     const egOk = eg.status === 1 && eg.out.includes('STOP HARNESS: spec: gated must name at least one lane') && eg.vline !== null && eg.vline.startsWith('VERDICT NO VERDICT (STOP HARNESS)');
     row(egOk, 'empty-gated: exit ' + eg.status + ' (want 1) verdict ' + (eg.vline === null ? '(' + eg.nV + ' VERDICT lines)' : JSON.stringify(eg.vline.slice(0, 120))) + ' (want STOP HARNESS: spec: gated must name at least one lane)', egOk ? null : eg.out);
     // (4) live-drift, pre-clock. C-30: with no live binding the row is n/a, and passes ONLY with this run's frozen-only
@@ -2349,6 +2374,8 @@ function selftest(ctx, untimedOnly) {
 /** One run (ab-proto main() after parseCli): `o` = the checked options, every line goes through ctx. */
 async function main(ctx, o) {
     const inject = process.env[INJECT_ENV] === undefined ? null : process.env[INJECT_ENV];   // read per run
+    // C-100: any value, the empty string included, before the gate file loads
+    if (o.verdictFile !== null && inject !== null) stop('CLI', INJECT_ENV + ' must be unset for --verdict-file (got ' + JSON.stringify(inject) + ')');
     await loadSpec(ctx, o.laneFile, inject);
     if (o.verdictFile !== null) return verdictFile(ctx, o.verdictFile);
     // M31: the host fields the HEADER rung= / PROV lines print are checked before any of them (fail closed, pre-clock)
@@ -2376,7 +2403,7 @@ async function main(ctx, o) {
     say(ctx, 'HEADER spec ' + ctx.spec.name + ' lane-file ' + ctx.laneFile + ' lane-sha256=' + ctx.laneSha + ' transform=' + ctx.transformed.join(',') +
         ' | tool ' + ME + ' sha256 ' + createHash('sha256').update(readFileSync(ME)).digest('hex').slice(0, 8));
     for (const f of ctx.spec.frozen) say(ctx, 'HEADER frozen ' + f.name + ' ' + f.frozen + ' sha256 ' + f.sha256.slice(0, 8) + ' ok; ' + (ownOpt(f, 'live') === undefined ? 'live not bound (frozen only)' : 'live ' + f.live + ' byte-identical -- ok (AB-G2)'));
-    say(ctx, 'HEADER columns: A = base kernel, B = candidate, AA = A twin (fresh compilation), SLOW = A + spin at the A anchor, AB = A twin (fresh compilation) timed at B\'s reps, present only when B\'s reps differ from A\'s (then B/AB and wordAB are printed; else n/a); K + 1 rounds per window, round 0 a warm round discarded from every column (WARM line); flags ' + REQUIRED_FLAGS.join(' '));
+    say(ctx, 'HEADER columns: A = base kernel, B = candidate, AA = A twin (fresh compilation), SLOW = A + spin at the A anchor, AB = A twin (fresh compilation) timed at B\'s reps, present only when B\'s reps differ from A\'s (then B/AB and wordAB are printed; else n/a); K + 1 rounds per window, round 0 a warm round discarded from every column (WARM line); flags ' + argvText(process.execArgv));
     for (const l of ctx.spec.lanes) say(ctx, 'HEADER lane ' + l.id + ' A=' + l.A.source + ' B=' + l.B.source + ' ops=' + l.ops + ' minWindow=' + l.minWindow + ' spin=' + l.spin + ' recLen=' + l.recLen);
     say(ctx, 'HEADER rule: per OS, PASS = every gated lane reads its GATED word with its controls valid (aa median in [' + AA_LO + ', ' + AA_HI + '], slow median > ' + SLOW_MED +
         ' and q1 > ' + SLOW_Q1 + ', B/AB (B against AB = A at B\'s reps) reading the same word as B/A when B\'s reps differ from A\'s (else REPS-DRIFT; ab = AB / A is REPORTED, no band; equal reps print ab, B/AB, wordAB = n/a), bop A, B, AA, SLOW (+ AB when present) each in [0, 1/64), all finite); FINDING = a clean gated lane reads another word (even with other gated lanes VOID); NO VERDICT = any VOID or missing gated lane, a wrong run shape (one HEADER rung=ALL TIMED with K=' + ctx.jspec.K + ' C=' + ctx.jspec.C + ' and the shape fields, inject=null, one HEADER spec line with this lane file\'s lane-sha256 and transform=, one PROV start / end, one RESULT per lane) or any STOP / CRASH. Tier scope: run() of every column and the tool\'s timedRounds were in TurboFan; a kernel entry that is not inlined into run() is not tier-checked. NO VERDICT is never a PASS.');
@@ -2392,6 +2419,14 @@ async function main(ctx, o) {
         rows.push(o.oracleOnly ? oracleLane(ctx, L, cols, K) : await runLane(ctx, L, cols, K, inject));
     }
     if (rows.length === 0) stop('CLI', 'no lane selected');
+    // C-20 / C-76 (M7): the gate's cross-lane controls (timed runs only) see deep-frozen copies of the rows and run before
+    // PROV end, so a log with their STOP never reads as complete; stop() -> STOP HARNESS -> NO VERDICT. They are synchronous:
+    // a returned Promise gets a no-op rejection handler (its late rejection must not kill a runGate host), then the STOP
+    if (!o.oracleOnly && ownOpt(ctx.spec, 'harnessControls') !== undefined) {
+        const r = ctx.spec.harnessControls(freezeDeep(copyDeep(rows, new Map(), false), new Set()), (msg) => stop('HARNESS', msg));
+        if (r instanceof Promise) r.catch(() => {});
+        if (r !== undefined) stop('HARNESS', 'harnessControls must be synchronous (it returned ' + (r === null ? 'null' : typeof r) + ', want undefined)');
+    }
     provenance(ctx, 'end');
     if (o.oracleOnly) {
         const code = rows.some((x) => x.gated && x.voids.length > 0) ? 2 : 0;
@@ -2400,8 +2435,6 @@ async function main(ctx, o) {
         say(ctx, 'ORACLE-ONLY ' + runName + ': lanes=' + rows.length + ' records-checked=' + ops + ' -> ' + (code === 0 ? 'clean' : 'VOID on a gated lane'));
         return code;
     }
-    // C-20: the gate's cross-lane controls see deep-frozen copies of the rows; stop() -> STOP HARNESS -> NO VERDICT
-    if (ownOpt(ctx.spec, 'harnessControls') !== undefined) ctx.spec.harnessControls(freezeDeep(copyDeep(rows, new Map(), false), new Set()), (msg) => stop('HARNESS', msg));
     const v = verdictOf(ctx.jspec, ctx.log.slice());
     say(ctx, v.reported);
     say(ctx, v.text);
@@ -2454,4 +2487,18 @@ function isMain() {
     try { return typeof process.argv[1] === 'string' && realpathSync(process.argv[1]) === realpathSync(ME); } catch (e) { return false; }
 }
 // the ONLY place in this file that sets process.exitCode
-if (isMain()) cli(process.argv.slice(2)).then((c) => { process.exitCode = c; }, (e) => { process.stderr.write('CRASH ' + (e && e.stack) + '\n'); process.exitCode = 1; });
+// C-76 (M6): the exit code is STOP until cli() settles. This listener turns an exit before that (an unsettled top-level
+// await or process.exit in the gate file) into STOP, and restores a settled nonzero code hijacked to 0 (or to a multiple of
+// 256, which the OS reads as 0) by a gate's beforeExit; any other observed code stays (a late uncaught throw stays nonzero).
+// Not covered: a gate's own later `exit` listener, or removeAllListeners('exit') + process.exit(0), still ends 0.
+if (isMain()) {
+    let settled = null;   // the settled exit code of cli(), null until it settles
+    process.exitCode = EXIT.STOP;
+    process.on('exit', (code) => {
+        if (settled === null) {
+            process.exitCode = EXIT.STOP;
+            process.stderr.write('STOP HARNESS: the run never settled: the process ended before a verdict (an unsettled top-level await or a process.exit in the gate file?)\n');
+        } else if (settled !== EXIT.PASS && (Number(code) & 255) === 0) process.exitCode = settled;
+    });
+    cli(process.argv.slice(2)).then((c) => { process.exitCode = settled = c; }, (e) => { process.stderr.write('CRASH ' + (e && e.stack) + '\n'); process.exitCode = settled = EXIT.STOP; });
+}

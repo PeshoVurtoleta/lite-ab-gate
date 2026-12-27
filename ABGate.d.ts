@@ -118,8 +118,8 @@ export interface GateSpec {
     readonly shape?: ReadonlyArray<readonly [string, string]>;
     /** Non-empty. */
     readonly lanes: readonly Lane[];
-    /** Optional cross-lane controls on a timed run: `stop(msg)` throws STOP HARNESS -> NO VERDICT. */
-    readonly harnessControls?: (rows: readonly LaneRow[], stop: (msg: string) => never) => void;
+    /** Optional cross-lane controls on a timed run: `stop(msg)` throws STOP HARNESS -> NO VERDICT. Synchronous (C-76): it runs after the last lane and before the PROV end line, and must return undefined; any other return (a Promise of an async function included) is STOP HARNESS. */
+    readonly harnessControls?: (rows: readonly LaneRow[], stop: (msg: string) => never) => undefined;
     /** Rounds per window: an integer in 11 .. 51 (C-4 / C-19: a gate may raise K, never lower it). Default K_ROUNDS. */
     readonly K?: number;
     /** Fresh compilations per column: an integer in 3 .. 9 (C-4 / C-19). Default C_COPIES. */
@@ -197,7 +197,11 @@ export declare const SLOW_MED: 1.25;
 export declare const SLOW_Q1: 1.1;
 /** Bytes per op limit (1/64): each column's bop must be in [0, this). */
 export declare const ALLOC_MAX: 0.015625;
-/** The node flags a gate run needs (the CLI / runGate stop with STOP FLAGS when one is missing). */
+/**
+ * The node flags a gate run needs. The CLI / runGate stop with STOP FLAGS when one is missing from process.execArgv, or
+ * (C-78) when execArgv also holds another entry of one of their flag families (a negation, an underscore spelling, another
+ * value) that is not one of these six literals. The HEADER prints process.execArgv.
+ */
 export declare const REQUIRED_FLAGS: readonly [
     '--expose-gc',
     '--allow-natives-syntax',
@@ -242,6 +246,8 @@ export declare function verdictOf(spec: JudgeSpec, lines: readonly string[]): Ju
  * Run a gate file in-process: import it (by content hash: lane-sha256 covers the top gate file only, its imports stay
  * module-cached), validate it, run it, print every line to `opts.out` (default process.stdout). Resolves to the exit
  * code (EXIT) and never sets process.exitCode. A bad option or gate is STOP (1, printed); only an `out` without
- * `write(s)` rejects. `opts` must be a plain object (own keys only). The process needs REQUIRED_FLAGS.
+ * `write(s)` rejects. `opts` must be a plain object (own keys only). The process needs REQUIRED_FLAGS, with no
+ * conflicting entry of their families (STOP FLAGS). A harnessControls that returns anything but undefined is STOP HARNESS.
+ * A gate file whose top-level await never settles leaves this promise unresolved (only the CLI turns that into exit 1).
  */
 export declare function runGate(gateFile: string, opts?: RunOptions): Promise<0 | 1 | 2 | 3>;

@@ -3,7 +3,9 @@
 // FILL7 / C-57 STEPKEYS: every step of every checked job has its exact key set, plain or quoted, in failclosed;
 // FILL8 / C-63 CIJOBKEYS: ci.yml's jobs are exactly `test`, with its exact key set and runs-on, in failclosed;
 // FILL9 / C-64 CITOPKEYS: ci.yml's top-level keys are exactly name, on, permissions, concurrency, defaults, jobs and its
-// defaults block is byte-exact, in failclosed).
+// defaults block is byte-exact, in failclosed;
+// FX-6 (C-81 / C-76): every `uses:` line is the exact sha-pinned line (in failclosed); the gate step passes exit 0 only with
+// exactly one VERDICT PASS line (exact text in failclosed, and run under bash below)).
 // DETERMINISTIC: reads templates/ab.yml, .github/workflows/ab.yml, .github/workflows/ci.yml and examples/ as TEXT
 // (zero deps: YAML parsed as lines) and checks them against ABGate.js's REQUIRED_FLAGS and EXIT. Teeth: every check also
 // runs on in-memory mutants of the real files; on each mutant exactly its own check must fail and every other check
@@ -11,7 +13,10 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync, writeFileSync, mkdtempSync, mkdirSync, chmodSync, rmSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join, delimiter } from 'node:path';
 import { createHash } from 'node:crypto';
 import { REQUIRED_FLAGS, EXIT } from '../ABGate.js';
 
@@ -270,7 +275,7 @@ const STEP_KEYS_AB = Object.freeze([
 const STEP_KEYS_CI = Object.freeze([
     ['checkout', 'name,uses,with'],
     ['setup node', 'name,uses,with'],
-    ['provenance', 'name,run'],
+    ['provenance', 'id,name,run'],
     ['node is exactly the verdict pin', 'env,if,name,run'],
     ['npm ci', 'name,run'],
     ['npm test', 'name,run'],
@@ -381,8 +386,36 @@ const GATE_RUN = [
     'echo "${st[0]}" > logs/exit-code.txt',
     '# a failed tee means an incomplete log: fail the step whatever the tool returned',
     'test "${st[1]}" = 0',
+    '# exit 0 is a PASS only with exactly one VERDICT PASS line in the log',
+    'if [ "${st[0]}" = 0 ] && [ "$(grep -c \'^VERDICT PASS \' logs/gate.log)" != 1 ]; then',
+    "  echo 'exit 0 without exactly one VERDICT PASS line: STOP -> NO VERDICT'",
+    '  echo 1 > logs/exit-code.txt',
+    '  exit 1',
+    'fi',
     'exit "${st[0]}"',
 ].join('\n');
+// C-81: the maintainer-supplied action shas, one exact line per step that uses an action (literal, never derived)
+const USES_CHECKOUT = '        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1';
+const USES_SETUP = '        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0';
+const USES_UPLOAD = '        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2';
+const USES = Object.freeze({ checkout: USES_CHECKOUT, 'setup node': USES_SETUP, 'upload logs': USES_UPLOAD });
+/** Every `uses` key (plain or quoted) at step-key indent is exactly its step's pinned line. A MISSING line is never
+ * flagged here: stepkeys owns presence. */
+function usesProblems(f, t) {
+    const p = [];
+    for (const s of stepsOf(t)) for (const l of linesOf(s.text)) {
+        if (indentOf(l) !== 8) continue;
+        const k = STEP_KEY_RE.exec(l.slice(8));
+        if (k === null || stepKeyName(k) !== 'uses') continue;
+        if (!Object.hasOwn(USES, s.name) || USES[s.name] !== l) p.push(f + ': uses step ' + s.name + ' line ' + JSON.stringify(l.trim()) + ' is not the pinned sha line');
+    }
+    return p;
+}
+const isUsesProblem = (s) => /: uses step /.test(s);
+// ci.yml: the torture guard is numeric on the node major the provenance step (id: node) wrote as its last line
+const MAJOR_LINE = 'echo "major=$(node -p \'process.versions.node.split(".")[0]\')" >> "$GITHUB_OUTPUT"';
+const TORTURE_IF = 'fromJSON(steps.node.outputs.major) >= 26';
+const CI_NPM_CI = '        run: npm ci --ignore-scripts';
 // the only '|| true' lines: informational provenance reads whose absence on a hosted VM is not a failure
 const PROV_OK = [
     'grep . /sys/devices/system/cpu/cpu0/cache/index*/{level,type,size,coherency_line_size} || true',
@@ -394,7 +427,7 @@ const OPEN_RE = /\|\|(?!\s*exit\s+[1-9]\b)|\bset\b[^#]*\s\+[A-Za-z]*[eo]/;
 // the only '||' in the summary step: the exit-code read, whose absence prints 'none' (the summary reports, never gates)
 const SUMMARY_OK = 'echo "### ab gate, $MOS (exit $(cat logs/exit-code.txt 2>/dev/null || echo \'none\'))"';
 const IF_OK_AB = Object.freeze({ 'verdict to the job summary': 'always()', 'upload logs': 'always()' });
-const IF_OK_CI = Object.freeze({ 'node is exactly the verdict pin': "matrix.node == '26.8.2'", 'npm run torture': "startsWith(matrix.node, '26')" });
+const IF_OK_CI = Object.freeze({ 'node is exactly the verdict pin': "matrix.node == '26.8.2'", 'npm run torture': 'fromJSON(steps.node.outputs.major) >= 26' });
 /** A run: block body without its common indentation and trailing blank lines. */
 function dedent(text) {
     const ls = linesOf(text);
@@ -566,6 +599,7 @@ const CHECKS = {
         // C-57 STEPKEYS: every step's exact key set, plain or quoted (P99), in all 3 workflows (folded here: the step-level
         // fail-open mutants M17 / M18 / M20 / M25 / M44 / M56..M58 already target failclosed, so a separate check would fail twice)
         for (const [f, t] of WFS(w)) p.push(...stepKeyProblems(f, t, STEP_KEYS_AB));
+        for (const [f, t] of [...WFS(w), ['.github/workflows/ci.yml', w.ci]]) p.push(...usesProblems(f, t));
         p.push(...stepKeyProblems('.github/workflows/ci.yml', w.ci, STEP_KEYS_CI));
         // C-63 CIJOBKEYS: ci.yml's job set, job key set and runs-on (folded here, not in ci: an unquoted job-level if: /
         // continue-on-error already fails the if-outside-a-step / continue-on-error rows above, so a ci-check row would fail twice)
@@ -605,7 +639,8 @@ const CHECKS = {
         }
         return p;
     },
-    // ci.yml: 2 OS x node 22 / 24 / 26 + 2 pin legs = 8; npm ci + npm test on all, torture only on node 26 legs (C-31);
+    // ci.yml: 2 OS x node 22 / 24 / 26 + 2 pin legs = 8; npm ci --ignore-scripts + npm test on all, torture only on
+    // node major >= 26 legs (C-31, C-81), from the exact major line of the step with id: node;
     // no timed step (C-3)
     ci(w) {
         const t = w.ci, p = [];
@@ -624,16 +659,22 @@ const CHECKS = {
         for (const n of ['npm ci', 'npm test']) {
             const s = step(n);
             if (s.length !== 1 || /^\s+if:/m.test(s[0].text) || !s[0].text.includes('run: ' + n)) p.push('step ' + n + ' missing, conditional or wrong');
+            else if (n === 'npm ci' && !linesOf(s[0].text).includes(CI_NPM_CI)) p.push('npm ci step is not exactly "' + CI_NPM_CI.trim() + '"');
         }
+        // not tied to a step name (stepkeys owns names): one run block ends in the exact major line; an id: is `node`
+        const major = runBlocksOf(t).filter((x) => linesOf(x.text).some((l) => l.trim() === MAJOR_LINE));
+        if (major.length !== 1 || linesOf(dedent(major[0].text)).at(-1) !== MAJOR_LINE) p.push('no run block ends in the exact node-major output line');
+        for (const l of linesOf(t)) { const k = indentOf(l) === 8 ? STEP_KEY_RE.exec(l.slice(8)) : null; if (k !== null && stepKeyName(k) === 'id' && l !== '        id: node') p.push('step id is not node: ' + l.trim()); }
         const tor = step('npm run torture');
         if (tor.length !== 1 || !tor[0].text.includes('run: npm run torture')) p.push('step npm run torture missing');
         else {
             const cond = /^ {8}if: (.*)$/m.exec(tor[0].text);
-            if (cond === null || cond[1].trim() !== "startsWith(matrix.node, '26')") p.push('torture step is not gated on node 26 legs: ' + (cond === null ? 'no if:' : cond[1]));
+            if (cond === null || cond[1].trim() !== TORTURE_IF) p.push('torture step is not gated on node major >= 26: ' + (cond === null ? 'no if:' : cond[1]));
             // the legs the condition selects: each OS on node 26 + each OS's 26.x.y pin leg = 4; never 22 / 24
             const all = [...osL.flatMap((o) => nodeL.map((n) => o + '@' + n)), ...extra];
-            const on = all.filter((x) => x.split('@')[1].startsWith('26'));
-            const off = all.filter((x) => !x.split('@')[1].startsWith('26'));
+            const majorOf = (x) => Number(x.split('@')[1].split('.')[0]);
+            const on = all.filter((x) => majorOf(x) >= 26);
+            const off = all.filter((x) => !(majorOf(x) >= 26));
             if (on.length !== 4 || off.some((x) => !/@2[24]$/.test(x))) p.push('torture legs ' + JSON.stringify(on) + ', off ' + JSON.stringify(off));
         }
         for (const r of runBlocksOf(t)) if (/ABGate\.js|--selftest|--run\b|--oracle-only|quiet-lock|\bbench\b/.test(r.text)) p.push('timed step in ci.yml at line ' + r.line);
@@ -685,7 +726,7 @@ const MUTANTS = [
     ['M7 a third PARAM line', 'params', mutant('both', '# fixed (do not edit): the tool', '# PARAM fixed (do not edit): the tool')],
     ['M8 header exit 2 renumbered', 'exits', mutant('both', '| 2 NO VERDICT |', '| 4 NO VERDICT |')],
     ['M9 npm ci without --ignore-scripts', 'contract', mutant('both', 'npm ci --ignore-scripts\n', 'npm ci\n')],
-    ['M10 torture on every ci leg', 'ci', mutant('ci', "        if: startsWith(matrix.node, '26')\n", '')],
+    ['M10 torture on every ci leg', 'ci', mutant('ci', '        if: ' + TORTURE_IF + '\n', '')],
     ['M11 absolute frozen path in the example', 'abspath', mutant('examples/ab.gate.mjs', "frozen: 'ab.kernel.js', sha256", "frozen: '/Users/x/ab.kernel.js', sha256")],
     ['M12 ci pin leg drifted from AB_NODE', 'pin', mutant('ci', "          - os: macos-latest\n            node: '26.8.2'", "          - os: macos-latest\n            node: '26.8.1'")],
     ['M13 kernel edited without a re-pin', 'example', mutant('examples/ab.kernel.js', 'out[1] = h;\n', 'out[1] = h; \n')],
@@ -696,7 +737,7 @@ const MUTANTS = [
     ['M17 (R4) if: always() on the gate step', 'failclosed', mutant('both', '      - name: gate (--run ALL)\n', '      - name: gate (--run ALL)\n        if: always()\n')],
     ['M18 (R5) continue-on-error on selftest', 'failclosed', mutant('both', '      - name: selftest\n', '      - name: selftest\n        continue-on-error: true\n')],
     ['M19 (R7) exit 0 after the verdict exit', 'failclosed', mutant('both', '          exit "${st[0]}"\n', '          exit "${st[0]}"\n          exit 0\n')],
-    ['M20 (R11) continue-on-error on ci torture', 'failclosed', mutant('ci', "        if: startsWith(matrix.node, '26')\n", "        if: startsWith(matrix.node, '26')\n        continue-on-error: true\n")],
+    ['M20 (R11) continue-on-error on ci torture', 'failclosed', mutant('ci', '        if: ' + TORTURE_IF + '\n', '        if: ' + TORTURE_IF + '\n        continue-on-error: true\n')],
     ['M21 (R6) pin guard || true', 'failclosed', mutant('both', 'test "$(node --version)" = "v$AB_NODE"\n', 'test "$(node --version)" = "v$AB_NODE" || true\n')],
     ['M22 (R9) set +e in selftest', 'failclosed', mutant('both', '          node $FLAGS "$AB_TOOL" "$AB_GATE" --selftest', '          set +e\n          node $FLAGS "$AB_TOOL" "$AB_GATE" --selftest')],
     ['M23 (R10) runner arch test || true', 'failclosed', mutant('both', 'test "$RUNNER_ARCH" = "$WANT_ARCH"\n', 'test "$RUNNER_ARCH" = "$WANT_ARCH" || true\n')],
@@ -752,13 +793,13 @@ const MUTANTS = [
     ['M61 (P99) double-quoted continue-on-error on selftest (A)', 'failclosed', mutant('both', '      - name: selftest\n', '      - name: selftest\n        "continue-on-error": true\n')],
     ['M62 single-quoted continue-on-error on the gate step (A)', 'failclosed', mutant('both', '      - name: gate (--run ALL)\n', "      - name: gate (--run ALL)\n        'continue-on-error': true\n")],
     ['M63 unknown extra key on node is exactly the pin (B)', 'failclosed', mutant('both', '      - name: node is exactly the pin\n', '      - name: node is exactly the pin\n        x-extra: 1\n')],
-    ['M64 double-quoted if: false on checkout (C)', 'failclosed', mutant('both', '      - name: checkout\n        uses: actions/checkout@v7\n', '      - name: checkout\n        "if": false\n        uses: actions/checkout@v7\n')],
+    ['M64 double-quoted if: false on checkout (C)', 'failclosed', mutant('both', '      - name: checkout\n' + USES_CHECKOUT + '\n', '      - name: checkout\n        "if": false\n' + USES_CHECKOUT + '\n')],
     ['M65 single-quoted shell on the summary step (D)', 'failclosed', mutant('both', '      - name: verdict to the job summary\n', "      - name: verdict to the job summary\n        'shell': sh\n")],
     ['M66 double-quoted continue-on-error on upload logs (E)', 'failclosed', mutant('both', '      - name: upload logs\n', '      - name: upload logs\n        "continue-on-error": true\n')],
     ['M67 (P99 ci) double-quoted continue-on-error on ci torture (F)', 'failclosed', mutant('ci', '        run: npm run torture\n', '        run: npm run torture\n        "continue-on-error": true\n')],
     ['M68 unknown extra key on ci npm test (A, ci)', 'failclosed', mutant('ci', '      - name: npm test\n', '      - name: npm test\n        x-extra: 1\n')],
     ['M69 duplicate quoted run key on selftest (last key wins)', 'failclosed', mutant('both', "logs/selftest.log\n      # the step's status", "logs/selftest.log\n        \"run\": \"true\"\n      # the step's status")],
-    ['M70 missing uses on checkout (C)', 'failclosed', mutant('both', '      - name: checkout\n        uses: actions/checkout@v7\n', '      - name: checkout\n')],
+    ['M70 missing uses on checkout (C)', 'failclosed', mutant('both', '      - name: checkout\n' + USES_CHECKOUT + '\n', '      - name: checkout\n')],
     ['M71 col-0 comment then single-quoted continue-on-error after selftest', 'failclosed', mutant('both', "logs/selftest.log\n      # the step's status", "logs/selftest.log\n# c\n        'continue-on-error': true\n      # the step's status")],
     // FILL8 (C-63 CIJOBKEYS): ci.yml's job level; each caught by the cijob row (M75 also by the unquoted if-outside-a-step
     // row, same check); controls below pin which compare (jobs / keys / runs-on) owns each
@@ -789,6 +830,21 @@ const MUTANTS = [
     ['M94 (C-64) explicit-key top-level env on ci (? env)', 'failclosed', mutant('ci', CI_DEF, '? env\n: { NODE_OPTIONS: --test-only }\n\n' + CI_DEF)],
     ['M95 (C-64) col-0 comment hides a defaults working-directory', 'failclosed', mutant('ci', CI_DEF, CI_DEF + '# c\n    working-directory: /\n')],
     ['M96 (C-64) permissions moved into an open flow sequence', 'failclosed', mutant('ci', "    branches: ['**']\n  pull_request:\n  workflow_dispatch:\n\npermissions:\n  contents: read\n", "    branches: ['**',\npermissions:\n  {contents: write}]\n  pull_request:\n  workflow_dispatch:\n")],
+    // FX-6 (C-81 / C-76): the sha pins (uses row), the one-VERDICT-PASS gate rule, ci.yml npm ci and node-major guard
+    ['M97 (C-81) checkout back at @v7', 'failclosed', mutant('both', USES_CHECKOUT + '\n', '        uses: actions/checkout@v7\n')],
+    ['M98 (C-81) one hex of the upload-artifact sha changed', 'failclosed', mutant('both', '@cf430e03', '@cf430e04')],
+    ['M99 (C-81) setup-node short sha', 'failclosed', mutant('both', '@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce ', '@8fccf15 ')],
+    ['M100 (C-81) wrong tag comment on checkout', 'failclosed', mutant('both', ' # v7.0.1\n', ' # v7.0.0\n')],
+    ['M101 (C-81) quoted "uses" at @v7', 'failclosed', mutant('both', USES_CHECKOUT + '\n', '        "uses": actions/checkout@v7\n')],
+    ['M102 (C-81) other owner with the same sha', 'failclosed', mutant('both', 'uses: actions/checkout@', 'uses: evil/checkout@')],
+    ['M103 (C-81) ci setup-node at @v7', 'failclosed', mutant('ci', USES_SETUP + '\n', '        uses: actions/setup-node@v7\n')],
+    ['M104 (C-76) VERDICT PASS line rule dropped', 'failclosed', mutant('both', '          ' + linesOf(GATE_RUN).slice(7, 13).join('\n          ') + '\n', '')],
+    ['M105 (C-76) != 1 loosened to = 0', 'failclosed', mutant('both', 'logs/gate.log)" != 1 ]; then', 'logs/gate.log)" = 0 ]; then')],
+    ['M106 (C-81) ci npm ci without --ignore-scripts', 'ci', mutant('ci', CI_NPM_CI + '\n', '        run: npm ci\n')],
+    ['M107 (C-81) ci node major hard-coded to 26', 'ci', mutant('ci', MAJOR_LINE, 'echo "major=26" >> "$GITHUB_OUTPUT"')],
+    ['M108 (C-81) ci a second major line after the measured one', 'ci', mutant('ci', MAJOR_LINE + '\n', MAJOR_LINE + '\n          echo "major=26" >> "$GITHUB_OUTPUT"\n')],
+    ['M109 (C-81) ci provenance id renamed', 'ci', mutant('ci', '        id: node\n', '        id: nodex\n')],
+    ['M110 (C-81) ci provenance quoted "id" renamed', 'ci', mutant('ci', '        id: node\n', '        "id": nodex\n')],
 ];
 
 // ---------------------------------------------------------------- tests
@@ -869,7 +925,7 @@ test('control (C-57): a missing if: on an IF_OWNER step fails exactly its owner 
         ['verdict to the job summary', mutant('both', '      - name: verdict to the job summary\n        if: always()\n', '      - name: verdict to the job summary\n')],
         ['upload logs', mutant('both', '      - name: upload logs\n        if: always()\n', '      - name: upload logs\n')],
         ['node is exactly the verdict pin', mutant('ci', "        if: matrix.node == '26.8.2'\n", '')],
-        ['npm run torture', mutant('ci', "        if: startsWith(matrix.node, '26')\n", '')],
+        ['npm run torture', mutant('ci', '        if: ' + TORTURE_IF + '\n', '')],
     ];
     assert.deepEqual(drops.map((d) => d[0]).sort(), Object.keys(IF_OWNER).sort());
     for (const [name, mk] of drops) {
@@ -890,7 +946,7 @@ test('control (C-57): quoted keys normalize; a key that does not parse, a bad in
 });
 test('control (C-57): an IF_OWNER if: moved below step level (nested block / comment) fails exactly its owner check', () => {
     const moved = [
-        ['upload logs', mutant('both', '      - name: upload logs\n        if: always()\n        uses: actions/upload-artifact@v7\n        with:\n', '      - name: upload logs\n        uses: actions/upload-artifact@v7\n        with:\n          if: always()\n')],
+        ['upload logs', mutant('both', '      - name: upload logs\n        if: always()\n' + USES_UPLOAD + '\n        with:\n', '      - name: upload logs\n' + USES_UPLOAD + '\n        with:\n          if: always()\n')],
         ['verdict to the job summary', mutant('both', '        if: always()\n        env:\n          MOS: ${{ matrix.os }}\n', '        env:\n          MOS: ${{ matrix.os }}\n          if: always()\n')],
         ['node is exactly the verdict pin', mutant('ci', "        if: matrix.node == '26.8.2'\n        env:\n          PIN: ${{ matrix.node }}\n", "        env:\n          PIN: ${{ matrix.node }}\n          if: matrix.node == '26.8.2'\n")],
         ['node is exactly the verdict pin', mutant('ci', "        if: matrix.node == '26.8.2'\n", "        # if: matrix.node == '26.8.2'\n")],
@@ -968,6 +1024,66 @@ test('control (C-64): each compare (key set / defaults block) has mutants that i
     assert.deepEqual(ciTopProblems(WORLD.ci + 'defaults:\n').map(cmp), ['keys', 'other'], 'a second defaults: line');
     // order is not pinned (C-64 names the set only): jobs-before-name still passes the set compare
     assert.deepEqual(ciTopProblems('permissions:\n  contents: read\nname: ci\non:\n  push:\n\n' + CI_DEF + 'concurrency:\n  group: g\njobs:\n  test:\n'), []);
+});
+test('control (FX-6): M97..M103 are caught by the uses row alone, M104 / M105 by the gate exact-text row alone; 110 mutants', () => {
+    assert.equal(MUTANTS.length, 110);
+    for (const [f, t] of [...WFS(WORLD), ['ci.yml', WORLD.ci]]) assert.deepEqual(usesProblems(f, t), [], f);
+    const sel = (re) => MUTANTS.filter((m) => re.test(m[0]));
+    const uses = sel(/^M(9[7-9]|10[0-3]) /), rule = sel(/^M10[45] /);
+    assert.equal(uses.length, 7);
+    assert.equal(rule.length, 2);
+    for (const [what, , mk] of uses) {
+        const p = CHECKS.failclosed(mk(WORLD, what));
+        assert.ok(p.some(isUsesProblem), what + ': uses row silent');
+        assert.deepEqual(p.filter((s) => !isUsesProblem(s)), [], what + ': another failclosed row also fires');
+    }
+    for (const [what, , mk] of rule) {
+        const p = CHECKS.failclosed(mk(WORLD, what));
+        assert.ok(p.length === 2 && p.every((s) => / run: block is not the exact fail-closed text$/.test(s)), what + ': ' + p.join(' | '));
+    }
+});
+
+// A9: the gate step's own text, run as GitHub runs `shell: bash`, with a stub `node` on PATH that prints and exits as told
+/** { status, code (logs/exit-code.txt) } of one run of `body`. */
+function runGateStep(body, rc, out) {
+    const dir = mkdtempSync(join(tmpdir(), 'ab-gate-step-'));
+    try {
+        mkdirSync(join(dir, 'bin'));
+        mkdirSync(join(dir, 'logs'));
+        writeFileSync(join(dir, 'bin', 'node'), '#!/bin/sh\nprintf \'%s\' "$STUB_OUT"\nexit "$STUB_RC"\n');
+        chmodSync(join(dir, 'bin', 'node'), 0o755);
+        writeFileSync(join(dir, 'step.sh'), body + '\n');
+        const env = { PATH: join(dir, 'bin') + delimiter + process.env.PATH, FLAGS: '--expose-gc', AB_TOOL: 'tool.js', AB_GATE: 'gate.mjs', STUB_OUT: out, STUB_RC: String(rc) };
+        const r = spawnSync('bash', ['--noprofile', '--norc', '-eo', 'pipefail', 'step.sh'], { cwd: dir, env, encoding: 'utf8', timeout: 30000 });
+        assert.equal(r.error, undefined);
+        return { status: r.status, code: readFileSync(join(dir, 'logs', 'exit-code.txt'), 'utf8') };
+    } finally {
+        rmSync(dir, { recursive: true, force: true });
+    }
+}
+const PASS_LINE = 'VERDICT PASS all gated lanes\n';
+// [tool exit, what it printed, step status, exit-code.txt]
+const STEP_ROWS = Object.freeze([
+    ['(0, 1 PASS line)', 0, 'PROV start\n' + PASS_LINE, 0, '0\n'],
+    ['(0, 0 PASS lines)', 0, 'PROV start\n', 1, '1\n'],
+    ['(0, 2 PASS lines)', 0, PASS_LINE + PASS_LINE, 1, '1\n'],
+    ['(0, PASS only mid-line)', 0, 'note: ' + PASS_LINE, 1, '1\n'],
+    ['(3, 0 PASS lines)', 3, 'VERDICT FINDING x\n', 3, '3\n'],
+    ['(2, 0 PASS lines)', 2, 'VERDICT NO VERDICT x\n', 2, '2\n'],
+    ['(1, 0 PASS lines)', 1, '', 1, '1\n'],
+]);
+for (const [f, t] of WFS(WORLD)) {
+    for (const [what, rc, out, status, code] of STEP_ROWS) {
+        test('gate step ' + f + ' ' + what + ' -> ' + status, () => {
+            const s = stepsOf(t).filter((x) => x.name === GATE_STEP);
+            assert.equal(s.length, 1);
+            assert.deepEqual(runGateStep(dedent(runBlocksOf(s[0].text)[0].text), rc, out), { status, code });
+        });
+    }
+}
+test('control (A9): the gate step without the VERDICT PASS rule returns 0 on (0, 0 PASS lines)', () => {
+    const l = linesOf(GATE_RUN), old = [...l.slice(0, 7), ...l.slice(13)].join('\n');
+    assert.deepEqual(runGateStep(old, 0, 'PROV start\n'), { status: 0, code: '0\n' });
 });
 test('the real files are untouched by the mutants (in-memory only)', () => {
     assert.deepEqual(loadWorld(), WORLD);

@@ -316,12 +316,14 @@ test('__labLate is reset on every run (M25): a post-bend run, then a late-bend r
 test('selftest judge rows follow the declared K / C (M31): K:13 C:4 -> every judge row up to "(i) C=2" is ok and names want 13 / want 4', async () => {
     const g = variant({ K: 13, C: 4 });
     const text = await new Promise((resolve, reject) => {
-        const c = spawn(process.execPath, [...FLAGS, ABGATE, g, '--selftest'], { env: cleanEnv(), stdio: ['ignore', 'pipe', 'pipe'] });
+        const c = spawn(process.execPath, [...FLAGS, ABGATE, g, '--selftest'], { env: cleanEnv(), stdio: ['ignore', 'pipe', 'pipe'], detached: true });
         let buf = '';
-        const timer = setTimeout(() => { c.kill('SIGKILL'); reject(new Error('selftest judge rows not reached in 120 s')); }, 120000);
-        c.stdout.on('data', (d) => { buf += d; if (/^SELFTEST judge \(i\) C=2[^\n]*\n/m.test(buf)) c.kill('SIGKILL'); });
-        c.on('close', () => { clearTimeout(timer); resolve(buf); });
-        c.on('error', reject);
+        // the selftest spawns its own children: the whole process group dies, as in the M04b test below
+        const killGroup = () => { try { process.kill(-c.pid, 'SIGKILL'); } catch (e) { /* already gone */ } };
+        const timer = setTimeout(() => { killGroup(); reject(new Error('selftest judge rows not reached in 120 s')); }, 120000);
+        c.stdout.on('data', (d) => { buf += d; if (/^SELFTEST judge \(i\) C=2[^\n]*\n/m.test(buf)) killGroup(); });
+        c.on('close', () => { clearTimeout(timer); killGroup(); resolve(buf); });
+        c.on('error', (e) => { killGroup(); reject(e); });
     });
     const rows = text.split('\n').filter((l) => l.startsWith('SELFTEST judge '));
     assert.ok(rows.length >= 13, 'only ' + rows.length + ' judge rows read');

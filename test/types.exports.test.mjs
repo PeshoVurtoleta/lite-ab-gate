@@ -126,6 +126,18 @@ test('types: d.ts is ASCII only and says what the spec requires (K 11..51, C 3..
     assert.ok(/PLAIN object/.test(DTS) || /plain object/.test(DTS), 'runGate opts must be a plain object');
 });
 
+// ---- C-76: harnessControls is synchronous (the member text is pinned: the line grammar above reads names only) ----
+const HC_MEMBER = '\n    readonly harnessControls?: (rows: readonly LaneRow[], stop: (msg: string) => never) => undefined;\n';
+const hcPinned = (text) => text.split(HC_MEMBER).length === 2;
+
+test('types: GateSpec.harnessControls returns undefined (synchronous, C-76)', () => {
+    assert.ok(hcPinned(DTS), 'ABGate.d.ts lacks the member line: ' + HC_MEMBER.trim());
+});
+test('types control: harnessControls => void -> the member pin reports a failure', () => {
+    assert.ok(hcPinned(DTS), 'control is vacuous: the unmutated d.ts must pass first');
+    assert.equal(hcPinned(mutate(DTS, 'stop: (msg: string) => never) => undefined;', 'stop: (msg: string) => never) => void;')), false);
+});
+
 // ---- controls: the same compare, mutated d.ts text, must fail ----
 function mutate(text, from, to) {
     const i = text.indexOf(from);

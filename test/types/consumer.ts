@@ -28,6 +28,8 @@ runGate("g.mjs", { out: {} });
 runGate("g.mjs", { oracle: true });
 // @ts-expect-error the only dialect is 'ab-gate@7e0f9262'
 const bad4: JudgeSpecInput = { laneIds: ["a"], gated: { a: "WITHIN" }, dialect: "other" };
+// @ts-expect-error harnessControls is synchronous: it returns undefined, never a Promise
+const bad7: GateSpec = { ...spec, harnessControls: async () => {} };
 // @ts-expect-error constants are literal types, not assignable
 const bad5: 12 = K_ROUNDS;
 // @ts-expect-error a Judgement is not a bare string
@@ -40,4 +42,4 @@ const code: 0 | 2 | 3 = j.code;
 const k: 11 = K_ROUNDS, c: 3 = C_COPIES, lo: 0.95 = AA_LO, hi: 1.05 = AA_HI, sm: 1.25 = SLOW_MED, sq: 1.1 = SLOW_Q1, am: 0.015625 = ALLOC_MAX;
 const flag: string = REQUIRED_FLAGS[0];
 const ex: 3 = EXIT.FINDING;
-export { g, p, code, k, c, lo, hi, sm, sq, am, flag, ex, bad1, bad2, bad3, bad4, bad5, bad6 };
+export { g, p, code, k, c, lo, hi, sm, sq, am, flag, ex, bad1, bad2, bad3, bad4, bad5, bad6, bad7 };
