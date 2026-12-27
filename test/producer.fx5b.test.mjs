@@ -5,6 +5,10 @@
 // AB_GATE_TOOL=<that copy> for the red check.
 // Expected values are the plan's LITERALS (1/64 floor, 8.01171875 / 0.01171875, the f315b9fe PEAK table categories, 0 / 1 voids, 31 /
 // NaN), never a run of the implementation. Pin categories (0 / Infinity / finite >= 1/64), not byte values, except the A1f literals.
+// The A1f literals and the A1d teeth table are NODE-26 pins (PIN: major exactly 26). Any other major runs an invariant instead, never a
+// skip (Q-CIFIX-FX5B (c), 2026-12-27): A1f ab === ab-swap, ab - ab-swap-ctl === 8 exactly, 0 < ab-swap-ctl <= 1/64; A1d teeth >= 1 of the
+// 32 PEAK cells finite >= 1/64 or Infinity. Why: CI run 52033352218 (node v22.24.0) read ab = ab-swap = 8.0107421875, ab-swap-ctl = 0.0107421875, and on
+// macos the PEAK cell `b64 s1=0 k=2` = 0 (table: inf).
 // Children run under the tool's REQUIRED_FLAGS (without them real-heap rows read Infinity / +2.67 B/op under parallel load, b39).
 // Children: test/fixtures/fx5b/slice.mjs under the tool's REQUIRED_FLAGS: it slices newSpaceUsed .. allocBop out of the
 // build and runs it on the REAL getHeapSpaceStatistics / GCProfiler. Stubbed-stats A1b rows (negative window, bN < b1, miss-T0, w0 /
@@ -15,8 +19,9 @@
 //   ops >= 1/64 | start > 0 only: s1 64 >= 1/64, s1 0 reads 0 (control)
 //   A1c Symbol() per op >= 1/64 (frozen 0)
 //   A1d 32 cells b64 / b160 x s1 {0, 1} x k 0..7 all 0 on the shipped build (control: frozen reads 0 too, delta-4 item 2); teeth: the
-//       in-test PEAK variant reads the f315b9fe table (no frozen must-fail: the PEAK variant anchor is absent -> red)
-//   A1f ab 8.01171875 / ab-swap 8.01171875 / ab-swap-ctl 0.01171875 (frozen 0.01171875 on all three: ab and ab-swap red, ab-swap-ctl control)
+//       in-test PEAK variant reads the f315b9fe table on node 26, >= 1 finite-or-inf cell on any other major (no frozen must-fail: the PEAK variant anchor is absent -> red)
+//   A1f node 26: ab 8.01171875 / ab-swap 8.01171875 / ab-swap-ctl 0.01171875; any other major: ab === ab-swap === ctl + 8, ctl in (0, 1/64]
+//       (frozen: all three equal (node 26: 0.01171875), difference 0: ab and ab-swap red under both pins, ab-swap-ctl control)
 //   A2  push slice: win.bytes {0, -0} -> 0 voids; {1, -8, NaN, 120} -> 1 (frozen: anchor absent); verdictOf on a clean synthetic log +
 //       RETAINED before / after PROV end -> 0; control: a RESULT copy after PROV end -> 2. The judge log builders in the other suites are
 //       file-local, so the minimal one-lane log is built here from the line grammar of ABGate.js (HEADER / PROV / SETTLE / WINDOW / RESULT / RAW / WARM).
@@ -41,6 +46,9 @@ const SLICE = join(ROOT, 'test', 'fixtures', 'fx5b', 'slice.mjs');
 const { REQUIRED_FLAGS: FLAGS } = await import(pathToFileURL(TOOL).href);
 const SRC = readFileSync(TOOL, 'utf8');
 const FLOOR = 1 / 64;   // ALLOC_MAX
+const NODE_MAJOR = Number(process.versions.node.split('.')[0]);
+const PIN = NODE_MAJOR === 26;   // the A1f literals and the A1d teeth table; any other major (27 too) runs the invariants
+const OFF = ' (off node 26: invariant pin, Q-CIFIX-FX5B (c))';
 
 const cleanEnv = () => { const e = { ...process.env }; delete e.AB_GATE_INJECT; delete e.GITHUB_ACTIONS; delete e.QUIET_LOCK_HOST; return e; };
 const count = (t, s) => t.split(s).length - 1;
@@ -99,7 +107,7 @@ test('A1d (' + CELLS.length + ' cells b64 / b160 x s1 {0, 1} x k 0..7): every ce
 // f315b9fe table (plan-FX5B-v2-delta DELTA-4 item 2): s1 = 0 finite at k {0, 6, 7}, Infinity at {2, 3, 4}, 0 at {1, 5};
 // s1 = 1 finite at {0, 1, 6, 7}, Infinity at {2, 3, 4, 5}
 const PEAK_WANT = (s1, k) => (s1 === 0 ? ([0, 6, 7].includes(k) ? 'finite' : [2, 3, 4].includes(k) ? 'inf' : 'zero') : ([0, 1, 6, 7].includes(k) ? 'finite' : 'inf'));
-test('A1d teeth: the in-test PEAK variant (`if (d > min) min = d;`) reads the f315b9fe table in all 32 cells', () => {
+test('A1d teeth: the in-test PEAK variant (`if (d > min) min = d;`) reads ' + (PIN ? 'the f315b9fe table in all 32 cells (node 26 table)' : 'finite >= 1/64 or Infinity in >= 1 of the 32 cells' + OFF), () => {
     const anchor = 'if (min < 0 || d < min) min = d;';
     assert.equal(count(SRC, anchor), 1, 'MIN line anchor found ' + count(SRC, anchor) + ' times (want 1)');
     const dir = mkdtempSync(join(tmpdir(), 'fx5b-peak-'));
@@ -107,20 +115,36 @@ test('A1d teeth: the in-test PEAK variant (`if (d > min) min = d;`) reads the f3
         const f = join(dir, 'ABGate.peak.js');
         writeFileSync(f, SRC.replace(anchor, 'if (d > min) min = d;'));
         const peak = sliceRows(f);
+        if (!PIN) {
+            const hot = CELLS.filter((c) => { const k = cat(row(peak, c.key)); return k === 'finite' || k === 'inf'; });   // NaN / sub-floor never count
+            assert.ok(hot.length >= 1, 'no PEAK cell reads finite >= 1/64 or Infinity; read: ' + CELLS.map((c) => c.key + ' = ' + cat(peak.get(c.key))).join(', '));
+            return;
+        }
         const bad = CELLS.filter((c) => cat(row(peak, c.key)) !== PEAK_WANT(c.s1, c.k)).map((c) => c.key + ' = ' + peak.get(c.key) + ' (want ' + PEAK_WANT(c.s1, c.k) + ')');
         assert.deepEqual(bad, []);
     } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
 // ============================================================ A1f (Q-FX5B-MEMU (a))
-test('A1f ab: ArrayBuffer row reads 8.01171875 (8 B/op + the reader cost)', () => {
-    assert.equal(row(main, 'ab'), 8.01171875);
+const a1f = () => ({ ab: row(main, 'ab'), swap: row(main, 'ab-swap'), ctl: row(main, 'ab-swap-ctl') });
+const a1fRead = (v) => 'read ab = ' + v.ab + ', ab-swap = ' + v.swap + ', ab-swap-ctl = ' + v.ctl;
+test('A1f ab: ArrayBuffer row reads ' + (PIN ? '8.01171875 (8 B/op + the ArrayBuffer object, 96 B / 8192; node 26 literal)' : 'ctl + 8 exactly' + OFF), () => {
+    const v = a1f();
+    if (PIN) assert.equal(v.ab, 8.01171875, a1fRead(v));
+    else assert.equal(v.ab - v.ctl, 8, 'ab - ab-swap-ctl = ' + (v.ab - v.ctl) + ' (want 8); ' + a1fRead(v));
 });
-test('A1f ab-swap: process.memoryUsage swapped AFTER the slice is evaluated still reads 8.01171875', () => {
-    assert.equal(row(main, 'ab-swap'), 8.01171875);
+test('A1f ab-swap: process.memoryUsage swapped AFTER the slice is evaluated still reads ' + (PIN ? '8.01171875 (node 26 literal)' : 'ab, = ctl + 8 exactly' + OFF), () => {
+    const v = a1f();
+    if (PIN) assert.equal(v.swap, 8.01171875, a1fRead(v));
+    else {
+        assert.equal(v.swap, v.ab, 'ab-swap !== ab; ' + a1fRead(v));
+        assert.equal(v.swap - v.ctl, 8, 'ab-swap - ab-swap-ctl = ' + (v.swap - v.ctl) + ' (want 8); ' + a1fRead(v));
+    }
 });
-test('A1f ab-swap-ctl: the slice evaluated AFTER the swap captures the stub and reads 0.01171875', () => {   // (control)
-    assert.equal(row(main, 'ab-swap-ctl'), 0.01171875);
+test('A1f ab-swap-ctl: the slice evaluated AFTER the swap captures the stub and reads ' + (PIN ? '0.01171875 (node 26 literal)' : 'in (0, 1/64]' + OFF), () => {   // (control)
+    const v = a1f();
+    if (PIN) assert.equal(v.ctl, 0.01171875, a1fRead(v));
+    else assert.ok(Number.isFinite(v.ctl) && v.ctl > 0 && v.ctl <= FLOOR, 'ab-swap-ctl = ' + v.ctl + ' (want 0 < ctl <= 1/64); ' + a1fRead(v));
 });
 
 // ============================================================ A2 (push slice, DELTA-5 item 5)

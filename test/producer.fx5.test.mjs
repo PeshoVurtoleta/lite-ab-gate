@@ -281,13 +281,24 @@ test('A8 control: a Buffer in the lane data, setup() never names Buffer -> exit 
 // therefore keeps the map checks (same01, timedSame, probeN = 0) AND reads V8's own --trace-generalization lines:
 //   `last:d{..}->d{..}` (the main-realm field stayed Double) must appear; the must-see control `z:d{..}->t{..}` (two new Function
 //   copies, the second stores undefined: the child's own generalization) must appear, else the row is blind -> FAIL (law 3).
+// The child's JSON line comes on fd 3: on hosted CI (ubuntu node 26) no stdout line started with it (.handoff/ci-fix/FINDING-C2.md).
+// Neither an interleave with the V8 trace nor a truncation reproduced on LinuxRepro, so the cause is NOT proven; fd 3 avoids both,
+// and maxBuffer + the r.error check make a truncation a named FAIL (ENOBUFS).
 const REALM_MAP = join(FX5, 'realm-map.mjs');
 function realmMap(tool) {
-    const r = spawnSync(process.execPath, [...FLAGS, '--trace-generalization', REALM_MAP, tool, g('double-field')], { encoding: 'utf8', env: cleanEnv(), timeout: 300000 });
+    const r = spawnSync(process.execPath, [...FLAGS, '--trace-generalization', REALM_MAP, tool, g('double-field')],
+        { encoding: 'utf8', env: cleanEnv(), timeout: 300000, stdio: ['ignore', 'pipe', 'pipe', 'pipe'], maxBuffer: 256 * 1024 * 1024 });
     const out = (r.stdout || '') + (r.stderr || '');
-    const js = out.split('\n').filter((l) => l.startsWith('{"code"'));
-    assert.equal(r.status, 0, 'realm-map child: ' + out.slice(0, 500));
-    assert.equal(js.length, 1, 'one JSON line: ' + out.slice(0, 300));
+    const fd3 = r.output && typeof r.output[3] === 'string' ? r.output[3] : '';
+    const err = r.error === undefined ? 'none' : r.error.code || String(r.error);
+    const diag = 'stdout=' + (r.stdout || '').length + ' stderr=' + (r.stderr || '').length + ' fd3=' + fd3.length + ' status=' + r.status +
+        ' signal=' + r.signal + ' error=' + err + ' fd3 text: ' + fd3.slice(0, 300);
+    assert.equal(r.error, undefined, 'realm-map spawn error ' + err + ' (ENOBUFS = truncated): ' + diag);
+    assert.equal(r.status, 0, 'realm-map child: ' + diag + ' | out: ' + out.slice(0, 500));
+    const lines = fd3.split('\n').filter((l) => l !== '');
+    const js = lines.filter((l) => l.startsWith('{"code"'));
+    assert.equal(js.length, 1, 'one JSON line on fd 3: ' + diag);
+    assert.equal(lines.length, 1, 'no other non-empty line on fd 3: ' + diag);
     return { j: JSON.parse(js[0]), out };
 }
 function assertRealmMap(tool, what) {
