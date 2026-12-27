@@ -1,0 +1,14 @@
+function warmSkewWhy(out, lane, k) {
+    const ls = String(out).split('\n');
+    const wl = ls.find((l) => l.startsWith('WARM lane=' + lane + ' ')), rl = ls.find((l) => l.startsWith('RAW lane=' + lane + ' '));
+    const w0 = wl === undefined ? NaN : num((/ AA\/A=(\S+)/.exec(wl) || [])[1]);
+    const raa = rl === undefined ? null : (/ AA=(\S+)/.exec(rl) || [])[1];
+    let why = '';
+    if (!(w0 >= WS_MIN)) why += ' WARM AA/A ' + w0 + ' not >= ' + WS_MIN.toFixed(2) + ' (the skew did not land in round 0);';
+    if (raa === undefined || raa === null || raa.split(',').length !== k) why += ' RAW AA ' + raa + ' does not hold exactly ' + k + ' counted round(s);';
+    if (typeof raa === 'string') {
+        const bad = raa.split(',').find((v) => !(num(v) <= AA_HI));
+        if (bad !== undefined) why += ' RAW AA ' + raa + ' has counted round ' + JSON.stringify(bad) + ' not <= ' + AA_HI + ';';
+    }
+    return why;
+}

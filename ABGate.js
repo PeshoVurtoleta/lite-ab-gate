@@ -2195,11 +2195,11 @@ function markerClash(out) {
     }
     return desc;
 }
-/** FX-7 G1 (C-91 (1), C-79 branch E): pure, cold path. The warm-skew row's own checks on the child's output `out` for
+/** FX-7 G1 (C-91 (1), C-79 branch E as amended by C-96): pure, cold path. The warm-skew row's own checks on the child's output `out` for
  *  lane `lane` and K = `k`: (a) the round-0 WARM line's AA/A is >= WS_MIN (the skew landed in round 0); (b) the RAW
- *  line's AA field holds exactly k counted rounds; (c) every counted AA value is <= AA_HI (a NaN / unparseable value fails
- *  closed). A missing line or field fails closed and never throws. Returns '' when all hold, else the concatenated
- *  ' ...;' clauses (c names the first offending value). Self-contained (WS_MIN, SLOW_MED, AA_HI, num, NUM_RE), sliceable like markerClash. */
+ *  line's AA field holds exactly k counted rounds; (c) every counted AA value is < WS_MIN (a leaked warm round spins AA
+ *  ~2x; NaN fails closed). A missing line or field fails closed and never throws. Returns '' when all hold, else the
+ *  concatenated ' ...;' clauses (c names the first offending value). Self-contained (WS_MIN, SLOW_MED, num, NUM_RE), sliceable like markerClash. */
 function warmSkewWhy(out, lane, k) {
     const ls = String(out).split('\n');
     const wl = ls.find((l) => l.startsWith('WARM lane=' + lane + ' ')), rl = ls.find((l) => l.startsWith('RAW lane=' + lane + ' '));
@@ -2209,8 +2209,8 @@ function warmSkewWhy(out, lane, k) {
     if (!(w0 >= WS_MIN)) why += ' WARM AA/A ' + w0 + ' not >= ' + WS_MIN.toFixed(2) + ' (the skew did not land in round 0);';
     if (raa === undefined || raa === null || raa.split(',').length !== k) why += ' RAW AA ' + raa + ' does not hold exactly ' + k + ' counted round(s);';
     if (typeof raa === 'string') {
-        const bad = raa.split(',').find((v) => !(num(v) <= AA_HI));
-        if (bad !== undefined) why += ' RAW AA ' + raa + ' has counted round ' + JSON.stringify(bad) + ' not <= ' + AA_HI + ';';
+        const bad = raa.split(',').find((v) => !(num(v) < WS_MIN));
+        if (bad !== undefined) why += ' RAW AA ' + raa + ' has counted round ' + JSON.stringify(bad) + ' not < ' + WS_MIN.toFixed(2) + ' (a leaked warm round);';
     }
     return why;
 }
@@ -2323,7 +2323,8 @@ function selftest(ctx, untimedOnly) {
             else if (rm[1] !== rm[2] ? rm[3] !== rm[2] : rm[3] !== undefined) extra += ' RESULT reps=' + field(rl, 'reps') + ' (want ' + (rm[1] !== rm[2] ? ',AB:' + rm[2] + ' at the end' : 'no AB') + ');';
         }
         // round 0 really was skewed (WARM AA/A >= WS_MIN), and the counted AA holds exactly K values (C-62 (4): K = 3), each
-        // <= AA_HI (C-79 branch E); checked on the child's own output (it prints RAW; an ok row echoes no RAW to the parent)
+        // < WS_MIN (C-79 branch E (C-96); the median band is the AA-DRIFT VOID required absent); checked on the child's own
+        // output (it prints RAW; an ok row echoes no RAW to the parent)
         if (name === 'warm-skew') extra += warmSkewWhy(r.out, lane, k);
         // U8 (C-37): one real child line matched by >= 2 INJECTIONS markers fails this row (no new row: counts unchanged)
         const clash = markerClash(r.out);

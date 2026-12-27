@@ -377,6 +377,24 @@ test('C-38 / A2 real lines: each timed marker 1 line in its own child, CLEAN_ZER
     assert.ok(childGate(table, {}).length >= 1);
 });
 
+// FX-5C (C-86, plan-FX5C-v1 TASK 4 / A1): the childGate VOID WINDOW-BYTES rule against the committed capture. The expected
+// reasons are literals (never built from WINDOW_POS / CHILDREN): the 2 WINDOW_POS children, in CHILDREN order.
+const WB_STRIPPED_WANT = ['boxed null: 0 VOID WINDOW-BYTES lines (want 1, C-86)', 'tool-deopt null: 0 VOID WINDOW-BYTES lines (want 1, C-86)'];
+const WB_REASON_RE = /^[^:]+: (\d+ VOID WINDOW-BYTES lines \(want |VOID WINDOW-BYTES )/;
+test('FX-5C C-86 childGate VOID WINDOW-BYTES: lines.json with every VOID WINDOW-BYTES line stripped -> exactly the 2 WINDOW_POS "(want 1, C-86)" reasons (the pre-FX-5B shape is red); parity: the reasons other than WINDOW-BYTES deep-equal [] on the stripped and the committed copy', () => {
+    const table = injectionsOf(readFileSync(ABGATE, 'utf8')), d = realDoc();
+    const stripped = {};
+    for (const k of Object.keys(d.children)) stripped[k] = { ...d.children[k], lines: d.children[k].lines.filter((l) => !l.startsWith('VOID WINDOW-BYTES ')) };
+    const rs = childGate(table, stripped);
+    assert.deepEqual(rs, WB_STRIPPED_WANT, 'childGate on the stripped copy:\n' + rs.join('\n'));
+    assert.deepEqual(rs.filter((s) => !WB_REASON_RE.test(s)), [], 'stripped: the pre-C-86 reasons');
+    assert.deepEqual(childGate(table, d.children).filter((s) => !WB_REASON_RE.test(s)), [], 'committed: the pre-C-86 reasons');
+    // the filter has teeth: it keeps a non-WINDOW-BYTES reason and drops each C-86 clause's text
+    assert.equal(WB_REASON_RE.test('clean null: exit 0 (want 2)'), false);
+    for (const s of [...WB_STRIPPED_WANT, 'bent-oracle double: 1 VOID WINDOW-BYTES lines (want 0: no WINDOW line)', 'clean null: 1 VOID WINDOW-BYTES lines (want 0: WINDOW reads 0)', 'boxed null: VOID WINDOW-BYTES lane=double (want null)',
+        'boxed null: VOID WINDOW-BYTES tool-bytes=1 != WINDOW tool-bytes=0', 'boxed null: VOID WINDOW-BYTES unparsed "VOID WINDOW-BYTES x"']) assert.ok(WB_REASON_RE.test(s), s);
+});
+
 test('C-38 staleness: surfaceSha(ABGate.js) equals lines.json surfaceSha, else red "re-capture via quiet-lock"; must-fail: a flipped sha, an edited marker', () => {
     const src = readFileSync(ABGATE, 'utf8'), d = realDoc(), now = surfaceSha(src);
     assert.equal(staleText(d.surfaceSha, now), '', staleText(d.surfaceSha, now));

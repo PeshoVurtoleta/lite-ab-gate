@@ -1,12 +1,12 @@
 {
   "schema": "lite-ab-gate timed-real lines v1",
-  "toolSha": "7b741a68b15c11f9001fd48e042ba2b162ffa6790147fd2d55f85095cdfa8948",
-  "surfaceSha": "434b7fde56ac96cc3563fd8b142a1e049e416b76ff29b95bd444193a9c3aa434",
+  "toolSha": "46a8dcdaa915ddfcbc01e45db65cc6f3e76a3224a8749283e4686cfe0b5b845a",
+  "surfaceSha": "8e7ca17bbc904c48c1518bc727eede147d768e012be432fa0227b5cb7f214ed4",
   "node": "v26.8.2",
-  "date": "2026-12-01T01:15:18.191Z",
-  "load1": 2.12,
-  "busyNode": "10.3 92151 node",
-  "lockStatus": "quiet-lock: held by \"lite-ab-gate fx5a capture\" (pid 92151, since 2026-12-01T01:15:18.075Z, node test/selftest.timed.mjs --capture) | host PRELIMINARY (load1 2.12, baseline 1.34, 12 cores; other busy node: node pid 92151 10.3%)",
+  "date": "2026-12-26T21:46:36.670Z",
+  "load1": 2.08,
+  "busyNode": "",
+  "lockStatus": "quiet-lock: held by \"lite-ab-gate capture1\" (pid 75147, since 2026-12-26T21:46:36.551Z, node test/selftest.timed.mjs --capture) | host QUIET (load1 2.08, baseline 1.34, 12 cores)",
   "children": {
     "bent-oracle null": {
       "inject": "bent-oracle",
@@ -23,12 +23,13 @@
       "K": 3,
       "exit": 2,
       "lines": [
-        "SETTLE lane=null passes=3 pass-bytes=100663296,100663296,100663296 settled=no",
-        "WINDOW lane=null tool-bytes=100663312 scavenges=24",
-        "RESULT lane=null (gated) A=4.19[4.18..4.37] B=8.53[8.53..8.60] ns/op B/A=2.041[1.959..2.056] word=SLOWER B-A=4.35[4.17..4.41]ns aa=0.998[0.962..1.001] slow=3.071[2.945..3.081] ab=n/a B/AB=n/a wordAB=n/a bop=A:0.0000,AA:0.0000,SLOW:0.0000,B:Infinity win=2048 reps=A:256,B:256 spin=32 warm=1 VOID=[TIER-SETTLE pass-bytes 100663296,100663296,100663296 (cap 3, none read exactly 0); ALLOC B Infinity B/op]",
-        "RAW lane=null B/A=2.0701,2.0411,1.8769 AA=0.9977,1.0051,0.9273 SLOW=3.0712,3.0901,2.8186",
-        "WARM lane=null round 0 (discarded, not in any median) A/A=1.0000 B/A=2.0421 AA/A=0.9968 SLOW/A=3.0462",
-        "VOID TIER-SETTLE lane=null: TIER-SETTLE pass-bytes 100663296,100663296,100663296 (cap 3, none read exactly 0)",
+        "SETTLE lane=null passes=3 pass-bytes=100663312,100663304,100663296 settled=no",
+        "WINDOW lane=null tool-bytes=100663304 scavenges=24",
+        "RESULT lane=null (gated) A=4.06[4.06..4.06] B=8.32[8.32..8.33] ns/op B/A=2.051[2.048..2.052] word=SLOWER B-A=4.27[4.26..4.27]ns aa=0.999[0.999..0.999] slow=3.047[3.046..3.049] ab=n/a B/AB=n/a wordAB=n/a bop=A:0.0000,AA:0.0000,SLOW:0.0000,B:Infinity win=2048 reps=A:256,B:256 spin=32 warm=1 VOID=[TIER-SETTLE pass-bytes 100663312,100663304,100663296 (cap 3, none read exactly 0); WINDOW-BYTES tool-bytes=100663304 != 0; ALLOC B Infinity B/op]",
+        "RAW lane=null B/A=2.0508,2.0453,2.0524 AA=0.9996,0.9988,0.9987 SLOW=3.0467,3.0518,3.0461",
+        "WARM lane=null round 0 (discarded, not in any median) A/A=1.0000 B/A=2.1480 AA/A=1.0216 SLOW/A=3.1589",
+        "VOID TIER-SETTLE lane=null: TIER-SETTLE pass-bytes 100663312,100663304,100663296 (cap 3, none read exactly 0)",
+        "VOID WINDOW-BYTES lane=null: WINDOW-BYTES tool-bytes=100663304 != 0",
         "VOID ALLOC lane=null: ALLOC B Infinity B/op"
       ]
     },
@@ -40,10 +41,10 @@
       "lines": [
         "SETTLE lane=null passes=1 pass-bytes=0 settled=yes",
         "WINDOW lane=null tool-bytes=0 scavenges=0",
-        "RESULT lane=null (gated) A=4.38[4.38..4.38] B=4.34[4.26..4.35] ns/op B/A=0.991[0.972..0.991] word=WITHIN B-A=-0.04[-0.12..-0.04]ns aa=0.963[0.960..0.964] slow=0.996[0.977..1.000] ab=n/a B/AB=n/a wordAB=n/a bop=A:0.0000,AA:0.0000,SLOW:0.0000,B:0.0000 win=2048 reps=A:256,B:256 spin=32 warm=1 VOID=[SLOW-DEAD 0.996[0.977..1.000]]",
-        "RAW lane=null B/A=0.9524,0.9917,0.9909 AA=0.9569,0.9633,0.9641 SLOW=0.9573,1.0051,0.9958",
-        "WARM lane=null round 0 (discarded, not in any median) A/A=1.0000 B/A=0.9928 AA/A=0.9914 SLOW/A=0.9976",
-        "VOID SLOW-DEAD lane=null: SLOW-DEAD 0.996[0.977..1.000]"
+        "RESULT lane=null (gated) A=4.10[4.10..4.10] B=4.09[4.07..4.10] ns/op B/A=0.999[0.994..1.000] word=WITHIN B-A=-0.01[-0.02..0.00]ns aa=0.999[0.998..1.000] slow=1.002[1.001..1.004] ab=n/a B/AB=n/a wordAB=n/a bop=A:0.0000,AA:0.0000,SLOW:0.0000,B:0.0000 win=2048 reps=A:256,B:256 spin=32 warm=1 VOID=[SLOW-DEAD 1.002[1.001..1.004]]",
+        "RAW lane=null B/A=0.9899,1.0018,0.9988 AA=0.9988,0.9970,1.0006 SLOW=1.0022,1.0058,0.9993",
+        "WARM lane=null round 0 (discarded, not in any median) A/A=1.0000 B/A=0.9687 AA/A=0.9464 SLOW/A=0.9887",
+        "VOID SLOW-DEAD lane=null: SLOW-DEAD 1.002[1.001..1.004]"
       ]
     },
     "aa-drift null": {
@@ -54,10 +55,10 @@
       "lines": [
         "SETTLE lane=null passes=1 pass-bytes=0 settled=yes",
         "WINDOW lane=null tool-bytes=0 scavenges=0",
-        "RESULT lane=null (gated) A=4.24[4.21..4.27] B=4.34[4.26..4.39] ns/op B/A=1.025[1.014..1.030] word=WITHIN B-A=0.11[0.06..0.13]ns aa=3.072[3.060..3.209] slow=3.141[3.117..3.215] ab=n/a B/AB=n/a wordAB=n/a bop=A:0.0000,AA:0.0000,SLOW:0.0000,B:0.0000 win=2048 reps=A:256,B:256 spin=32 warm=1 VOID=[AA-DRIFT 3.072[3.060..3.209]]",
-        "RAW lane=null B/A=1.0023,1.0337,1.0254 AA=3.0489,3.0717,3.3461 SLOW=3.2894,3.1415,3.0934",
-        "WARM lane=null round 0 (discarded, not in any median) A/A=1.0000 B/A=1.0151 AA/A=3.0489 SLOW/A=3.2963",
-        "VOID AA-DRIFT lane=null: AA-DRIFT 3.072[3.060..3.209]"
+        "RESULT lane=null (gated) A=4.08[4.07..4.09] B=4.09[4.09..4.11] ns/op B/A=1.004[1.003..1.008] word=WITHIN B-A=0.02[0.01..0.03]ns aa=3.052[3.040..3.176] slow=3.441[3.242..3.446] ab=n/a B/AB=n/a wordAB=n/a bop=A:0.0000,AA:0.0000,SLOW:0.0000,B:0.0000 win=2048 reps=A:256,B:256 spin=32 warm=1 VOID=[AA-DRIFT 3.052[3.040..3.176]]",
+        "RAW lane=null B/A=1.0113,1.0021,1.0042 AA=3.3006,3.0281,3.0519 SLOW=3.4407,3.4521,3.0440",
+        "WARM lane=null round 0 (discarded, not in any median) A/A=1.0000 B/A=1.0264 AA/A=3.2698 SLOW/A=3.1883",
+        "VOID AA-DRIFT lane=null: AA-DRIFT 3.052[3.040..3.176]"
       ]
     },
     "late-bend null": {
@@ -89,10 +90,10 @@
       "lines": [
         "SETTLE lane=null passes=1 pass-bytes=0 settled=yes",
         "WINDOW lane=null tool-bytes=0 scavenges=0",
-        "RESULT lane=null (gated) A=4.18[4.17..4.27] B=4.34[4.26..4.43] ns/op B/A=1.036[1.018..1.038] word=WITHIN B-A=0.16[0.08..0.16]ns aa=1.002[1.001..1.002] slow=3.085[3.054..3.300] ab=145.099[142.113..145.420] B/AB=0.007[0.007..0.007] wordAB=FASTER bop=A:0.0000,AA:0.0000,SLOW:0.0000,B:0.0000,AB:0.0000 win=2048 reps=A:256,B:128,AB:128 spin=32 warm=1 VOID=[REPS-DRIFT B/AB 0.007[0.007..0.007] reads FASTER but B/A 1.036[1.018..1.038] reads WITHIN (AB = A at B's reps 128 vs A's 256)]",
-        "RAW lane=null B/A=1.0396,0.9999,1.0363 AA=0.9999,1.0026,1.0018 SLOW=3.5156,3.0846,3.0237 AB=145.7405,145.0994,139.1268",
-        "WARM lane=null round 0 (discarded, not in any median) A/A=1.0000 B/A=1.0002 AA/A=0.9993 SLOW/A=3.1973 AB/A=144.7163",
-        "VOID REPS-DRIFT lane=null: REPS-DRIFT B/AB 0.007[0.007..0.007] reads FASTER but B/A 1.036[1.018..1.038] reads WITHIN (AB = A at B's reps 128 vs A's 256)"
+        "RESULT lane=null (gated) A=4.15[4.11..4.31] B=4.11[4.10..4.11] ns/op B/A=0.992[0.954..0.999] word=WITHIN B-A=-0.03[-0.20..-0.01]ns aa=0.984[0.980..0.990] slow=3.003[2.886..3.170] ab=141.657[136.933..143.395] B/AB=0.007[0.007..0.007] wordAB=FASTER bop=A:0.0000,AA:0.0000,SLOW:0.0000,B:0.0000,AB:0.0000 win=2048 reps=A:256,B:128,AB:128 spin=32 warm=1 VOID=[REPS-DRIFT B/AB 0.007[0.007..0.007] reads FASTER but B/A 0.992[0.954..0.999] reads WITHIN (AB = A at B's reps 128 vs A's 256)]",
+        "RAW lane=null B/A=1.0059,0.9168,0.9917 AA=0.9967,0.9761,0.9840 SLOW=3.3370,2.7690,3.0032 AB=145.1328,132.2084,141.6569",
+        "WARM lane=null round 0 (discarded, not in any median) A/A=1.0000 B/A=0.9742 AA/A=0.9830 SLOW/A=3.3088 AB/A=146.1559",
+        "VOID REPS-DRIFT lane=null: REPS-DRIFT B/AB 0.007[0.007..0.007] reads FASTER but B/A 0.992[0.954..0.999] reads WITHIN (AB = A at B's reps 128 vs A's 256)"
       ]
     },
     "warm-skew null": {
@@ -103,9 +104,9 @@
       "lines": [
         "SETTLE lane=null passes=1 pass-bytes=0 settled=yes",
         "WINDOW lane=null tool-bytes=0 scavenges=0",
-        "RESULT lane=null (gated) A=4.53[4.52..4.54] B=4.54[4.54..4.55] ns/op B/A=1.003[1.001..1.005] word=WITHIN B-A=0.01[0.00..0.02]ns aa=1.003[1.001..1.004] slow=2.869[2.866..2.872] ab=n/a B/AB=n/a wordAB=n/a bop=A:0.0000,AA:0.0000,SLOW:0.0000,B:0.0000 win=2048 reps=A:256,B:256 spin=32 warm=1",
-        "RAW lane=null B/A=0.9988,1.0072,1.0028 AA=1.0049,1.0030,0.9999 SLOW=2.8632,2.8694,2.8736",
-        "WARM lane=null round 0 (discarded, not in any median) A/A=1.0000 B/A=1.0142 AA/A=4.8058 SLOW/A=2.8682"
+        "RESULT lane=null (gated) A=4.46[4.45..4.49] B=4.46[4.46..4.49] ns/op B/A=1.000[0.992..1.009] word=WITHIN B-A=-0.00[-0.04..0.04]ns aa=0.993[0.989..1.006] slow=2.823[2.807..2.899] ab=n/a B/AB=n/a wordAB=n/a bop=A:0.0000,AA:0.0000,SLOW:0.0000,B:0.0000 win=2048 reps=A:256,B:256 spin=32 warm=1",
+        "RAW lane=null B/A=0.9996,0.9846,1.0185 AA=0.9934,0.9843,1.0189 SLOW=2.8234,2.7913,2.9742",
+        "WARM lane=null round 0 (discarded, not in any median) A/A=1.0000 B/A=0.9380 AA/A=5.0184 SLOW/A=2.7310"
       ]
     },
     "arr-bend null": {
@@ -125,9 +126,10 @@
       "lines": [
         "SETTLE lane=null passes=1 pass-bytes=0 settled=yes",
         "WINDOW lane=null tool-bytes=12288 scavenges=0",
-        "RESULT lane=null (gated) A=4.19[4.16..4.19] B=4.18[4.18..4.21] ns/op B/A=1.010[1.004..1.012] word=WITHIN B-A=0.04[0.02..0.05]ns aa=1.002[1.002..1.013] slow=3.052[3.050..3.063] ab=n/a B/AB=n/a wordAB=n/a bop=A:0.0000,AA:0.0000,SLOW:0.0000,B:0.0000 win=2048 reps=A:256,B:256 spin=32 warm=1 VOID=[NOT-TF tool timedRounds (TF at window start true, end false)]",
-        "RAW lane=null B/A=1.0100,1.0139,0.9975 AA=1.0232,1.0021,1.0014 SLOW=3.0744,3.0469,3.0521",
-        "WARM lane=null round 0 (discarded, not in any median) A/A=1.0000 B/A=0.9971 AA/A=1.0005 SLOW/A=3.0508",
+        "RESULT lane=null (gated) A=4.08[4.07..4.09] B=4.09[4.08..4.09] ns/op B/A=1.005[0.999..1.006] word=WITHIN B-A=0.02[-0.01..0.02]ns aa=0.996[0.995..1.001] slow=3.053[3.045..3.171] ab=n/a B/AB=n/a wordAB=n/a bop=A:0.0000,AA:0.0000,SLOW:0.0000,B:0.0000 win=2048 reps=A:256,B:256 spin=32 warm=1 VOID=[WINDOW-BYTES tool-bytes=12288 != 0; NOT-TF tool timedRounds (TF at window start true, end false)]",
+        "RAW lane=null B/A=0.9927,1.0048,1.0075 AA=0.9933,0.9963,1.0065 SLOW=3.2899,3.0368,3.0527",
+        "WARM lane=null round 0 (discarded, not in any median) A/A=1.0000 B/A=1.0748 AA/A=1.0223 SLOW/A=3.5875",
+        "VOID WINDOW-BYTES lane=null: WINDOW-BYTES tool-bytes=12288 != 0",
         "VOID NOT-TF lane=null: NOT-TF tool timedRounds (TF at window start true, end false)"
       ]
     },
@@ -148,9 +150,9 @@
       "lines": [
         "SETTLE lane=null passes=1 pass-bytes=0 settled=yes",
         "WINDOW lane=null tool-bytes=0 scavenges=0",
-        "RESULT lane=null (gated) A=4.18[4.18..4.19] B=4.18[4.15..4.25] ns/op B/A=1.001[0.991..1.017] word=WITHIN B-A=0.00[-0.04..0.07]ns aa=1.013[1.007..1.023] slow=3.048[3.047..3.068] ab=n/a B/AB=n/a wordAB=n/a bop=A:0.0000,AA:0.0000,SLOW:0.0000,B:0.0000 win=2048 reps=A:256,B:256 spin=32 warm=1",
-        "RAW lane=null B/A=1.0335,1.0008,0.9806 AA=1.0003,1.0330,1.0134 SLOW=3.0471,3.0478,3.0889",
-        "WARM lane=null round 0 (discarded, not in any median) A/A=1.0000 B/A=1.0012 AA/A=1.0120 SLOW/A=3.0270"
+        "RESULT lane=null (gated) A=4.10[4.09..4.10] B=4.08[4.08..4.14] ns/op B/A=0.996[0.996..1.010] word=WITHIN B-A=-0.02[-0.02..0.04]ns aa=0.992[0.992..0.994] slow=3.036[3.030..3.077] ab=n/a B/AB=n/a wordAB=n/a bop=A:0.0000,AA:0.0000,SLOW:0.0000,B:0.0000 win=2048 reps=A:256,B:256 spin=32 warm=1",
+        "RAW lane=null B/A=1.0238,0.9960,0.9959 AA=0.9917,0.9921,0.9960 SLOW=3.0231,3.0361,3.1188",
+        "WARM lane=null round 0 (discarded, not in any median) A/A=1.0000 B/A=1.0592 AA/A=1.0040 SLOW/A=3.0477"
       ]
     },
     "clean double": {
@@ -161,9 +163,10 @@
       "lines": [
         "SETTLE lane=double passes=1 pass-bytes=0 settled=yes",
         "WINDOW lane=double tool-bytes=0 scavenges=0",
-        "RESULT lane=double (gated) A=4.16[4.14..4.17] B=7.11[7.05..7.21] ns/op B/A=1.699[1.688..1.738] word=SLOWER B-A=2.92[2.87..3.06]ns aa=1.004[1.002..1.012] slow=3.053[3.052..3.082] ab=n/a B/AB=n/a wordAB=n/a bop=AA:0.0000,A:0.0000,B:0.0000,SLOW:0.0000 win=2048 reps=A:256,B:256 spin=32 warm=1",
-        "RAW lane=double B/A=1.7777,1.6772,1.6988 AA=1.0197,1.0039,1.0008 SLOW=3.1118,3.0510,3.0532",
-        "WARM lane=double round 0 (discarded, not in any median) A/A=1.0000 B/A=1.5948 AA/A=0.9756 SLOW/A=3.0637"
+        "RESULT lane=double (gated) A=4.34[4.33..4.35] B=6.91[6.91..6.98] ns/op B/A=1.603[1.596..1.612] word=SLOWER B-A=2.60[2.58..2.65]ns aa=0.934[0.933..0.938] slow=2.880[2.868..2.899] ab=n/a B/AB=n/a wordAB=n/a bop=AA:0.0000,A:0.0000,B:0.0000,SLOW:0.0000 win=2048 reps=A:256,B:256 spin=32 warm=1 VOID=[AA-DRIFT 0.934[0.933..0.938]]",
+        "RAW lane=double B/A=1.6206,1.5888,1.6028 AA=0.9336,0.9333,0.9418 SLOW=2.9179,2.8563,2.8801",
+        "WARM lane=double round 0 (discarded, not in any median) A/A=1.0000 B/A=1.4647 AA/A=0.8609 SLOW/A=2.7063",
+        "VOID AA-DRIFT lane=double: AA-DRIFT 0.934[0.933..0.938]"
       ]
     }
   }

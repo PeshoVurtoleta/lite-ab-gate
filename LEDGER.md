@@ -145,10 +145,10 @@ Source: `LiteBisect/LEDGER.md` for I1-I5 (all ids verified to exist there on 202
 - **Gate:** none yet (a LEAD: no design change without a new mechanism measured on ABGate.js). Reopens as a `C<n>`
   entry when the probe runs on this package.
 - *Addendum 2026-12-26 (REPORTED, untimed; C11):* the local half of this lead's probe ran on ABGate.js 699cac7f. Maglev
-code of one family of `run` copies (pair S, P1 probe gate) read 2248 B in 4 of 8 processes and 2240 B in 4, all copies
-together; TurboFan code was identical in 8 of 8; the example and P2 gates read identical Maglev sizes in 8 of 8. A
-process-level size change cannot by itself move AA/A within a run. The hosted half (a Maglev compile inside rounds
-1..K of a drifting leg) is not measured: I6 -> see C11; the hosted half stays a LEAD.
+  code of one family of `run` copies (pair S, P1 probe gate) read 2248 B in 4 of 8 processes and 2240 B in 4, all copies
+  together; TurboFan code was identical in 8 of 8; the example and P2 gates read identical Maglev sizes in 8 of 8. A
+  process-level size change cannot by itself move AA/A within a run. The hosted half (a Maglev compile inside rounds
+  1..K of a drifting leg) is not measured: I6 -> see C11; the hosted half stays a LEAD.
 - **Placement (F1; .handoff/research/learning-resources/RESEARCH.md F1; Q-LR-PLACE (a) "Extend P-3", ruled 2026-12-12):** code placement is a second untimed, per-process variable: the TurboFan code objects had the same
   offsets within a 16 KB page in 15 of 20 processes, and SLOW's code size differed in 3 of 20; NOT shown that placement moves any
   ab-gate ratio (20 processes, --oracle-only --log-code, node v26.8.2, host PRELIMINARY; not reviewed).
@@ -171,18 +171,24 @@ process-level size change cannot by itself move AA/A within a run. The hosted ha
   the scope still differs in the nonce comment, each side's own setup / run / one (there, run and one call a different
   function, and f64:hint-local's B has its own setup) and any selftest injection, so the lead is narrower there, not
   ruled out. Whether such a context change moves TIME (not only code size) is not shown anywhere.
-- **Control that would expose it (not built):** an A' copy = A's kernel compiled inside B's surrounding text (or B's
-  kernel inside A's text), timed against A: A'/A outside the A/A band would say "context, not kernel". Kill rule: on a
-  lane whose A and B sources differ only outside the kernel, A'/A inside the A/A band on a quiet host -> no effect.
+- **Control that would expose it (not built into the tool; run once as probe P2b, see the Addendum):** an A' copy = A's
+  kernel compiled inside B's surrounding text (or B's kernel inside A's text), timed against A: A'/A outside the A/A
+  band would say "context, not kernel". Kill rule: on a lane whose A and B sources differ only outside the kernel, A'/A
+  inside the A/A band on a quiet host -> no effect.
 - **Evidence:** LiteUtils/LEDGER.md #159 point (2); ABGate.js compileColumn / columnSource as cited above.
 - **Law:** none new (law 4: a control whose expected outcome is also the broken path's proves nothing -- AA cannot
   see a context difference it never compiles).
 - **Gate:** none yet (a LEAD and a scope note; no design change without a new mechanism measured on ABGate.js).
-  Reopens as a `C<n>` entry when an A' control runs on this package.
-- *Addendum 2026-12-26 (REPORTED, untimed):* probe P2a (--oracle-only --log-code, ABGate.js 699cac7f) compared a
-byte-identical kernel in two module texts (ctxA / ctxB): the kMix copies compiled to equal code sizes. The timed half,
-P2b (whether the surrounding text moves TIME), is PENDING on the quiet lock; no result is claimed. I7 stays a LEAD.
-Evidence: .handoff/research/literature-2026-12-26/probes/P2/, .handoff/research/literature-2026-12-26/probes/RESULTS.md.
+  Reopens as a `C<n>` entry when an A' control runs on this package on a quiet host, or shows an effect (amended
+  2026-12-26 burst 45, maintainer in chat: P2b ran the control on a PRELIMINARY host and showed none).
+- *Addendum 2026-12-26 (REPORTED; P2a untimed, P2b timed PRELIMINARY):* probe P2a (--oracle-only --log-code, ABGate.js
+  699cac7f) compared a byte-identical kernel in two module texts (ctxA / ctxB): the kMix copies compiled to equal code
+  sizes. The timed half, P2b (frozen ABGate.js 699cac7f, 3 x --run ALL, 2026-12-26, node v26.8.2, M4 Pro, PRELIMINARY:
+  load1 4.4-4.5, baseline 1.34), read ctx:k B/A 1.001 / 0.986 / 0.990, WITHIN in 3 of 3 with A/A valid (1.011-1.022),
+  and the null lane ctx:same WITHIN in 3 of 3: no time effect from surrounding text SEEN on this kernel. The kill rule
+  above asks for a quiet host, so it is not met: I7 stays a LEAD and a code-size scope note. Evidence:
+  .handoff/research/literature-2026-12-26/probes/P2/, .handoff/research/literature-2026-12-26/probes/RESULTS.md,
+  .handoff/research/literature-2026-12-26/PROBES-RUN-2026-12-26.md (P2b).
 - **Placement (F1; .handoff/research/learning-resources/RESEARCH.md F1; Q-LR-PLACE (a) "Extend P-3", ruled 2026-12-12):** C = 3 compilations in one process do not sample code placement, and a re-run mostly repeats the
   same placement (untimed, 20 processes, node v26.8.2, host PRELIMINARY; not reviewed); no timing effect is shown.
 
@@ -767,15 +773,15 @@ LitePerfGate path (`LitePerfGate/.handoff/research/timing-ab/<same relative path
 - **Gate:** none yet.
 - **Reopens with:** (it is open) a row feeding a cross-realm DataView to HEAD's copyData; closes when it prints STOP HARNESS.
 
-### B25. The warm-skew selftest marker matched clean discarded round-0 lines (a false positive, not lead L-12); fixed with WS_MIN = 1.50 and the branch-E row rule *(FOUND 2026-11-30 burst 25 as the A56 capture refusal; diagnosed burst 30 (plan-FX7-v1 G1 TASK 0d); settled by T-F burst 31 2026-12-01, outcome E; RULED Q-FX7-WSMARK (a), SPEC C-91 (1) / C-79 branch E / A65; status: FIXED in ABGate.js 7b741a68 (FX-7 G1 B1 + B2 APPROVED); committed 962c682; REOPENED 2026-12-02 burst 42 (SPEC C-96 / A83, Q-B25-REOPEN (a); fix unit FX-WS))*
+### B25. The warm-skew selftest marker matched clean discarded round-0 lines (a false positive, not lead L-12); fixed with WS_MIN = 1.50 and the branch-E row rule *(FOUND 2026-11-30 burst 25 as the A56 capture refusal; diagnosed burst 30 (plan-FX7-v1 G1 TASK 0d); settled by T-F burst 31 2026-12-01, outcome E; RULED Q-FX7-WSMARK (a), SPEC C-91 (1) / C-79 branch E / A65; status: FIXED in ABGate.js 7b741a68 (FX-7 G1 B1 + B2 APPROVED); committed 962c682; REOPENED 2026-12-02 burst 42 (SPEC C-96 / A83, Q-B25-REOPEN (a)); FIXED by FX-WS B1 (ABGate.js 46a8dcda, review r1 APPROVED, burst 44; SPEC A89))*
 - **What happened:** the warm-skew row's marker matched a WARM line whose AA/A was above 1.05 (AA_HI) (the regex left out 0.x, 1.0[0-4] and 1.0500). Children without the warm-skew injection print a discarded round 0 above 1.05 on some runs (discarded round-0 lines: clean null 1.0588, .handoff/evidence/fx5/b2-capture-r2.log:66, 2026-11-30T07:01Z, host QUIET load1 1.44, node v26.8.2, build 624cae14; clean null 1.0550 and slow-dead 1.0733, .handoff/evidence/fx5a-retry/timed/capture.log:66 / :21, 2026-11-30T09:12Z, host QUIET load1 1.69, node v26.8.2, build 9f4a02ca; one run each), so the marker matched them and the row refused a good capture (the A56 capture read FAIL); the b25 and b26 records called that shape lead L-12 (corrected in D8). L-12 itself is the warm-skew child's COUNTED AA drifting after round 0. T-F (12 runs, strict hold) settled it as outcome E: the warm-skew first row was ok in 9 of 9 (3 legs x 3), every counted RAW AA <= 1.05 (max upper bound 1.0456), the twin ok 3 of 3. The fix: a cold, unexported const WS_MIN = 1 + 2 x (SLOW_MED - 1) = 1.50 (AA's round-0 arm spins 2 x spin, SLOW 1 x spin); the marker tail is now `(?!0\.|1\.[0-4])` (AA/A >= 1.5000); warmSkewWhy reads the row: round 0 AA/A >= WS_MIN, RAW AA holds exactly K = 3 values, every counted RAW AA <= AA_HI, NaN fails closed. Mutants 390 -> 393 (fx7-g1 MW1-MW3).
 - **Root cause:** the floor was set by resemblance to "a little above the A/A band" instead of from the injection's own arithmetic (2 x spin vs 1 x spin), so it sat inside the range a clean discarded warm round can reach; no census of un-injected round-0 values existed.
 - **Evidence:** TF-VERDICT E: .handoff/evidence/fx7-L12/tf/VERDICT.txt, CLASSIFY.txt, logs/SUMMARY.txt (12 runs under quiet-lock run --strict, host QUIET load1 1.98 at start (baseline 1.34), per-run load1 1.29-1.76, node v26.8.2, 2026-12-01T00:23:56Z..00:27:10Z). REPORTED WARM round-0 census from those runs (gates nothing): un-injected children max 1.0615 (r1 toy clean), min 0.9073; injected warm-skew min 2.8337 (combo + combo-ns legs) / 4.7738 (toy); aa-drift 1.97-3.29. Derived-max method (ok rows print no RAW line): counted AA derived as 2 x q3 - med (type-7 quantile, K = 3), margin +-0.0016. Strict re-capture on 7b741a68: .handoff/evidence/b32/capture.log (2026-12-01T01:15Z, host QUIET load1 2.12 at start, node v26.8.2, 1 run, TIMED all ok): warm-skew child counted AA 1.0049, 1.0030, 0.9999, round 0 AA/A 4.8058; npm test 1489 / 1489. STALE CAPTURE: the previous lines.json capture, on build 624cae14 (a build T-F never ran), had a warm-skew child with counted RAW AA 1.0336, 1.0488, 1.0690; 1.0690 > AA_HI, so the branch-E rule reads that capture FAIL. It is kept at .handoff/evidence/b32/lines.json.pre-capture; the re-capture on 7b741a68 replaced it. Not a T-F result: T-F ran 838cb01e and 74c91a33.
 - **combo finding:** every combo@74c91a33 T-F run would read no `SELFTEST ran` line: FX-5A's P-9 (ABGate.js reachProbe, C-77) refuses combo lane `second` with STOP ANCHOR before any row runs (.handoff/evidence/fx7-L12/tf/PROV.txt:22-24, .handoff/evidence/fx7-L12/tf/preflight-74c91a33.log) -- combo plants exactly the copy-paste slip P-9 was built to catch. That is why the derived combo-ns gate (combo without the slipped lane) exists and ran on both builds.
 - **B15 amendment:** B15 (the first timed dogfood warm-skew row, C-62) set the injection (AA spins while __labWarm[0] is set) but not its round-0 floor; WS_MIN is that floor, derived from the spin ratio, and the marker is anchored to it.
 - **Law:** none new (law 1: controls and a range; a marker is anchored to its own mechanism).
-- **Gate:** test/fx7.g1.test.mjs (source text + lines.json / surface.mjs row 4) with mutants MW1-MW3 (fx7-g1); the timed row is re-proved by test/selftest.timed.mjs under quiet-lock run --strict.
-- **Reopens with:** an un-injected round 0 >= 1.50, an injected round 0 below it, or a counted AA of a real warm-skew child above AA_HI on a build the gate ships.
+- **Gate:** test/fx7.g1.test.mjs (source text; the frozen 699cac7f warmSkewWhy as the old-code control; boundary rows 1.4999 / 1.5000 / NaN; surface.mjs row 4) with mutants MW1-MW3 (fx7-g1) and WS1-WS8 (fx-ws, registered by FX-WS B2); all 11 killed, fx7.g1 control 4 / 4 (.handoff/evidence/fxws/b2/mutants.log, 2026-12-26T05:16Z; the run's one fail is the selftest.untimed control, stale until the re-capture; review .handoff/evidence/b44/fxws-b2/REVIEW-b2-r1.md); the timed row is checked by test/selftest.timed.mjs under quiet-lock run --strict (on 46a8dcda: ok in the strict FX-WS-DIAG run and the strict FX-5C-A re-capture, 2026-12-26, DIAG result below).
+- **Reopens with:** K1 / K2 / K3 on a shipped build (K1: a counted AA of an un-injected child >= 1.50; K2: a warm-skew round-0 AA/A < 1.50, or an aa-drift counted AA < 1.50; K3: a warm-skew child counted AA >= 1.50); an un-injected discarded round 0 AA/A >= 1.50 (the marker would match it; kept from the first close); an un-injected counted AA >= 1.50 in a --strict QUIET run; ANY timed selftest on a hosted runner (WS_MIN is a QUIET-local bound; WSPAIR is required before a hosted timed selftest).
 - **Reopened:** 2026-12-02 burst 42. The FX-5C-A B2 strict capture on 699cac7f (quiet-lock run --strict, host QUIET
   load1 1.48 at start, 2.11 at end, node v26.8.2, 2026-12-02T00:03Z, 1 run) refused on exactly one row: the --selftest
   warm-skew row read counted RAW AA 0.9659, 1.0594, 1.0057 (1.0594 > AA_HI 1.05, warmSkewWhy clause (c)); its round-0
@@ -787,7 +793,51 @@ LitePerfGate path (`LitePerfGate/.handoff/research/timing-ab/<same relative path
   tool-deopt 1/21 (max 1.0724); warm-skew child 1/21 (max 1.0690). Direct child runs (no header) are outside it, e.g.
   B15-probe-prime-K3.log warm-skew counted AA 1.0756. So clause (c)'s per-round <= AA_HI form fires on noise, not only
   on a leaked warm round (injected round 0 reads AA/A >= 2.83 in the T-F runs above, >= 4.6594 in those 7 runs).
-  Evidence: .handoff/evidence/fx5c/b2/STOP.txt, capture-r1-REFUSED.log. Status: OPEN until FX-WS.
+  Evidence: .handoff/evidence/fx5c/b2/STOP.txt, capture-r1-REFUSED.log. Status: closed by FX-WS B1 (below).
+- **Re-closed:** 2026-12-26 burst 44, FX-WS B1 (ABGate.js 699cac7f -> 46a8dcda, review r1 APPROVED,
+  .handoff/evidence/b44/fxws-b1/REVIEW-b1-r1.md). warmSkewWhy clause (c): every counted RAW AA <= AA_HI ->
+  every counted RAW AA < WS_MIN 1.50 (a leaked warm round; NaN fails closed). The A/A band applies to the median
+  (VOID AA-DRIFT required absent, C-62 (2)); AA_HI stays exported and unchanged.
+- **Census (REPORTED, gates nothing):** FX-WS TASK 0f, frozen 699cac7f, 5 runs of test/selftest.timed.mjs under
+  quiet-lock run --strict, host QUIET (load1 1.65 before / 1.40 after, baseline 1.34), node v26.8.2, busy node none,
+  2026-12-02T04:58:16Z..05:11:03Z. No K hit. The old clause (c) refused twice in the 5 runs: r1 SELFTEST 1.0542
+  (outside the n 15 below) and r4 childGate 1.0605. Counted AA: un-injected (clean null, clean double, boxed, slow-dead,
+  ab-drift) n 75, min 0.9101, max 1.0360, above 1.05: 0; warm-skew child n 15, min 0.9844, max 1.0605, above 1.05: 1;
+  tool-deopt (injected, VOID NOT-TF) n 15, min 0.9282, max 1.0371, above 1.05: 0; aa-drift (injected) n 15, min 2.8779,
+  max 3.4148. Warm-skew round-0 AA/A n 5: min 4.6852, max 5.3296 (earlier minima: 4.6594 over 7 captures, 2.8337 over
+  the T-F legs). Evidence: .handoff/evidence/fxws/t0/census-classify.txt, CENSUS-VERDICT.txt, census.prov.txt.
+- **Archive sweep (REPORTED, untimed, swept 2026-12-02T00:19Z, mixed builds and hosts):** 7 distinct runs, 21 counted
+  values per child. Max and count above 1.05 per child: slow-dead 1.0520, 1; tool-deopt (injected) 1.0724, 1; warm-skew
+  1.0690, 1; boxed 1.0424, 0; ab-drift 1.0240, 0. Clean children (14 lines, 7 runs, n 42): max 1.0330, 0. aa-drift
+  (injected): max 3.3461, 21 of 21 values >= 1.50. Evidence: .handoff/evidence/fxws/t0/SUMMARY.txt (SECONDARY table),
+  archive.json. Outside those runs, a direct warm-skew child (scratch build 32a8ebac, 2026-11-26T02:10Z, node v26.8.2,
+  PRELIMINARY: load1 15.28, another node at 16.2% CPU, 1 run, K=3) read counted AA 1.0756, 1.0166, 1.0638
+  (.handoff/evidence/B15-probe-prime-K3.log:306, :28).
+- **Two census leads, taken to FX-WS-DIAG (SPEC C-96 (4); DIAG result below):** r4 (ii), the must-fail envWith(null)
+  copy read
+  "SELFTEST 9 FAIL" (want 10: one injection row passed with injections off; 9 of 10); r5 (i), warm-skew had
+  "VOID AA-DRIFT" present (the B1 review reads it as a median LOW, below 0.95, not a leak). Neither bears on clause (c).
+- **DIAG result (REPORTED; 1 strict run, 2026-12-26T21:43Z, host QUIET: load1 1.31, baseline 1.34, no busy node; ab-gate
+  46a8dcda, selftest.timed 290b08fb, Apple M4 Pro, node v26.8.2, K=3; .handoff/evidence/b46/diag/run1b.log):** neither
+  lead reproduced: (ii) read "SELFTEST 10 FAIL" (10 of 10 rows FAILED with injections off); warm-skew (i) AA 1.006
+  in-band, VOID AA-DRIFT absent. Per Q-WS-DIAG-GREEN (a) both stay REPORTED-unexplained. New in that run: the
+  un-injected bent-oracle null child in (ii) printed a natural "VOID AA-DRIFT lane=null: AA-DRIFT 1.066". The aa-drift
+  row's marker accepts any AA-DRIFT value (its injected child's median reads 2.883-3.157, census r1-r5 and this run), so
+  a natural drift on the un-injected aa-drift child would read 9 of 10: a hypothesis for r4, not confirmed. Ruled a lead
+  (maintainer, 2026-12-26); a marker floor is a later unit. The strict FX-5C-A re-capture then ran green
+  (2026-12-26T21:46Z, host QUIET load1 2.08, baseline 1.34; lines.json tool 46a8dcda / surface 8e7ca17b;
+  .handoff/evidence/b46/diag/capture1.log).
+- **Hosted lead and H-a (REPORTED; .handoff/research/measure-refs/FXWS-NOTE.md item 2):** the hosted log
+  r4-macos-rung-all.log (ab-gate 7e0f9262, cpu Apple M1 (Virtual), node v26.8.2, K=11, PROV start 2026-11-12T00:27Z load
+  9.10 15.58 13.85, 1 log) has 5 un-injected counted AA >= 1.50: walk:256:1 r6 / r7 (1.6139, 1.6502), walk:4096:1 r9
+  (1.5793), walk:65536:4 r7 (1.9968), fw:16 r8 (1.5148). In 3 of the 4 lanes AA moved far more than SLOW / A and B / A
+  in that round (those within ~7% of their lane medians, except walk:256:1 r7 SLOW / A 11.5831 vs 9.055). Hypothesis H-a
+  (not confirmed): a ~10-15 ms host stall / slow-core episode over two ADJACENT AA copies on a contended VM. Layout bias
+  (LEDGER I7) is a per-run constant: it moves the median (AA-DRIFT), never one round to 2x.
+- **Ruled, not built (SPEC C-98):** Q-MR-WSPAIR (a): P-2, "every counted AA_x < SLOW_x of the same round" (NaN fails
+  closed, one boundary row per comparator), is the post-1.0 candidate replacement for the per-round clause, required
+  before any hosted timed selftest; 1.0 ships WS_MIN. Q-MR-ADJ (a): the untimed probe P-1 tests H-a in the 1.1 research
+  burst; until then H-a is a hypothesis.
 
 ### B26. armNatives rebuilt its probes from identical source on every call; node 24 (V8 13.6) shares feedback between same-source closures, so by about the 5th arm in one process pMg carried TurboFan: a false STOP CLASSIFIER *(FOUND 2026-12-01 burst 34, FX-TF B2 review (node 24 workfloor R1); FIXED burst 35 (FX-TF B1b, ABGate.js dd97de33; review APPROVED (its C3 re-check of dd97de33 read IDENTICAL in burst 35, LEDGER C6) .handoff/evidence/fxtf/REVIEW-b1b-r1.md + REVIEW-b2b-r1.md))*
 - **What happened:** with Maglev on, armNatives forces a Maglev probe (pMg) and STOPs CLASSIFIER `Maglev probe carries TF_BIT` if it reads TurboFan. In one process, re-arming repeatedly on node 24 read 49 on arms 1-3, 305 (no TF_BIT) on arm 4, 81 from arm 5 (test/workfloor.test.mjs R1 on node 24 read `STOP CLASSIFIER: Maglev probe carries TF_BIT (status 81)` in .handoff/evidence/fxtf/b2/node24-workfloor.log). Probe in .handoff/evidence/fxtf/b2/mgprobe.log: node v24.22.3 same-source status 49,49,49,305,81,81,81,81,81,81,81,81; with ' // fact ' + i appended (unique source) 49 x12; node v26.8.2 25 x12 either way (same-source feedback is not shared on V8 14.6).
