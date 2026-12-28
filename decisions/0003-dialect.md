@@ -38,3 +38,18 @@ gated words and shape as declared data (C-9). Nothing in this package edits Lite
 
 - A tool-wide lenient mode: it would turn every malformed line into a possible PASS (C-14).
 - A dialect flag in the gate file or on the CLI: a gate must not choose how strictly it is judged.
+
+## Amendment (FX-6J, C-94; 2026-12-28)
+
+Tool dialect only unless said otherwise. The legacy dialect reads its logs as before, except that `judgeSpec`
+refuses the lane id `ALL` and `verdictOf` throws on a hole or a non-string element (both dialects).
+
+- C-34 (RAW) and C-40 (WARM), beside the lane's VOID NAN item: a value may be exactly `NaN` when the RESULT VOID
+  tail names `NAN <COL>` for a column the value is computed from (B/A: A or B; AA, SLOW, AB: A or itself). `NaN`
+  with no such item, and any other non-finite token, stay run shape (Q-THR-NANRAW (a)).
+- C-51 as amended (Q-FX6J-NANAB (a)): RESULT `ab` may read `NaN[NaN..NaN]` beside NAN A or AB, `B/AB` beside NAN B
+  or AB, and wordAB must then read NONE. A finite RESULT triple over a licensed NaN RAW column is refused (C-74).
+- Stray heads (C-84 Q-FX4-STRAY): a `RESULT` / `RAW` / `WARM` line (one-space head) with no `lane=<id> ` after it is
+  run shape; no other check reads it.
+- LF: an element of `lines` holding a LF is run shape (the CLI splits a log at every LF, so API == CLI). A hole or a
+  non-string element is a `TypeError` in both dialects.

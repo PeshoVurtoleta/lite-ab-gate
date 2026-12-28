@@ -767,13 +767,15 @@ LitePerfGate path (`LitePerfGate/.handoff/research/timing-ab/<same relative path
 - **Gate:** fx5Runs, test/mutants.test.mjs:81 (the node scoping).
 - **Reopens with:** a new node-scoped row in a mutant killer file, or a CI leg whose npm test is red on the skip count.
 
-### B24. copyView calls v.slice() on a cross-realm DataView: TypeError crash with no STOP line *(FOUND 2026-11-30 burst 28, FX-5A A59 sweep orchestrator checks; pre-existing at HEAD 838cb01e; status: OPEN, masked by FX-5A (committed 962c682, ABGate.js 7b741a68); not ruled)*
+### B24. copyView calls v.slice() on a cross-realm DataView: TypeError crash with no STOP line *(FOUND 2026-11-30 burst 28, FX-5A A59 sweep orchestrator checks; pre-existing at HEAD 838cb01e; status: FIXED by FX-6J (C-94), ABGate.js 45625534, review r2 APPROVED, burst 49; in the tree, not yet committed; before that OPEN and masked by FX-5A)*
+- **Fix (2026-12-28, burst 49):** `copyView` STOPs HARNESS on a view with no `slice`, with the text `realmData` already
+  prints for the same value. The bullets below up to Law are the original record at the HEADs they name.
 - **What happened:** ABGate.js:501 (838cb01e, HEAD) copyView calls `v.slice()` on a DataView from another realm (`instanceof DataView` is false there, TA_TAG is undefined), which is a TypeError crash: exit non-zero (fail-closed by the exit code) but no STOP line, unlike the other refused data kinds, which print the same STOP HARNESS text. copyData (:505) runs in buildEntry (:548); on the FX-5A build (74c91a33) copyData (:512) runs after reachProbe (:647). On the FX-5A build (74c91a33) realmData's branch B33 (:610 `!REALM_VIEWS.has` -> STOP HARNESS) refuses it first, pre-clock, so the crash is masked there.
 - **Root cause:** copyView tests `instanceof DataView` / `slice`, which fails across realms; no row feeds a cross-realm DataView.
 - **Evidence:** .handoff/evidence/b28/SWEEP-A59.md ("Orchestrator checks"); ABGate.js 838cb01e :501, :505. No fixture reproduces it at HEAD yet (not run by this entry).
 - **Law:** none new (the fail-closed rule: a refusal is a STOP, not a crash).
-- **Gate:** none yet.
-- **Reopens with:** (it is open) a row feeding a cross-realm DataView to HEAD's copyData; closes when it prints STOP HARNESS.
+- **Gate:** test/producer.cold.test.mjs P6 (DETERMINISTIC), mutant F6J-31.
+- **Reopens with:** a lane-data value that `copyView` cannot copy and that crashes with no STOP line.
 
 ### B25. The warm-skew selftest marker matched clean discarded round-0 lines (a false positive, not lead L-12); fixed with WS_MIN = 1.50 and the branch-E row rule *(FOUND 2026-11-30 burst 25 as the A56 capture refusal; diagnosed burst 30 (plan-FX7-v1 G1 TASK 0d); settled by T-F burst 31 2026-12-01, outcome E; RULED Q-FX7-WSMARK (a), SPEC C-91 (1) / C-79 branch E / A65; status: FIXED in ABGate.js 7b741a68 (FX-7 G1 B1 + B2 APPROVED); committed 962c682; REOPENED 2026-12-02 burst 42 (SPEC C-96 / A83, Q-B25-REOPEN (a)); FIXED by FX-WS B1 (ABGate.js 46a8dcda, review r1 APPROVED, burst 44; SPEC A89))*
 - **What happened:** the warm-skew row's marker matched a WARM line whose AA/A was above 1.05 (AA_HI) (the regex left out 0.x, 1.0[0-4] and 1.0500). Children without the warm-skew injection print a discarded round 0 above 1.05 on some runs (discarded round-0 lines: clean null 1.0588, .handoff/evidence/fx5/b2-capture-r2.log:66, 2026-11-30T07:01Z, host QUIET load1 1.44, node v26.8.2, build 624cae14; clean null 1.0550 and slow-dead 1.0733, .handoff/evidence/fx5a-retry/timed/capture.log:66 / :21, 2026-11-30T09:12Z, host QUIET load1 1.69, node v26.8.2, build 9f4a02ca; one run each), so the marker matched them and the row refused a good capture (the A56 capture read FAIL); the b25 and b26 records called that shape lead L-12 (corrected in D8). L-12 itself is the warm-skew child's COUNTED AA drifting after round 0. T-F (12 runs, strict hold) settled it as outcome E: the warm-skew first row was ok in 9 of 9 (3 legs x 3), every counted RAW AA <= 1.05 (max upper bound 1.0456), the twin ok 3 of 3. The fix: a cold, unexported const WS_MIN = 1 + 2 x (SLOW_MED - 1) = 1.50 (AA's round-0 arm spins 2 x spin, SLOW 1 x spin); the marker tail is now `(?!0\.|1\.[0-4])` (AA/A >= 1.5000); warmSkewWhy reads the row: round 0 AA/A >= WS_MIN, RAW AA holds exactly K = 3 values, every counted RAW AA <= AA_HI, NaN fails closed. Mutants 390 -> 393 (fx7-g1 MW1-MW3).
@@ -928,6 +930,21 @@ LitePerfGate path (`LitePerfGate/.handoff/research/timing-ab/<same relative path
 - **Gate:** test/process.fx6.test.mjs A6 / A7; mutants group `fx6-process`.
 - **Reopens with:** a new V8 spelling of a required family that node accepts; NODE_OPTIONS and other tier flags are not
   covered (post-1.0 probe, C-78).
+
+### B33. A refusal built its own text with JSON.stringify / String, so the refused value could crash the refusal *(FOUND 2026-12-01, test-hardening review (finding N-1, .handoff/research/test-hardening/REVIEW-tests.md); SPEC C-94 (2); status: FIXED by FX-6J, ABGate.js 45625534, review r2 APPROVED, burst 49; in the tree, not yet committed)*
+- **What happened:** a cyclic or BigInt shape entry threw a raw TypeError ("Converting circular structure to JSON") from
+  `checkSpec` instead of STOP HARNESS; the same pattern sat in `judgeSpec`, `judgeBelt` and `floorCheck`, and for Symbol
+  and null-prototype values (plan-FX6J RISK 2).
+- **Root cause:** the message of a refusal was built by a call that itself throws on the values being refused.
+- **Fix:** `show()` (JSON) and `txt()` (String) never throw; a value whose printing throws reads `<unprintable <typeof>>`
+  (a bare Symbol prints `undefined` through show and `Symbol()` through txt).
+- **Evidence:** .handoff/evidence/b49/b1/REPORT.md, b2/REPORT.md; review/REVIEW-r1.md, REVIEW-r2.md.
+- **Law:** none new (a refusal is a STOP or a judge refusal, not a crash).
+- **Gate:** test/producer.cold.test.mjs, test/judge.input.test.mjs (DETERMINISTIC); mutants group `fx6j`.
+- **Not covered (raw throw):** a Symbol frozen `sha256` (RegExp.test throws); a Proxy spec whose `has` trap throws while a
+  judge key is not its own key; a revoked Proxy as the `laneIds`, `shape` or `gated` value; a `gated` Proxy whose
+  `ownKeys` trap throws.
+- **Reopens with:** a refusal site that prints a value outside show() / txt(), or one of the uncovered inputs ruled in scope.
 
 ## C. Measurements (this package's own runs on ABGate.js)
 
@@ -1330,3 +1347,17 @@ reader of these keys exists, so no defect was fixed).
 - **Law:** law 4.
 - **Gate:** test/process.fx6.test.mjs (cleanEnv; the A11 sliced child() rows assert ETIMEDOUT).
 - **Reopens with:** a new spawned-child row without a proof that the child ran.
+
+### D19. All registered mutants were killed while a new rule's branches had no killing row *(FOUND 2026-12-28 burst 49, FX-6J review r1 (REJECTED, 3 LITERAL, tests and comments); FIXED, review r2 APPROVED; in the tree, not yet committed; process)*
+- **What happened:** the 34 `fx6j` mutants were all killed, yet hand mutants of the NaN licence legs and of the 2-slot
+  shape check survived the shipped tests: 13 licence and 6 shape mutants, fail-open or fail-stricter. The same class
+  had appeared first in B3: F6J-32 (NaN `ab` with no VOID NAN item) survived 540 / 541.
+- **Root cause:** the registry holds the mutants someone thought to write; its kill count says nothing about a branch
+  with no mutant.
+- **Rule:** hand-mutate every branch of a new rule (each leg of a condition separately) and require a killing row, not
+  only a full kill of the registered set.
+- **Fix:** rows J8g and J2b (and J8e / J8f for F6J-32) in test/judge.input.test.mjs.
+- **Evidence:** .handoff/evidence/b49/review/REVIEW-r1.md and REVIEW-r2.md; b3/REPORT.md.
+- **Law:** law 4.
+- **Gate:** test/judge.input.test.mjs (J8e, J8f, J8g, J2b).
+- **Reopens with:** a new rule whose review finds a surviving branch mutant.

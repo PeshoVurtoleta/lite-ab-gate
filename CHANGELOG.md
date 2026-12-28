@@ -43,6 +43,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - FX-5B (SPEC C-86, ABGate.js 699cac7f): VOID kind `WINDOW-BYTES tool-bytes=<n> != 0`, printed right after the GC-WINDOW check when a lane's window allocated tool bytes (NaN counts, -0 reads as 0); the tool VOID kinds are now 9 (`TOOL_VOID_KINDS`), and a `workFloor` reason may not start with it.
 - FX-5B: REPORTED line `RETAINED lane=<id> bytes=<-?int|NaN>`, the lane's last line: whole-heap growth from runLane entry to its end, after a full gc(), including the lane's still-live data; not a post-lane retention or leak measure. No verdict reads it. Example (REPORTED, one run, node v26.8.2, QUIET, 2026-12-01): `toy:clean` 636168 B (LEDGER C9 has all 5 lanes x 3 runs).
 - FX-6 (C-76, C-78, C-81, C-100; SPEC A41, A93): `test/process.fx6.test.mjs` (60 rows, DETERMINISTIC) with fixtures `test/fixtures/fx6/` (`tla`, `exit`, `hijack`, `hc`, `sink`); `ABGate.d.ts` types `harnessControls` as `=> undefined`, with `test/types.exports.test.mjs` / `test/types/consumer.ts` rows; `test/docs.template.test.mjs` rows for the sha-pinned `uses:` lines, the VERDICT PASS line rule and the ci.yml lines (110 docs.template mutants, 155 tests in the file); `test/mutants.json` 475 -> 501 mutants (group `fx6-process`, 26, F6-1..F6-26, killer `test/process.fx6.test.mjs`); `test/docs.test.mjs` MANIFEST 35 -> 36. `npm test` on the FX-6 code commit f76f014 (ABGate.js cea52e74, before the mutant group and its two rows): 1787 tests, 1786 pass, 0 fail, 1 skip (untimed, node v26.8.2, 1 run, 2026-12-27T09:18:44Z, .handoff/evidence/b47/gate/summary.txt; node version from .handoff/evidence/b47/gate/npmtest.log, the A9 (b) skip line).
+- FX-6J tests: `test/judge.input.test.mjs` (21 rows), `test/producer.cold.test.mjs` (19 rows), 38 test files in the MANIFEST; mutants 535 (group `fx6j` 34), `test/mutants.test.mjs` 541 tests (541 / 541 on ABGate.js 965fb798; 45625534 differs from it in comment lines only).
 
 ### Changed
 
@@ -84,6 +85,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - FX-6, STOP FLAGS on a conflicting flag (C-78, M19): an execArgv entry of a required flag family (`-` or `--`, `_` read as `-`, optional `=value`, `no-` / `no` on the four boolean families) that is not one of the six literals is `STOP FLAGS: conflicting <entry> (...)`; the `HEADER columns` line ends `; flags <process.execArgv>` (an entry that is not printable non-space ASCII is JSON-quoted).
 - FX-6, CLI STOPs (C-100, M20), stricter: a repeated flag is `STOP CLI: duplicate flag <flag>`; `--K` takes decimal digits only (`0xb`, `011`, `1e1` are refused); `AB_GATE_INJECT` set to any value, the empty string included, with `--verdict-file` is STOP CLI before the gate file loads (the selftest empty-gated child now runs `--oracle-only`); the selftest `child()` and torture's child use `killSignal` SIGKILL, and spec.test M31 kills the process group.
 - FX-6, workflows (C-81, C-76): `actions/checkout` and `actions/setup-node` are pinned by full commit sha (tag in a comment) in `templates/ab.yml`, `.github/workflows/ab.yml` and `ci.yml`, and `actions/upload-artifact` in the two ab.yml files only; the gate step of both ab.yml files fails (exit 1) when the tool exits 0 without exactly one `VERDICT PASS` line in `logs/gate.log`; ci.yml installs with `npm ci --ignore-scripts` and runs torture on node >= 26 through `fromJSON(steps.node.outputs.major) >= 26`.
+- FX-6J, input and grammar rules, cold code only (C-94, C-51 as amended). Stricter:
+  - the lane id `ALL` is reserved: `spec: lane id ALL is reserved (--run ALL selects every lane)` (defineGate / gate file) and `judgeSpec: lane id "ALL" is reserved (...)` (both dialects).
+  - `verdictOf` throws `TypeError` `verdictOf: lines must be an array of strings` for a hole or a non-string element (both dialects).
+  - tool dialect, run shape (code 2): an element holding a LF, and a `RESULT` / `RAW` / `WARM` line with no `lane=<id> ` after its head.
+  - an own `__proto__` key in `make().data` is STOP HARNESS; a `workFloor` reason whose text after `<KIND> ` is empty or starts with a space is STOP HARNESS.
+- FX-6J, `judgeSpec` and `verdictOf` read each judge key, gated word and shape slot exactly once; in `verdictOf` a getter that throws reads code 2 (`judgeSpec refused it: <msg>`).
+- FX-6J, less strict, tool dialect only (C-94 (7)): a RAW or WARM `NaN`, and RESULT `ab` / `B/AB` `NaN[NaN..NaN]`, are legal beside the lane's `VOID NAN` item of a column they are computed from, so a reported lane's NaN no longer voids the whole run; a gated lane still reads not clean.
+- FX-6J, a `B/A` that prints 0.000 is still NO VERDICT and now names the reason: below the printed precision (under 0.0005, B more than 2000x faster than A).
 
 ### Fixed
 
@@ -112,3 +121,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   line to fd 3, and `test/producer.fx5.test.mjs` reads it there. It also raises spawnSync's maxBuffer to 256 MiB and
   fails on any spawn error (ENOBUFS is named). On CI no stdout line started with the JSON; the cause did not reproduce
   on LinuxRepro (arm64 and x64 under Rosetta), so it is not proven.
+- FX-6J, refusal texts that echo a value (`checkSpec`, `checkCol`, `judgeSpec`, `judgeBelt`, `floorCheck`) no longer crash with a raw `TypeError` when the value cannot be printed (cyclic, BigInt, Symbol, null-prototype); the refusal keeps its own reason. Not covered: a Symbol `sha256` still throws raw.
+- FX-6J, a `make().data` view with no `slice` (a DataView from another realm, LEDGER B24) is STOP HARNESS in `copyView` instead of a `TypeError`.
+- FX-6J, a `ps` failure message spanning lines prints as one `PROV` line (control characters, U+2028 and U+2029 become a space).
+- FX-6J, the `STOP FLAGS: needs <flag> (got ...)` text prints execArgv quoted like the `HEADER columns` line.
