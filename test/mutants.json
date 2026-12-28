@@ -1,5 +1,5 @@
 {
-  "note": "U7 / G-B B4 (plan-GB TASK 8, ASSERTION A3). Each mutant: an EXACT-ONCE replacement (find -> replace) in a temp copy of ABGate.js; files = the test files that must turn >= 1 test red (default: the 114 judge rows + their API tests + judge.extra). A3 note, recorded honestly: \"proto 74f1a3d4's judge reads PASS on the forged-AB row\" is FALSE -- that row (reps A:4,B:1,AB:1/4) is green on E1 because the reps regex is anchored; C11h unanchors it to show the row has teeth. FX-4A B2 (fx4a-judge, C-84 A44 / A45 / A46, plan-FX4A TASK 6): 41 mutants over windowShape, voidXchk, laneStateG's WINDOW tool-bytes label, SETTLE_RE / WINDOW_RE and the 4 new JUDGED_HEADS entries HEADER frozen / CONTROL / SETTLE / WINDOW; killer test/judge.fx4.test.mjs. NOT registered (equivalent or text-only, named by the FX-4A reviewers): ps.length === 1 -> true / >= 1 (the early filter); the settled yes/no ternary -> sm[3] !== 'no' (SETTLE_RE admits yes|no only); ctl.length !== ctlOk -> ctl.length > 1 in the CONTROL CONDITION (equivalent once ctlOk === 1); settle.get(id).length === 1 -> >= 1 (wantOne already refuses any count but 1: text-only); tr !== null && TR_RE.test(tr) -> tr !== null (an unparsed transform= only adds HEADER frozen reasons: stricter, never fail-open). FX-4B B2 (fx4-judge, C-74 / C-75 / C-84 A47, plan-FX4B TASK 7): 106 mutants from an anchor probe over every regex anchor, quantifier, class, alternation and literal of GATED_LINE_RE / GATED_ENTRY_RE / TOOL_SHA_RE, every STAT_RAW / STAT_ORDER / STAT_POS entry, every comparator in statsShape / the HEADER GATED and tool-sha checks / judgeBelt HASOWN, quantG / summ3G, RAW_TOL, RAW_EPS, the ownSha8 compare and the note append (the plan's 14 included; killer test/judge.fx4.test.mjs, the 2 HASOWN inh mutants test/judge.fx3.test.mjs). NOT registered (equivalent or text-only, each probed against judge.fx4 + judge.rows + judge.extra + judge.fx3 + teeth + parity.abgate and survived): rawOff <= -> < (differs only at an exact double tie with RAW_TOL + RAW_EPS, which RAW_EPS keeps off the 3- / 4-decimal grid); quantG i + 1 < n -> <= (p <= 0.75 and K >= 11 never reach the last index); statsShape length !== 1 -> < 1 on res (a lane with 2+ RESULT lines is already several RESULT lines), raws / warms length === 1 -> >= 1 (2 RAW / WARM lines are already C-12), the vs.length !== K and every-finite skips dropped (a wrong count / non-finite RAW is already C-12 / C-28 / C-34), RAW and WARM > 0 without the isFinite guard and the WARM head / WARM_COLS_RE guard dropped (non-finite or malformed values are already C-34 / C-40): text-only, an extra reason on a log already refused; med > 0 -> >= 0 and q3 > 0 -> >= 0 (implied by q1 > 0 with q1 <= med <= q3; out of order is already its own reason); body (.+) or \\S* (every entry must still match the anchored GATED_ENTRY_RE, so an empty, tab- or ;-holding entry is unparsed either way); sl.length === 1 -> >= 1 (2 HEADER spec lines are already refused); ownSha8 without the memo (same value, cost only); judgeBelt own() through the prototype chain (an inherited laneIds / shape / gated returns the HASOWN text before own() values are read). FX-5A B2 (fx5-producer, C-77 / C-70 / C-54 / C-80, A48 A49): 11 mutants over reachProbe (call sites in main and the selftest parent, the max(minWindow, NQ) window, the compare, the law-7 throw, the probe M17 check), the buildEntry M17 backstop, wordP at the 3 runLane sites and the HEADER rule tier-scope sentence; killers test/producer.fx5.test.mjs and test/teeth.test.mjs (D4k). X24 re-anchored on the new pre-clock buildLane line (same mutation). FX-5A retry B2 (C-85 A51 / A52 / A53, plan-FX5A-v2-delta TASK 11): X5-3..X5-6 re-pinned to the realm reachProbe / REALM_PROBE text (same mutations; X5-6 now drops the driver's M17 status N) and + 5 (X5-12 mainFirstLaneOnly, X5-13 selftestFirstLane, X5-14 catchBreak, X5-15 selftestTimedSkip, X5-16 probeSameRealm): 16 fx5-producer; killers test/producer.fx5.test.mjs (A1 two-lane / throwA-wrongB, A6 realm-map, A8 hostglobal). FX-5A retry B2' (C-85 A54, plan-FX5A-v2-delta DELTA-2 TASK 17): X5-3 / X5-4 / X5-5 / X5-14 re-pinned to the two-window reachProbe (X5-5 now spans window 1 and window 2: a throw passes window 1 and STOPs at window 2; X5-14 breaks on any window-1 non-match, a superset of the old 'T' / 'R' break) + 4 fx5-producer (X5-17 secondWindowSkipped, X5-18 wantsEqualAccepted, X5-19 reuseRealm, X5-20 secondWindowNQ); killer test/producer.fx5.test.mjs (A9-A13). FX-5A retry 3 (review r2 LITERAL, A57 burst 27): + 3 fx5-producer (X5-21 muEncoderOffset / X5-22 muRealmZeroView = review r2 BLOCKER 1 MU1 / MU2 on the realm data path, X5-23 probeMainRealmIntrinsicF = the review r2 nit X5-16v); killer test/producer.fx5.test.mjs (A1 realm data rd-wrong for X5-21 / X5-22; A6 realm-map + A8 hostglobal for X5-23). FX-5A retry 4 (review r3 LITERAL + A59 realm-data branch sweep, burst 28; branch ids .handoff/evidence/b28/SWEEP-A59.md): + 18 fx5-producer (X5-24 / X5-25 / X5-26 = review r3 MY1 encoder byteLength / MY4 realm scalar 0 / MY3 zeroed DataView; X5-27..X5-41 = realm op s / b dropped, encoder string / boolean arm off, Buffer tag Int8Array, DataView arm off, TA_TAG -> Uint8Array, realm rebuild U8, byte loop & 127, REALM_VIEWS refusal off, BigUint64Array dropped, REALM_PHASE t / c dropped, the T / R reached arms dropped); killer test/producer.fx5.test.mjs (A59 rx / ry / rt / rh wrong + ok, refused kinds rf, go-ec / go-et / go-t / go-r). NOT registered (each applied and run against producer.fx5, 77 / 77 green = survived): realmData without the Buffer.isBuffer arm (TA_TAG gives Uint8Array for a Buffer: equivalent); without the !ArrayBuffer.isView arm (TA_TAG returns undefined for every non-typed-array, so B33 still refuses it: equivalent); the encoder op letters n / s / b swapped (the realm treats the three alike: equivalent). Not fixture-fed (unreachable from lane data: the encoder emits only valid ops into a fresh createContext realm): B5 unknown op, B10 data-op catch, B17 / B18 non-ok status, B19 outer catch, B20 no probe realm via a data op, B24 unknown status (backstops, recorded only). Float16Array dropped from REALM_VIEWS is killed by A59 rh-wrong / rh-ok on Node >= 24 but not registered (B35 holds one mutant, X5-37; the rh rows are a named skip without a global Float16Array): 41 fx5-producer, 379 in all. FX-5A retry 5 (review r4 BLOCKER 1 + BLOCKER 2, SPEC C-85 A60, burst 28): + 11 fx5-producer (X5-42..X5-45 = the realm rebuild tag remaps Uint32 -> Int32 / Int32 -> Uint32 / BigUint64 -> BigInt64 / BigInt64 -> BigUint64, X5-46 = encoder number v | 0, X5-47..X5-49 = realm scalar v || 0 / v + 0 / boolean -> number, X5-50 = encoder key order reversed: the 9 r4 survivors; X5-51 = Uint8ClampedArray rebuilt as Uint8Array, the r4 nit, seen by tag; X5-52 = Float16Array dropped from REALM_VIEWS, the retry-4 NOT registered entry, now registered because the group runs on node 26 only); killer test/producer.fx5.test.mjs A60 rq-wrong (kernel kq.js: ONE identity oracle over the whole realm data boundary -- key order, typeof, the Float64 bytes of a number, char codes of a string, a boolean, a view's toString tag, length, byteLength and every byte -- over every accepted kind; X5-52 also A59 rh-wrong / rh-ok). Covered by construction, NOT registered one by one: every other G[tag] remap (any remap changes the toString tag rq folds) and every other scalar store or encoder arm that changes a value in rq's data (rq folds typeof and the exact value of each key; a change that leaves every value in its data unchanged is not seen). The fx5-producer group runs ONLY on the pin node 26 (A60 Q-FX5A-SKIP (a)): on any other major its mutants and its control file set are not run and the group reports one named NO VERDICT skip (mutants.test.mjs fx5Runs): 52 fx5-producer, 390 in all. FX-7 G1 B2 (SPEC C-91 (1) / C-79 branch E, plan-FX7 G1 TASK 5): + 3 fx7-g1 (MW1 = the warm-skew marker tail back to the pre-FX7 (?!0\\.|1\\.0[0-4]|1\\.0500 ), MW2 = warmSkewWhy's round-0 check back to !(w0 > AA_HI), MW3 = warmSkewWhy's counted RAW AA clause disabled; that clause read <= AA_HI then, < WS_MIN since C-96); killer test/fx7.g1.test.mjs (source text + lines.json / surface.mjs (row 4); a file of its own because the selftest.untimed file set's control inherited the C-38 lines.json reds until the strict re-capture, done in 962c682): 393 in all. FX-TF B2 (SPEC C-89 / C-92 (1) / C-90 (3), plan-FXTF-v1-delta1 TASK 7): + 12 fx-tf (TF-1..TF-12: tfBitFor >= 1 -> > 1, the a > 14 leg dropped, unparsable -> 32, the TF_BIT 0 STOP dropped, the initializer back to the literal 32, the Maglev-enabled check forced true, the non-boolean STOP dropped, the throwing read taken as false (throwFalse, review b1b3 r1), the armNatives identCheck dropped, its GHS / GCP half dropped, the runLane identCheck deleted); killer test/fxtf.test.mjs, every leg. + 3 fx-tf-maglev (TF-13..TF-15: the carries-TF STOP dropped, the reach STOP dropped, the enabled check forced false); killer test/fxtf.maglev.test.mjs. The fx-tf-maglev group runs where %IsMaglevEnabled() is true or unknown (test/fixtures/fxtf/v8fact.mjs, read once at load); where it is false (node 22, built without Maglev) its mutants and its file set are not run and the group reports one named NO VERDICT skip (C-92 (1); enfalse is equivalent there). NOT registered (named by FX-TF review b1b3 r1): shift2 (TF_BIT >> 1 -> TF_BIT >> 2 in the reach check: equivalent on every real V8 status word), typeofDrop (equivalent on every input tfBitFor can see), ordSwap (two STOP checks swapped: both CLASSIFIER, no behavioural difference); laneDead (the runLane identCheck kept as text but never reached) has no node:test killer: torture T-IDENT kills it behaviourally (swapped (lane <id> after B/op)). 408 in all. FX-TF B1b (C-92 (1), plan-FXTF-v1-delta2 TASK 6, LEDGER B26): + 1 fx-tf-maglev (mgNonce = the pMg probe nonce -> constant 0: the Maglev probe rebuilt from the same source on every arm); killer test/fxtf.maglev.test.mjs A10 (distinct 7 of 9). NOT registered: tfNonce / inNonce (the pTf / pIn nonces -> 0; the same class, and A10 distinctness kills them too): 409 in all. TH-1 (SPEC C-94 (1), ruling Q-THR-GREEN (a)): + 11 th-1 (TH-G1..G7 over defineGate / judgeSpec / runGate input handling, TH-V1 / V2 / R7 over verdictOf: RAW_TOL, the CR run-shape reason, the not-clean guard of `wrong`, TH-R5 runGate K), each killed on every node; killers test/adversarial.boundary.test.mjs and test/verdict.metamorphic.test.mjs: 420 in all. FX-5B B2b (C-86 / C-90 (1) (2), plan-FX5B-v2 DELTA-4 / DELTA-5, ABGate.js 699cac7f): + 40 fx5b (F5B-1..F5B-29 = the DELTA-5 TABLE + items 1-7, 9 over heapAllUsed, the allocWindow settle / window checks / MIN and the allocBop starts / null / n0 guard, the WINDOW-BYTES push and the two RETAINED read guards; F5B-30..F5B-38 = DELTA 5b / DELTA-4 items 4-5: WINDOW-BYTES dropped from TOOL_VOID_KINDS, min -> PEAK, `min < 0 ||` dropped, the shrink check dropped, the trailing-pair check dropped, the dd97de33 clamp restored, gp.stop() dropped from the window catch, HEAP_C not subtracted, the settle loop removed; F5B-39 abTypeZero = a non-number arrayBuffers read as 0; F5B-40 s1Call = runLane's B/op loop passes 0 instead of starts[1], REVIEW-B2b-r1 option (a), burst 40); killers test/producer.fx5b.stub.test.mjs (stubbed stats, model S) and test/producer.fx5b.test.mjs (the real-heap slice, A2 / A2b / A2c slices), each verified by a run; F5B-30 test/workfloor.test.mjs. Re-pinned (same mutations): OM7-allocbop-zero to `return best;` (killer T5), W3-noTierSettleKind to the 9-kind const. NOT registered: EQUIVALENT (run log .handoff/evidence/fx5b/b2b/equiv.log, LEDGER D5): the `< Infinity` leg of the heapAllUsed term check and the `r1 < 0` / `r2 < 0` window legs (a -1 / NaN / Infinity at T1 or T2 already fails the shrink or inv-cost test); the `< Infinity` leg also feeds the two RETAINED reads (:1060 / :1190), where the mutant prints bytes=-Infinity instead of NaN: REPORTED only, both fail RETAINED_RE, so still equivalent for every gate (REVIEW-B2b-r1 nit); s1 ignored is registered as F5B-21-st0 (inside allocBop); retFirst (RETAINED printed before the VOID loop) has no node:test killer: torture A3 kills it (RETAINED must be the lane's last line); s1Call is registered as F5B-40 (NOT equivalent: starts[1] = roundStart(L, 0) = 39313 & (NQ - 1) >= 1 on every lane, 39313 odd and NQ >= 2; killer test/producer.fx5b.test.mjs A2c B/op loop slice). 460 in all. FX-5C B1: an optional \"target\" key (mutants.test.mjs TARGETS, today test/fixtures/timed-real/surface.mjs) names the file mutated instead of ABGate.js (groups fx5c, fx-ws); + 7 fx5c: 467 in all. FX-WS B2 (SPEC C-96 amending C-79 branch E, plan-FXWS-v1 TASK 5): + 8 fx-ws (WS1..WS3 / WS7 / WS8 over warmSkewWhy clause (c), counted AA < WS_MIN: <=, back to <= AA_HI, NaN-open, first / last counted round skipped; WS4..WS6 over surface.mjs: childGate <=, NaN-open, the WS_MIN pin 1.05); killer test/fx7.g1.test.mjs; MW3 why re-pointed to the counted 2.8337 row (same mutation): 475 in all. FX-6 B4 (plan-FX6-v1 T7 + DELTA r1 D5; SPEC C-76, C-78, C-100): + 26 fx6-process (F6-1..F6-19 the plan's process rows: exit code, unsettled, restore, harnessControls, flagConflict, HEADER flags, argvText; F6-20..F6-23 the M20 CLI rows; F6-24 `& 255` dropped and F6-25 `!o.oracleOnly &&` dropped, from the B1 review; F6-26 the CRASH branch settled as PASS, from the B4 review, over fixtures/fx6/sink.gate.mjs); killer test/process.fx6.test.mjs (test/spec.test.mjs and test/torture.mjs are copied into the temp layout for its D5 rows, never run); runs on every node leg. NOT registered: `settled !== EXIT.PASS &&` dropped from the restore, EQUIVALENT (when settled is 0 it only writes 0 over an observed code that is already 0 mod 256; run log .handoff/evidence/b48/b4/equiv.log: no process.fx6 row turns red). NOT registered either, FAIL-CLOSED survivors, killer rows owed: the flagConflict regex `^` dropped, its `$` dropped (L247); the --K regex `[0-9]*` -> `[0-9]+` and `[0-9]*` -> `[1-9]*` (L1971). 501 in all.",
+  "note": "U7 / G-B B4 (plan-GB TASK 8, ASSERTION A3). Each mutant: an EXACT-ONCE replacement (find -> replace) in a temp copy of ABGate.js; files = the test files that must turn >= 1 test red (default: the 114 judge rows + their API tests + judge.extra). A3 note, recorded honestly: \"proto 74f1a3d4's judge reads PASS on the forged-AB row\" is FALSE -- that row (reps A:4,B:1,AB:1/4) is green on E1 because the reps regex is anchored; C11h unanchors it to show the row has teeth. FX-4A B2 (fx4a-judge, C-84 A44 / A45 / A46, plan-FX4A TASK 6): 41 mutants over windowShape, voidXchk, laneStateG's WINDOW tool-bytes label, SETTLE_RE / WINDOW_RE and the 4 new JUDGED_HEADS entries HEADER frozen / CONTROL / SETTLE / WINDOW; killer test/judge.fx4.test.mjs. NOT registered (equivalent or text-only, named by the FX-4A reviewers): ps.length === 1 -> true / >= 1 (the early filter); the settled yes/no ternary -> sm[3] !== 'no' (SETTLE_RE admits yes|no only); ctl.length !== ctlOk -> ctl.length > 1 in the CONTROL CONDITION (equivalent once ctlOk === 1); settle.get(id).length === 1 -> >= 1 (wantOne already refuses any count but 1: text-only); tr !== null && TR_RE.test(tr) -> tr !== null (an unparsed transform= only adds HEADER frozen reasons: stricter, never fail-open). FX-4B B2 (fx4-judge, C-74 / C-75 / C-84 A47, plan-FX4B TASK 7): 106 mutants from an anchor probe over every regex anchor, quantifier, class, alternation and literal of GATED_LINE_RE / GATED_ENTRY_RE / TOOL_SHA_RE, every STAT_RAW / STAT_ORDER / STAT_POS entry, every comparator in statsShape / the HEADER GATED and tool-sha checks / judgeBelt HASOWN, quantG / summ3G, RAW_TOL, RAW_EPS, the ownSha8 compare and the note append (the plan's 14 included; killer test/judge.fx4.test.mjs, the 2 HASOWN inh mutants test/judge.fx3.test.mjs). NOT registered (equivalent or text-only, each probed against judge.fx4 + judge.rows + judge.extra + judge.fx3 + teeth + parity.abgate and survived): rawOff <= -> < (differs only at an exact double tie with RAW_TOL + RAW_EPS, which RAW_EPS keeps off the 3- / 4-decimal grid); quantG i + 1 < n -> <= (p <= 0.75 and K >= 11 never reach the last index); statsShape length !== 1 -> < 1 on res (a lane with 2+ RESULT lines is already several RESULT lines), raws / warms length === 1 -> >= 1 (2 RAW / WARM lines are already C-12), the vs.length !== K and every-finite skips dropped (a wrong count / non-finite RAW is already C-12 / C-28 / C-34), RAW and WARM > 0 without the isFinite guard and the WARM head / WARM_COLS_RE guard dropped (non-finite or malformed values are already C-34 / C-40): text-only, an extra reason on a log already refused; med > 0 -> >= 0 and q3 > 0 -> >= 0 (implied by q1 > 0 with q1 <= med <= q3; out of order is already its own reason); body (.+) or \\S* (every entry must still match the anchored GATED_ENTRY_RE, so an empty, tab- or ;-holding entry is unparsed either way); sl.length === 1 -> >= 1 (2 HEADER spec lines are already refused); ownSha8 without the memo (same value, cost only); judgeBelt own() through the prototype chain (an inherited laneIds / shape / gated returns the HASOWN text before own() values are read). FX-5A B2 (fx5-producer, C-77 / C-70 / C-54 / C-80, A48 A49): 11 mutants over reachProbe (call sites in main and the selftest parent, the max(minWindow, NQ) window, the compare, the law-7 throw, the probe M17 check), the buildEntry M17 backstop, wordP at the 3 runLane sites and the HEADER rule tier-scope sentence; killers test/producer.fx5.test.mjs and test/teeth.test.mjs (D4k). X24 re-anchored on the new pre-clock buildLane line (same mutation). FX-5A retry B2 (C-85 A51 / A52 / A53, plan-FX5A-v2-delta TASK 11): X5-3..X5-6 re-pinned to the realm reachProbe / REALM_PROBE text (same mutations; X5-6 now drops the driver's M17 status N) and + 5 (X5-12 mainFirstLaneOnly, X5-13 selftestFirstLane, X5-14 catchBreak, X5-15 selftestTimedSkip, X5-16 probeSameRealm): 16 fx5-producer; killers test/producer.fx5.test.mjs (A1 two-lane / throwA-wrongB, A6 realm-map, A8 hostglobal). FX-5A retry B2' (C-85 A54, plan-FX5A-v2-delta DELTA-2 TASK 17): X5-3 / X5-4 / X5-5 / X5-14 re-pinned to the two-window reachProbe (X5-5 now spans window 1 and window 2: a throw passes window 1 and STOPs at window 2; X5-14 breaks on any window-1 non-match, a superset of the old 'T' / 'R' break) + 4 fx5-producer (X5-17 secondWindowSkipped, X5-18 wantsEqualAccepted, X5-19 reuseRealm, X5-20 secondWindowNQ); killer test/producer.fx5.test.mjs (A9-A13). FX-5A retry 3 (review r2 LITERAL, A57 burst 27): + 3 fx5-producer (X5-21 muEncoderOffset / X5-22 muRealmZeroView = review r2 BLOCKER 1 MU1 / MU2 on the realm data path, X5-23 probeMainRealmIntrinsicF = the review r2 nit X5-16v); killer test/producer.fx5.test.mjs (A1 realm data rd-wrong for X5-21 / X5-22; A6 realm-map + A8 hostglobal for X5-23). FX-5A retry 4 (review r3 LITERAL + A59 realm-data branch sweep, burst 28; branch ids .handoff/evidence/b28/SWEEP-A59.md): + 18 fx5-producer (X5-24 / X5-25 / X5-26 = review r3 MY1 encoder byteLength / MY4 realm scalar 0 / MY3 zeroed DataView; X5-27..X5-41 = realm op s / b dropped, encoder string / boolean arm off, Buffer tag Int8Array, DataView arm off, TA_TAG -> Uint8Array, realm rebuild U8, byte loop & 127, REALM_VIEWS refusal off, BigUint64Array dropped, REALM_PHASE t / c dropped, the T / R reached arms dropped); killer test/producer.fx5.test.mjs (A59 rx / ry / rt / rh wrong + ok, refused kinds rf, go-ec / go-et / go-t / go-r). NOT registered (each applied and run against producer.fx5, 77 / 77 green = survived): realmData without the Buffer.isBuffer arm (TA_TAG gives Uint8Array for a Buffer: equivalent); without the !ArrayBuffer.isView arm (TA_TAG returns undefined for every non-typed-array, so B33 still refuses it: equivalent); the encoder op letters n / s / b swapped (the realm treats the three alike: equivalent). Not fixture-fed (unreachable from lane data: the encoder emits only valid ops into a fresh createContext realm): B5 unknown op, B10 data-op catch, B17 / B18 non-ok status, B19 outer catch, B20 no probe realm via a data op, B24 unknown status (backstops, recorded only). Float16Array dropped from REALM_VIEWS is killed by A59 rh-wrong / rh-ok on Node >= 24 but not registered (B35 holds one mutant, X5-37; the rh rows are a named skip without a global Float16Array): 41 fx5-producer, 379 in all. FX-5A retry 5 (review r4 BLOCKER 1 + BLOCKER 2, SPEC C-85 A60, burst 28): + 11 fx5-producer (X5-42..X5-45 = the realm rebuild tag remaps Uint32 -> Int32 / Int32 -> Uint32 / BigUint64 -> BigInt64 / BigInt64 -> BigUint64, X5-46 = encoder number v | 0, X5-47..X5-49 = realm scalar v || 0 / v + 0 / boolean -> number, X5-50 = encoder key order reversed: the 9 r4 survivors; X5-51 = Uint8ClampedArray rebuilt as Uint8Array, the r4 nit, seen by tag; X5-52 = Float16Array dropped from REALM_VIEWS, the retry-4 NOT registered entry, now registered because the group runs on node 26 only); killer test/producer.fx5.test.mjs A60 rq-wrong (kernel kq.js: ONE identity oracle over the whole realm data boundary -- key order, typeof, the Float64 bytes of a number, char codes of a string, a boolean, a view's toString tag, length, byteLength and every byte -- over every accepted kind; X5-52 also A59 rh-wrong / rh-ok). Covered by construction, NOT registered one by one: every other G[tag] remap (any remap changes the toString tag rq folds) and every other scalar store or encoder arm that changes a value in rq's data (rq folds typeof and the exact value of each key; a change that leaves every value in its data unchanged is not seen). The fx5-producer group runs ONLY on the pin node 26 (A60 Q-FX5A-SKIP (a)): on any other major its mutants and its control file set are not run and the group reports one named NO VERDICT skip (mutants.test.mjs fx5Runs): 52 fx5-producer, 390 in all. FX-7 G1 B2 (SPEC C-91 (1) / C-79 branch E, plan-FX7 G1 TASK 5): + 3 fx7-g1 (MW1 = the warm-skew marker tail back to the pre-FX7 (?!0\\.|1\\.0[0-4]|1\\.0500 ), MW2 = warmSkewWhy's round-0 check back to !(w0 > AA_HI), MW3 = warmSkewWhy's counted RAW AA clause disabled; that clause read <= AA_HI then, < WS_MIN since C-96); killer test/fx7.g1.test.mjs (source text + lines.json / surface.mjs (row 4); a file of its own because the selftest.untimed file set's control inherited the C-38 lines.json reds until the strict re-capture, done in 962c682): 393 in all. FX-TF B2 (SPEC C-89 / C-92 (1) / C-90 (3), plan-FXTF-v1-delta1 TASK 7): + 12 fx-tf (TF-1..TF-12: tfBitFor >= 1 -> > 1, the a > 14 leg dropped, unparsable -> 32, the TF_BIT 0 STOP dropped, the initializer back to the literal 32, the Maglev-enabled check forced true, the non-boolean STOP dropped, the throwing read taken as false (throwFalse, review b1b3 r1), the armNatives identCheck dropped, its GHS / GCP half dropped, the runLane identCheck deleted); killer test/fxtf.test.mjs, every leg. + 3 fx-tf-maglev (TF-13..TF-15: the carries-TF STOP dropped, the reach STOP dropped, the enabled check forced false); killer test/fxtf.maglev.test.mjs. The fx-tf-maglev group runs where %IsMaglevEnabled() is true or unknown (test/fixtures/fxtf/v8fact.mjs, read once at load); where it is false (node 22, built without Maglev) its mutants and its file set are not run and the group reports one named NO VERDICT skip (C-92 (1); enfalse is equivalent there). NOT registered (named by FX-TF review b1b3 r1): shift2 (TF_BIT >> 1 -> TF_BIT >> 2 in the reach check: equivalent on every real V8 status word), typeofDrop (equivalent on every input tfBitFor can see), ordSwap (two STOP checks swapped: both CLASSIFIER, no behavioural difference); laneDead (the runLane identCheck kept as text but never reached) has no node:test killer: torture T-IDENT kills it behaviourally (swapped (lane <id> after B/op)). 408 in all. FX-TF B1b (C-92 (1), plan-FXTF-v1-delta2 TASK 6, LEDGER B26): + 1 fx-tf-maglev (mgNonce = the pMg probe nonce -> constant 0: the Maglev probe rebuilt from the same source on every arm); killer test/fxtf.maglev.test.mjs A10 (distinct 7 of 9). NOT registered: tfNonce / inNonce (the pTf / pIn nonces -> 0; the same class, and A10 distinctness kills them too): 409 in all. TH-1 (SPEC C-94 (1), ruling Q-THR-GREEN (a)): + 11 th-1 (TH-G1..G7 over defineGate / judgeSpec / runGate input handling, TH-V1 / V2 / R7 over verdictOf: RAW_TOL, the CR run-shape reason, the not-clean guard of `wrong`, TH-R5 runGate K), each killed on every node; killers test/adversarial.boundary.test.mjs and test/verdict.metamorphic.test.mjs: 420 in all. FX-5B B2b (C-86 / C-90 (1) (2), plan-FX5B-v2 DELTA-4 / DELTA-5, ABGate.js 699cac7f): + 40 fx5b (F5B-1..F5B-29 = the DELTA-5 TABLE + items 1-7, 9 over heapAllUsed, the allocWindow settle / window checks / MIN and the allocBop starts / null / n0 guard, the WINDOW-BYTES push and the two RETAINED read guards; F5B-30..F5B-38 = DELTA 5b / DELTA-4 items 4-5: WINDOW-BYTES dropped from TOOL_VOID_KINDS, min -> PEAK, `min < 0 ||` dropped, the shrink check dropped, the trailing-pair check dropped, the dd97de33 clamp restored, gp.stop() dropped from the window catch, HEAP_C not subtracted, the settle loop removed; F5B-39 abTypeZero = a non-number arrayBuffers read as 0; F5B-40 s1Call = runLane's B/op loop passes 0 instead of starts[1], REVIEW-B2b-r1 option (a), burst 40); killers test/producer.fx5b.stub.test.mjs (stubbed stats, model S) and test/producer.fx5b.test.mjs (the real-heap slice, A2 / A2b / A2c slices), each verified by a run; F5B-30 test/workfloor.test.mjs. Re-pinned (same mutations): OM7-allocbop-zero to `return best;` (killer T5), W3-noTierSettleKind to the 9-kind const. NOT registered: EQUIVALENT (run log .handoff/evidence/fx5b/b2b/equiv.log, LEDGER D5): the `< Infinity` leg of the heapAllUsed term check and the `r1 < 0` / `r2 < 0` window legs (a -1 / NaN / Infinity at T1 or T2 already fails the shrink or inv-cost test); the `< Infinity` leg also feeds the two RETAINED reads (:1060 / :1190), where the mutant prints bytes=-Infinity instead of NaN: REPORTED only, both fail RETAINED_RE, so still equivalent for every gate (REVIEW-B2b-r1 nit); s1 ignored is registered as F5B-21-st0 (inside allocBop); retFirst (RETAINED printed before the VOID loop) has no node:test killer: torture A3 kills it (RETAINED must be the lane's last line); s1Call is registered as F5B-40 (NOT equivalent: starts[1] = roundStart(L, 0) = 39313 & (NQ - 1) >= 1 on every lane, 39313 odd and NQ >= 2; killer test/producer.fx5b.test.mjs A2c B/op loop slice). 460 in all. FX-5C B1: an optional \"target\" key (mutants.test.mjs TARGETS, today test/fixtures/timed-real/surface.mjs) names the file mutated instead of ABGate.js (groups fx5c, fx-ws); + 7 fx5c: 467 in all. FX-WS B2 (SPEC C-96 amending C-79 branch E, plan-FXWS-v1 TASK 5): + 8 fx-ws (WS1..WS3 / WS7 / WS8 over warmSkewWhy clause (c), counted AA < WS_MIN: <=, back to <= AA_HI, NaN-open, first / last counted round skipped; WS4..WS6 over surface.mjs: childGate <=, NaN-open, the WS_MIN pin 1.05); killer test/fx7.g1.test.mjs; MW3 why re-pointed to the counted 2.8337 row (same mutation): 475 in all. FX-6 B4 (plan-FX6-v1 T7 + DELTA r1 D5; SPEC C-76, C-78, C-100): + 26 fx6-process (F6-1..F6-19 the plan's process rows: exit code, unsettled, restore, harnessControls, flagConflict, HEADER flags, argvText; F6-20..F6-23 the M20 CLI rows; F6-24 `& 255` dropped and F6-25 `!o.oracleOnly &&` dropped, from the B1 review; F6-26 the CRASH branch settled as PASS, from the B4 review, over fixtures/fx6/sink.gate.mjs); killer test/process.fx6.test.mjs (test/spec.test.mjs and test/torture.mjs are copied into the temp layout for its D5 rows, never run); runs on every node leg. NOT registered: `settled !== EXIT.PASS &&` dropped from the restore, EQUIVALENT (when settled is 0 it only writes 0 over an observed code that is already 0 mod 256; run log .handoff/evidence/b48/b4/equiv.log: no process.fx6 row turns red). NOT registered either, FAIL-CLOSED survivors, killer rows owed: the flagConflict regex `^` dropped, its `$` dropped (L247); the --K regex `[0-9]*` -> `[0-9]+` and `[0-9]*` -> `[1-9]*` (L1971). 501 in all. FX-6J B3 (plan-FX6J-v1 TASK 7 + DELTA r1 D1 + DELTA r3 D-2 / D-6; SPEC C-94 (2)-(7), C-51 as amended): + 34 fx6j (F6J-1..F6J-19, F6J-32, F6J-33 over judgeSpec / judgeBelt read-once, the verdictOf line checks, the printed-precision suffix and the NaN RAW / WARM / ab rule; F6J-20..F6J-31 over the cold producer refusals; F6J-34 the armNatives argvText); killers test/judge.input.test.mjs and test/producer.cold.test.mjs, on every node leg. 6 finds re-anchored, same mutations (R2b-beltProtoLaneSha, C34b-rawFinite, C40f-valueNotNaN, W6-noFormatRegex, D6a-flagsUnchecked, X3m-beltDelegate). 535 in all.",
   "mutants": [
     {
       "id": "F1-wordMedHi",
@@ -413,9 +413,9 @@
     {
       "id": "R2b-beltProtoLaneSha",
       "group": "u5-survivor",
-      "why": "C-33 belt: verdictOf reads laneSha as an own key only (extra row: belt with inherited laneSha)",
-      "find": "const ownLaneSha = (sp) => (Object.hasOwn(sp, 'laneSha') ? sp.laneSha : undefined);",
-      "replace": "const ownLaneSha = (sp) => sp.laneSha;",
+      "why": "C-33 belt: verdictOf reads laneSha as an own key only (extra row: belt with inherited laneSha); FX-6J re-anchored, same mutation: the belt judges only its copy c, so the chain read moved from ownLaneSha to the own-key test of the copy loop",
+      "find": "if (Object.hasOwn(sp, k)) c[k] = sp[k];",
+      "replace": "if (k in sp) c[k] = sp[k];",
       "files": [
         "test/parity.abgate.test.mjs",
         "test/judge.rows.test.mjs",
@@ -448,8 +448,8 @@
     {
       "id": "C34b-rawFinite",
       "group": "C-34",
-      "why": "C-34 + C-14: every RAW value is a finite NUM_RE number; weakened to the old empty-value test (extra rows: NaN, x, 1e3, 310 digits, AB Infinity)",
-      "find": "const nf = vs.find((v) => !Number.isFinite(num(v)));",
+      "why": "C-34 + C-14: every RAW value is a finite NUM_RE number; weakened to the old empty-value test (extra rows: NaN, x, 1e3, 310 digits, AB Infinity); FX-6J re-anchored, same mutation: the line gained the C-94 (7) NaN clause",
+      "find": "const nf = vs.find((v) => !Number.isFinite(num(v)) && !(v === 'NaN' && nanFrom(nanV, c)));",
       "replace": "const nf = vs.find((v) => v === '');",
       "files": [
         "test/parity.abgate.test.mjs",
@@ -820,9 +820,9 @@
     {
       "id": "C40f-valueNotNaN",
       "group": "C-40",
-      "why": "C-40: a WARM value only not-NaN (Infinity passes); killer: WARM AA/A of 310 digits",
-      "find": "const wnf = l.slice(head.length).split(' ').filter((t) => /^[A-Z]+\\/A=/.test(t) && !Number.isFinite(num(t.slice(t.indexOf('=') + 1))));",
-      "replace": "const wnf = l.slice(head.length).split(' ').filter((t) => /^[A-Z]+\\/A=/.test(t) && Number.isNaN(num(t.slice(t.indexOf('=') + 1))));",
+      "why": "C-40: a WARM value only not-NaN (Infinity passes); killer: WARM AA/A of 310 digits; FX-6J re-anchored, same mutation: the line gained the C-94 (7) NaN clause, kept in the replacement",
+      "find": "const wnf = l.slice(head.length).split(' ').filter((t) => /^[A-Z]+\\/A=/.test(t) && !Number.isFinite(num(t.slice(t.indexOf('=') + 1))) && !(t.endsWith('=NaN') && nanFrom(nanV, t.slice(0, t.indexOf('/')))));",
+      "replace": "const wnf = l.slice(head.length).split(' ').filter((t) => /^[A-Z]+\\/A=/.test(t) && Number.isNaN(num(t.slice(t.indexOf('=') + 1))) && !(t.endsWith('=NaN') && nanFrom(nanV, t.slice(0, t.indexOf('/')))));",
       "files": [
         "test/parity.abgate.test.mjs",
         "test/judge.rows.test.mjs",
@@ -1568,8 +1568,8 @@
     {
       "id": "W6-noFormatRegex",
       "group": "C-59",
-      "why": "C-59: the \"<KIND> <text>\" regex dropped from floorCheck; a leading-space / lowercase reason passes and a bare kind reads reserved (killer: R8c)",
-      "find": " || !/^[A-Z][A-Z0-9-]* /.test(r)",
+      "why": "C-59: the \"<KIND> <text>\" regex dropped from floorCheck; a leading-space / lowercase reason passes and a bare kind reads reserved (killer: R8c); FX-6J re-anchored, same mutation: the regex gained \\S",
+      "find": " || !/^[A-Z][A-Z0-9-]* \\S/.test(r)",
       "replace": "",
       "files": [
         "test/workfloor.test.mjs"
@@ -1588,8 +1588,8 @@
     {
       "id": "D6a-flagsUnchecked",
       "group": "fx1-teeth",
-      "why": "FX-1 (M19): REQUIRED_FLAGS no longer checked (= OM16); killer: T1 six omitted-flag rows (STOP FLAGS)",
-      "find": "    for (const f of REQUIRED_FLAGS) if (!process.execArgv.includes(f)) stop('FLAGS', 'needs ' + f + ' (got ' + process.execArgv.join(' ') + ')');",
+      "why": "FX-1 (M19): REQUIRED_FLAGS no longer checked (= OM16); killer: T1 six omitted-flag rows (STOP FLAGS); FX-6J re-anchored, same mutation: the text goes through argvText",
+      "find": "    for (const f of REQUIRED_FLAGS) if (!process.execArgv.includes(f)) stop('FLAGS', 'needs ' + f + ' (got ' + argvText(process.execArgv) + ')');",
       "replace": "",
       "files": [
         "test/teeth.test.mjs"
@@ -2098,8 +2098,8 @@
     {
       "id": "X3m-beltDelegate",
       "group": "fx3-judge",
-      "why": "FX-3 M15: the belt returns the caller object instead of the judgeSpec result, so a K=1 spec or a prototype-chain spec is judged (killer: judge.fx3 A1 N8a, N8b)",
-      "find": "        return judgeSpec(o);\n",
+      "why": "FX-3 M15: the belt returns the caller object instead of the judgeSpec result, so a K=1 spec or a prototype-chain spec is judged (killer: judge.fx3 A1 N8a, N8b); FX-6J re-anchored, same mutation: the belt copy is named c",
+      "find": "        return judgeSpec(c);\n",
       "replace": "        return sp;\n",
       "files": [
         "test/judge.fx3.test.mjs"
@@ -5275,6 +5275,346 @@
       "replace": "settled = EXIT.PASS",
       "files": [
         "test/process.fx6.test.mjs"
+      ]
+    },
+    {
+      "id": "F6J-1-gatedTwice",
+      "group": "fx6j",
+      "why": "FX-6J (plan-FX6J TASK 7) C-94 (3): judgeSpec keeps a second read of the gated word, not the word it checked; killer: judge.input J1",
+      "find": "        gated[id] = w;\n",
+      "replace": "        gated[id] = gatedIn[id];\n",
+      "files": [
+        "test/judge.input.test.mjs"
+      ]
+    },
+    {
+      "id": "F6J-2-shapeTwice",
+      "group": "fx6j",
+      "why": "FX-6J (plan-FX6J TASK 7) C-94 (3): judgeSpec keeps a second read of each shape slot, not the pair it checked; killer: judge.input J2",
+      "find": "shape.push(Object.freeze([k, v]));",
+      "replace": "shape.push(Object.freeze([kv[0], kv[1]]));",
+      "files": [
+        "test/judge.input.test.mjs"
+      ]
+    },
+    {
+      "id": "F6J-3-beltGatedAgain",
+      "group": "fx6j",
+      "why": "FX-6J (plan-FX6J TASK 7) C-94 (3): the belt reads sp.gated again instead of its copy; killer: judge.input J3",
+      "find": "gated = own('gated');",
+      "replace": "gated = (Object.hasOwn(sp, 'gated') ? sp.gated : undefined);",
+      "files": [
+        "test/judge.input.test.mjs"
+      ]
+    },
+    {
+      "id": "F6J-4-beltRethrow",
+      "group": "fx6j",
+      "why": "FX-6J (plan-FX6J TASK 7) the belt copy loop rethrows, so a throwing getter is a raw throw out of verdictOf; killer: judge.input E1",
+      "find": "    } catch (e) { return 'judgeSpec refused it: ' + txt(e && e.message); }\n    const own = ",
+      "replace": "    } catch (e) { throw e; }\n    const own = ",
+      "files": [
+        "test/judge.input.test.mjs"
+      ]
+    },
+    {
+      "id": "F6J-5-lfOff",
+      "group": "fx6j",
+      "why": "FX-6J (plan-FX6J TASK 7) C-94 (4): the LF count is never reported; killer: judge.input J4",
+      "find": "if (nLF > 0) shape.push(",
+      "replace": "if (false) shape.push(",
+      "files": [
+        "test/judge.input.test.mjs"
+      ]
+    },
+    {
+      "id": "F6J-6-elemOff",
+      "group": "fx6j",
+      "why": "FX-6J (plan-FX6J TASK 7) C-94 (4): the element type check is gone; killer: judge.input J5",
+      "find": "    for (let i = 0; i < lines.length; i++) if (typeof lines[i] !== 'string') throw new TypeError('verdictOf: lines must be an array of strings');\n",
+      "replace": "",
+      "files": [
+        "test/judge.input.test.mjs"
+      ]
+    },
+    {
+      "id": "F6J-7-elemSome",
+      "group": "fx6j",
+      "why": "FX-6J (plan-FX6J TASK 7) C-94 (4): the element check is a .some, which skips a hole; killer: judge.input J5 (hole), E2 A3 (legacy hole)",
+      "find": "    for (let i = 0; i < lines.length; i++) if (typeof lines[i] !== 'string') throw new TypeError('verdictOf: lines must be an array of strings');\n",
+      "replace": "    if (lines.some((l) => typeof l !== 'string')) throw new TypeError('verdictOf: lines must be an array of strings');\n",
+      "files": [
+        "test/judge.input.test.mjs"
+      ]
+    },
+    {
+      "id": "F6J-8-strayResult",
+      "group": "fx6j",
+      "why": "FX-6J (plan-FX6J TASK 7) C-84 Q-FX4-STRAY: RESULT dropped from the stray check; killer: judge.input J6, E2 A3",
+      "find": "/^(?:RESULT|RAW|WARM) (?!lane=\\S+ )/",
+      "replace": "/^(?:RAW|WARM) (?!lane=\\S+ )/",
+      "files": [
+        "test/judge.input.test.mjs"
+      ]
+    },
+    {
+      "id": "F6J-9-strayRaw",
+      "group": "fx6j",
+      "why": "FX-6J (plan-FX6J TASK 7) C-84 Q-FX4-STRAY: RAW dropped from the stray check; killer: judge.input J6, E2 A3",
+      "find": "/^(?:RESULT|RAW|WARM) (?!lane=\\S+ )/",
+      "replace": "/^(?:RESULT|WARM) (?!lane=\\S+ )/",
+      "files": [
+        "test/judge.input.test.mjs"
+      ]
+    },
+    {
+      "id": "F6J-10-strayWarm",
+      "group": "fx6j",
+      "why": "FX-6J (plan-FX6J TASK 7) C-84 Q-FX4-STRAY: WARM dropped from the stray check; killer: judge.input J6, E2 A3",
+      "find": "/^(?:RESULT|RAW|WARM) (?!lane=\\S+ )/",
+      "replace": "/^(?:RESULT|RAW) (?!lane=\\S+ )/",
+      "files": [
+        "test/judge.input.test.mjs"
+      ]
+    },
+    {
+      "id": "F6J-11-strayNoSpace",
+      "group": "fx6j",
+      "why": "FX-6J (plan-FX6J TASK 7) the stray check accepts `<HEAD> lane=<id>` with no space after the id; killer: judge.input E2 A3",
+      "find": "/^(?:RESULT|RAW|WARM) (?!lane=\\S+ )/",
+      "replace": "/^(?:RESULT|RAW|WARM) (?!lane=\\S+)/",
+      "files": [
+        "test/judge.input.test.mjs"
+      ]
+    },
+    {
+      "id": "F6J-12-roundOff",
+      "group": "fx6j",
+      "why": "FX-6J (plan-FX6J TASK 7) C-94 (6): the printed-precision suffix is never appended; killer: judge.input J7, E3",
+      "find": "(k === 'B/A' && s.med >= 0 && s.q1 >= 0 && s.q3 >= 0 ? ",
+      "replace": "(false ? ",
+      "files": [
+        "test/judge.input.test.mjs"
+      ]
+    },
+    {
+      "id": "F6J-13-roundNegative",
+      "group": "fx6j",
+      "why": "FX-6J (plan-FX6J TASK 7) C-94 (6): the suffix is appended to a negative B/A too; killer: judge.input E3 (-1.000)",
+      "find": "(k === 'B/A' && s.med >= 0 && s.q1 >= 0 && s.q3 >= 0 ? ",
+      "replace": "(k === 'B/A' ? ",
+      "files": [
+        "test/judge.input.test.mjs"
+      ]
+    },
+    {
+      "id": "F6J-14-rawNaNNoItem",
+      "group": "fx6j",
+      "why": "FX-6J (plan-FX6J TASK 7) C-94 (7): a RAW NaN is legal with no VOID NAN item; killer: judge.input J8 (bare), E4 (item SLOW only)",
+      "find": "!Number.isFinite(num(v)) && !(v === 'NaN' && nanFrom(nanV, c))",
+      "replace": "!Number.isFinite(num(v)) && v !== 'NaN'",
+      "files": [
+        "test/judge.input.test.mjs"
+      ]
+    },
+    {
+      "id": "F6J-15-rawNaNNever",
+      "group": "fx6j",
+      "why": "FX-6J (plan-FX6J TASK 7) C-94 (7): a RAW NaN is never legal (the pre-FX-6J rule); killer: judge.input J8, J8c, E4",
+      "find": "!Number.isFinite(num(v)) && !(v === 'NaN' && nanFrom(nanV, c))",
+      "replace": "!Number.isFinite(num(v))",
+      "files": [
+        "test/judge.input.test.mjs"
+      ]
+    },
+    {
+      "id": "F6J-16-rawAnyNonFinite",
+      "group": "fx6j",
+      "why": "FX-6J (plan-FX6J TASK 7) C-94 (7): any non-finite RAW token (Infinity) is legal beside the item; killer: judge.input E4 (Infinity)",
+      "find": "!Number.isFinite(num(v)) && !(v === 'NaN' && nanFrom(nanV, c))",
+      "replace": "!Number.isFinite(num(v)) && !nanFrom(nanV, c)",
+      "files": [
+        "test/judge.input.test.mjs"
+      ]
+    },
+    {
+      "id": "F6J-17-warmNaNNever",
+      "group": "fx6j",
+      "why": "FX-6J (plan-FX6J TASK 7) C-94 (7): a WARM NaN is never legal (the pre-FX-6J rule); killer: judge.input J8 (WARM), E4",
+      "find": " && !(t.endsWith('=NaN') && nanFrom(nanV, t.slice(0, t.indexOf('/'))))",
+      "replace": "",
+      "files": [
+        "test/judge.input.test.mjs"
+      ]
+    },
+    {
+      "id": "F6J-18-aaFromSlow",
+      "group": "fx6j",
+      "why": "FX-6J (plan-FX6J TASK 7) C-94 (7): a VOID NAN SLOW item licenses a NaN in column AA; killer: judge.input E4 (item SLOW only)",
+      "find": "nanV.includes(c === 'B/A' ? 'B' : c);",
+      "replace": "nanV.includes(c === 'B/A' ? 'B' : c) || (c === 'AA' && nanV.includes('SLOW'));",
+      "files": [
+        "test/judge.input.test.mjs"
+      ]
+    },
+    {
+      "id": "F6J-19-finiteOverNaN",
+      "group": "fx6j",
+      "why": "FX-6J (plan-FX6J TASK 7) C-74 / C-94 (7): a finite RESULT triple over a licensed NaN round gives no reason; killer: judge.input E4 (finite aa)",
+      "find": "            if (ct.split(',').includes('NaN') && nanFrom(nanV, col)) shape.push('RESULT lane=' + id + ' ' + k + '=' + t + ' finite but RAW ' + col + ' holds a NaN round (C-74: want NaN[NaN..NaN])');\n",
+      "replace": "",
+      "files": [
+        "test/judge.input.test.mjs"
+      ]
+    },
+    {
+      "id": "F6J-20-allSpec",
+      "group": "fx6j",
+      "why": "FX-6J (plan-FX6J TASK 7) lane id ALL is not refused by checkSpec; killer: producer.cold P3, E8 all",
+      "find": "        if (l.id === 'ALL') stop('HARNESS', 'spec: lane id ALL is reserved (--run ALL selects every lane)');\n",
+      "replace": "",
+      "files": [
+        "test/producer.cold.test.mjs"
+      ]
+    },
+    {
+      "id": "F6J-21-allJudge",
+      "group": "fx6j",
+      "why": "FX-6J (plan-FX6J TASK 7) lane id ALL is not refused by judgeSpec; killer: producer.cold P3",
+      "find": "        if (id === 'ALL') judgeFail('lane id \"ALL\" is reserved (--run ALL selects every lane)');\n",
+      "replace": "",
+      "files": [
+        "test/producer.cold.test.mjs"
+      ]
+    },
+    {
+      "id": "F6J-22-showRaw",
+      "group": "fx6j",
+      "why": "FX-6J (plan-FX6J TASK 7) N-1: show() without its try, so a refusal text throws on a cyclic / BigInt value; killer: producer.cold P4, E6, E8 shape",
+      "find": "    try { return String(JSON.stringify(v)); } catch { return '<unprintable ' + typeof v + '>'; }\n",
+      "replace": "    return String(JSON.stringify(v));\n",
+      "files": [
+        "test/producer.cold.test.mjs"
+      ]
+    },
+    {
+      "id": "F6J-23-txtRaw",
+      "group": "fx6j",
+      "why": "FX-6J (plan-FX6J TASK 7) N-1: txt() without its try, so a refusal text throws on a null-prototype value; killer: producer.cold E5",
+      "find": "    try { return String(v); } catch { return '<unprintable ' + typeof v + '>'; }\n",
+      "replace": "    return String(v);\n",
+      "files": [
+        "test/producer.cold.test.mjs"
+      ]
+    },
+    {
+      "id": "F6J-24-shapeStringify",
+      "group": "fx6j",
+      "why": "FX-6J (plan-FX6J TASK 7) N-1: checkSpec prints a bad shape entry with a bare JSON.stringify; killer: producer.cold P4, E8 shape",
+      "find": "'spec: bad shape entry ' + show(kv)",
+      "replace": "'spec: bad shape entry ' + JSON.stringify(kv)",
+      "files": [
+        "test/producer.cold.test.mjs"
+      ]
+    },
+    {
+      "id": "F6J-25-floorStringify",
+      "group": "fx6j",
+      "why": "FX-6J (plan-FX6J TASK 7) N-1: floorCheck prints a malformed reason with a bare JSON.stringify; killer: producer.cold E6",
+      "find": "\"<KIND> <text>\", got ' + show(r)",
+      "replace": "\"<KIND> <text>\", got ' + JSON.stringify(r)",
+      "files": [
+        "test/producer.cold.test.mjs"
+      ]
+    },
+    {
+      "id": "F6J-26-floorNoNonSpace",
+      "group": "fx6j",
+      "why": "FX-6J (plan-FX6J TASK 7) Q-MK2-FLOOR (a): floorCheck accepts \"FLOOR  x\" (no non-space after the space); killer: producer.cold P1, E8 floor",
+      "find": "/^[A-Z][A-Z0-9-]* \\S/.test(r)",
+      "replace": "/^[A-Z][A-Z0-9-]* /.test(r)",
+      "files": [
+        "test/producer.cold.test.mjs"
+      ]
+    },
+    {
+      "id": "F6J-27-psRaw",
+      "group": "fx6j",
+      "why": "FX-6J (plan-FX6J TASK 7) provenance prints a multi-line ps failure as it is, so the PROV line splits; killer: producer.cold P2, E7",
+      "find": "    busy = busy.replace(/[\\x00-\\x1f\\x7f\\u2028\\u2029]+/g, ' ');\n",
+      "replace": "",
+      "files": [
+        "test/producer.cold.test.mjs"
+      ]
+    },
+    {
+      "id": "F6J-28-psNoLineSep",
+      "group": "fx6j",
+      "why": "FX-6J (plan-FX6J TASK 7) provenance keeps U+2028 / U+2029 in the busy text, which PROV_RE does not read; killer: producer.cold E7",
+      "find": "[\\x00-\\x1f\\x7f\\u2028\\u2029]+",
+      "replace": "[\\x00-\\x1f\\x7f]+",
+      "files": [
+        "test/producer.cold.test.mjs"
+      ]
+    },
+    {
+      "id": "F6J-29-copyDataProto",
+      "group": "fx6j",
+      "why": "FX-6J (plan-FX6J TASK 7) Q-MK2-PROTO (a): copyData drops an own __proto__ data key instead of STOP HARNESS; killer: producer.cold P5",
+      "find": "function copyData(d) {\n    if (Object.keys(d).includes('__proto__')) stop('HARNESS', 'lane data.__proto__: a data key named __proto__ is refused (the per-copy copy cannot hold it)');\n",
+      "replace": "function copyData(d) {\n",
+      "files": [
+        "test/producer.cold.test.mjs"
+      ]
+    },
+    {
+      "id": "F6J-30-realmDataProto",
+      "group": "fx6j",
+      "why": "FX-6J (plan-FX6J TASK 7) Q-MK2-PROTO (a): realmData has no __proto__ STOP, so the refusal comes after PROV start; killer: producer.cold E8 proto",
+      "find": "function realmData(d) {\n    if (Object.keys(d).includes('__proto__')) stop('HARNESS', 'lane data.__proto__: a data key named __proto__ is refused (the per-copy copy cannot hold it)');\n",
+      "replace": "function realmData(d) {\n",
+      "files": [
+        "test/producer.cold.test.mjs"
+      ]
+    },
+    {
+      "id": "F6J-31-copyViewBare",
+      "group": "fx6j",
+      "why": "FX-6J (plan-FX6J TASK 7) LEDGER B24: copyView calls .slice() on a view that has none (another realm's DataView): a TypeError; killer: producer.cold P6",
+      "find": "    else if (typeof v.slice === 'function') c = v.slice();\n    else stop('HARNESS', 'lane data.' + k + ': only typed arrays and scalars are copied per copy');\n",
+      "replace": "    else c = v.slice();\n",
+      "files": [
+        "test/producer.cold.test.mjs"
+      ]
+    },
+    {
+      "id": "F6J-32-abNaNNoItem",
+      "group": "fx6j",
+      "why": "FX-6J (plan-FX6J TASK 7) Q-FX6J-NANAB (a) / C-51: RESULT ab NaN[NaN..NaN] is accepted without a VOID NAN item of A or AB; killer: judge.input J8e",
+      "find": "(k === 'ab' ? nanFrom(nanV, 'AB') : ",
+      "replace": "(k === 'ab' ? true : ",
+      "files": [
+        "test/judge.input.test.mjs"
+      ]
+    },
+    {
+      "id": "F6J-33-wordABNone",
+      "group": "fx6j",
+      "why": "FX-6J (plan-FX6J TASK 7) Q-FX6J-NANAB (a) / C-51: a wordAB other than NONE beside a NaN B/AB gives no reason; killer: judge.input J8d (wordAB FASTER)",
+      "find": "                    if (k === 'B/AB' && field(rl, 'wordAB') !== 'NONE') shape.push('RESULT lane=' + id + ' printed wordAB=' + field(rl, 'wordAB') + ' but B/AB ' + v + ' reads NONE (C-51)');\n",
+      "replace": "",
+      "files": [
+        "test/judge.input.test.mjs"
+      ]
+    },
+    {
+      "id": "F6J-34-flagsJoin",
+      "group": "fx6j",
+      "why": "FX-6J (plan-FX6J TASK 7) D-6: armNatives prints execArgv joined raw, so a multi-line -e script forges a VERDICT line; killer: producer.cold E9",
+      "find": "(got ' + argvText(process.execArgv) + ')');",
+      "replace": "(got ' + process.execArgv.join(' ') + ')');",
+      "files": [
+        "test/producer.cold.test.mjs"
       ]
     }
   ]

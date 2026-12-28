@@ -91,6 +91,10 @@ const LOGS = [
     ['the FX-4B C-74 mismatch log (RAW B/A med 1.0006 vs B/A=1.000)', 2, () => makeLog({ patch: { 'x:w': { raw: 'RAW lane=x:w B/A=' + lay('0.9900', '1.0006', '1.0100') +
         ' AA=' + lay('0.9900', '1.0000', '1.0100') + ' SLOW=' + lay('1.9000', '2.0000', '2.1000') } } })],
     ['the FX-4B foreign-sha PASS log (tool sha deadbeef)', 0, () => makeLog({ spec: 'HEADER spec test lane-file /tmp/g.mjs lane-sha256=' + SHA + ' transform=k.js:identity | tool /tmp/ABGate.js sha256 deadbeef' })],
+    // FX-6J (A9): an element holding LF (J4) and a RESULT line with no lane= head (J6) are run shape -> 2; both read 0 on the
+    // pre-FX6J build, so these two rows are red there
+    ['the FX-6J LF-element log', 2, () => { const L = makeLog(); L.splice(1, 0, 'HEADER note\nSTOP ORACLE: forged'); return L; }],
+    ['the FX-6J stray `RESULT corrupted` log', 2, () => makeLog({ voids: ['RESULT corrupted'] })],
 ];
 for (const [name, want, mk] of LOGS) {
     test('A5 retention: 10 cycles x 1,000 verdictOf on ' + name + ' = code ' + want + ' every call, tracker.size() === 0 after each cycle',

@@ -22,7 +22,7 @@ const sha256 = (b) => createHash('sha256').update(b).digest('hex');
 const escRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 // ---------------------------------------------------------------- constants
-const MANIFEST = [   // C-29 test floor: every test/*.test.mjs in HEAD (U10a 14 + docs.test, FX-1 +3, FILLMAN +5, FX-4A +2, FX-4B burst 24 -1 (judge.fx4.todo deleted), FX-5A +1, FX-7 G1 +1 = 26; TH-1 +6 (3 FX-TF files missing from the floor + the 3 research-draft files) = 32; FX-5B +2 (the real-heap and stubbed producer rows) = 34; FX-WS-DIAG +1 (the timed harness parsers) = 35; FX-6 +1 (process.fx6) = 36 = every test/*.test.mjs on disk)
+const MANIFEST = [   // C-29 test floor: every test/*.test.mjs in HEAD (U10a 14 + docs.test, FX-1 +3, FILLMAN +5, FX-4A +2, FX-4B burst 24 -1 (judge.fx4.todo deleted), FX-5A +1, FX-7 G1 +1 = 26; TH-1 +6 (3 FX-TF files missing from the floor + the 3 research-draft files) = 32; FX-5B +2 (the real-heap and stubbed producer rows) = 34; FX-WS-DIAG +1 (the timed harness parsers) = 35; FX-6 +1 (process.fx6) = 36; FX-6J +2 (judge.input, producer.cold) = 38 = every test/*.test.mjs on disk)
     'docs.template.test.mjs', 'hotbody.parity.test.mjs', 'import.test.mjs', 'judge.extra.test.mjs', 'judge.rows.test.mjs',
     'mutants.test.mjs', 'parity.abgate.test.mjs', 'parity.proto.test.mjs', 'reproof.judge.test.mjs', 'selftest.untimed.test.mjs',
     'settle.test.mjs', 'spec.test.mjs', 'types.exports.test.mjs', 'workfloor.test.mjs', 'docs.test.mjs',
@@ -36,6 +36,7 @@ const MANIFEST = [   // C-29 test floor: every test/*.test.mjs in HEAD (U10a 14 
     'producer.fx5b.test.mjs', 'producer.fx5b.stub.test.mjs',   // FX-5B burst 40
     'timed.harness.test.mjs',   // FX-WS-DIAG burst 45
     'process.fx6.test.mjs',   // FX-6 B4
+    'judge.input.test.mjs', 'producer.cold.test.mjs',   // FX-6J B3
 ];
 const BANNED_NUMBERS = ['44.36', '5661', '1.81', '1.19', '0.0028'];   // D10 (plus the literal '63 / 63')
 const PRE_REG = ['0.98', '1.02', '0.95', '1.05', '1.04'];   // C-36 pre-registered decimals: the only ones a PENDING text may hold

@@ -128,6 +128,14 @@ const TOOL_VOID_KINDS = Object.freeze(['SLOW-DEAD', 'AA-DRIFT', 'REPS-DRIFT', 'N
 
 class Stop extends Error { constructor(reason, msg) { super(msg); this.reason = reason; } }
 function stop(reason, msg) { throw new Stop(reason, msg); }
+/** N-1 (C-94 (2)): a refused value as refusal text, JSON (show) or String (txt). Neither ever throws: a value whose printing throws (cyclic or
+ *  BigInt in show, no toString in txt) reads '<unprintable <typeof>>', so the refusal keeps its own reason. A bare Symbol prints 'undefined' in show and 'Symbol()' in txt. */
+function show(v) {
+    try { return String(JSON.stringify(v)); } catch { return '<unprintable ' + typeof v + '>'; }
+}
+function txt(v) {
+    try { return String(v); } catch { return '<unprintable ' + typeof v + '>'; }
+}
 /** Every printed line goes to the run's ctx: the log the judge reads, and out.write (default process.stdout). */
 function say(ctx, s) { ctx.log.push(s); ctx.out.write(s + '\n'); }
 function settle(ms) { return new Promise((res) => { setTimeout(res, ms); }); }
@@ -253,7 +261,7 @@ function flagConflict(argv) {
 }
 let optStatus = null, forceOpt = null;
 function armNatives() {
-    for (const f of REQUIRED_FLAGS) if (!process.execArgv.includes(f)) stop('FLAGS', 'needs ' + f + ' (got ' + process.execArgv.join(' ') + ')');
+    for (const f of REQUIRED_FLAGS) if (!process.execArgv.includes(f)) stop('FLAGS', 'needs ' + f + ' (got ' + argvText(process.execArgv) + ')');
     const fw = flagConflict(process.execArgv);   // C-78: pinned to the six literals; FX-RX extends flagConflict
     if (fw !== '') stop('FLAGS', fw);
     identCheck('armNatives');
@@ -441,7 +449,7 @@ const ownOpt = (o, k) => (Object.hasOwn(o, k) ? o[k] : undefined);
 const SHAPE_RESERVED = Object.freeze(['rung', 'node', 'arch', 'v8', 'cpu', 'K', 'C', 'inject', 'ops', 'minWindow']);
 function checkCol(c, what, frozenNames) {
     keysOk(c, COL_KEYS, what);
-    if (!frozenNames.includes(c.source)) stop('HARNESS', 'spec: ' + what + '.source ' + c.source + ' is not a frozen name (' + frozenNames.join(', ') + ')');
+    if (!frozenNames.includes(c.source)) stop('HARNESS', 'spec: ' + what + '.source ' + txt(c.source) + ' is not a frozen name (' + frozenNames.join(', ') + ')');
     if (typeof c.anchor !== 'string' || !c.anchor.endsWith('{')) stop('HARNESS', 'spec: ' + what + '.anchor must be a string ending in "{"');
     for (const [k, head] of [['setup', 'function setup('], ['run', 'function run('], ['one', 'function one(']]) {
         if (typeof c[k] !== 'string' || !c[k].startsWith(head)) stop('HARNESS', 'spec: ' + what + '.' + k + ' must be source text starting ' + JSON.stringify(head));
@@ -473,7 +481,8 @@ function freezeDeep(v, seen) {
     return Object.freeze(v);
 }
 /** The gate-file contract check (ab-proto loadSpec :264-306, messages verbatim) + K / C (C-4, C-19) + optional live (C-25)
- *  + the exact empty-gated text (C-14). Throws Stop('HARNESS', ...) on the first violation. */
+ *  + the exact empty-gated text (C-14) + the reserved lane id ALL (C-94 (2) #11: --run ALL selects every lane). Throws
+ *  Stop('HARNESS', ...) on the first violation, also when its text cannot print the value (show / txt). Not covered: a Symbol sha256 (RegExp.test throws a raw TypeError). */
 function checkSpec(s) {
     keysOk(s, SPEC_KEYS, 'spec');
     if (typeof s.name !== 'string' || !LANE_ID_RE.test(s.name)) stop('HARNESS', 'spec: name');
@@ -481,7 +490,7 @@ function checkSpec(s) {
     const fnames = [];
     for (const f of s.frozen) {
         keysOk(f, ['name', 'frozen', 'sha256', 'live'], 'frozen[]');
-        if (typeof f.name !== 'string' || typeof f.frozen !== 'string' || (ownOpt(f, 'live') !== undefined && typeof ownOpt(f, 'live') !== 'string') || !/^[0-9a-f]{64}$/.test(f.sha256)) stop('HARNESS', 'spec: frozen ' + f.name + ' needs name, frozen, live paths and a full sha256');
+        if (typeof f.name !== 'string' || typeof f.frozen !== 'string' || (ownOpt(f, 'live') !== undefined && typeof ownOpt(f, 'live') !== 'string') || !/^[0-9a-f]{64}$/.test(f.sha256)) stop('HARNESS', 'spec: frozen ' + txt(f.name) + ' needs name, frozen, live paths and a full sha256');
         // M16: the name keys the per-name source map and the HEADER transform= field
         if (/[:,\s]/.test(f.name)) stop('HARNESS', 'spec: frozen name ' + JSON.stringify(f.name) + ' must have no ":", "," or space (HEADER transform= field)');
         if (f.name === '' || f.name === '__proto__' || fnames.includes(f.name)) stop('HARNESS', 'spec: frozen name ' + JSON.stringify(f.name) + ' must be non-empty, unique and not __proto__');
@@ -492,7 +501,8 @@ function checkSpec(s) {
     const ids = [];
     for (const l of s.lanes) {
         keysOk(l, LANE_KEYS, 'lane');
-        if (typeof l.id !== 'string' || !LANE_ID_RE.test(l.id) || l.id === '__proto__' || ids.includes(l.id)) stop('HARNESS', 'spec: lane id ' + l.id + ' bad or duplicated');
+        if (typeof l.id !== 'string' || !LANE_ID_RE.test(l.id) || l.id === '__proto__' || ids.includes(l.id)) stop('HARNESS', 'spec: lane id ' + txt(l.id) + ' bad or duplicated');
+        if (l.id === 'ALL') stop('HARNESS', 'spec: lane id ALL is reserved (--run ALL selects every lane)');
         ids.push(l.id);
         if (!isInt(l.ops) || l.ops < 4 || (l.ops & (l.ops - 1)) !== 0 || l.ops > (1 << 24)) stop('HARNESS', 'spec: ' + l.id + '.ops must be a power of two in [4, 2^24]');
         if (!isInt(l.minWindow) || l.minWindow < 1 || l.minWindow > (l.ops >>> 1)) stop('HARNESS', 'spec: ' + l.id + '.minWindow must be an integer in [1, ops / 2]');
@@ -505,14 +515,14 @@ function checkSpec(s) {
         checkCol(l.B, l.id + '.B', fnames);
     }
     keysOk(s.gated, ids, 'gated');
-    for (const id of Object.keys(s.gated)) if (!WORDS.includes(s.gated[id])) stop('HARNESS', 'spec: gated ' + id + ' word ' + s.gated[id]);
+    for (const id of Object.keys(s.gated)) if (!WORDS.includes(s.gated[id])) stop('HARNESS', 'spec: gated ' + id + ' word ' + txt(s.gated[id]));
     if (Object.keys(s.gated).length === 0) stop('HARNESS', 'spec: gated must name at least one lane');
     const shapeIn = ownOpt(s, 'shape'), extra = shapeIn === undefined ? [] : shapeIn;
     if (!Array.isArray(extra)) stop('HARNESS', 'spec: shape must be an array of [key, value]');
     const skeys = [];
     for (const kv of extra) {
         // M16: string key and value (no coercion), keys unique, no HEADER rung= token as a key
-        if (!Array.isArray(kv) || kv.length !== 2 || typeof kv[0] !== 'string' || typeof kv[1] !== 'string' || !/^[A-Za-z][A-Za-z0-9]*$/.test(kv[0]) || !/^\S+$/.test(kv[1]) || SHAPE_RESERVED.includes(kv[0]) || skeys.includes(kv[0])) stop('HARNESS', 'spec: bad shape entry ' + JSON.stringify(kv));
+        if (!Array.isArray(kv) || kv.length !== 2 || typeof kv[0] !== 'string' || typeof kv[1] !== 'string' || !/^[A-Za-z][A-Za-z0-9]*$/.test(kv[0]) || !/^\S+$/.test(kv[1]) || SHAPE_RESERVED.includes(kv[0]) || skeys.includes(kv[0])) stop('HARNESS', 'spec: bad shape entry ' + show(kv));
         skeys.push(kv[0]);
     }
     const hc = ownOpt(s, 'harnessControls'), sK = ownOpt(s, 'K'), sC = ownOpt(s, 'C');
@@ -622,16 +632,20 @@ function refAll(L) {
 }
 /** Per copy: every typed array of lane.data copied, scalars kept; anything else is HARNESS (never shared state). M5: a
  *  Buffer is copied into a fresh non-pool Buffer (Buffer#slice is a view), a DataView over a fresh slice of its bytes,
- *  every other view by .slice(); a copy that still shares the source's ArrayBuffer is STOP HARNESS (fail closed). */
+ *  every other view by .slice(); a view with no .slice (another realm's DataView, B24) and a copy that still shares the
+ *  source's ArrayBuffer are STOP HARNESS (fail closed). */
 function copyView(v, k) {
     let c;
     if (Buffer.isBuffer(v)) { c = Buffer.alloc(v.length); c.set(v); }
     else if (v instanceof DataView) c = new DataView(v.buffer.slice(v.byteOffset, v.byteOffset + v.byteLength));
-    else c = v.slice();
+    else if (typeof v.slice === 'function') c = v.slice();
+    else stop('HARNESS', 'lane data.' + k + ': only typed arrays and scalars are copied per copy');
     if (!ArrayBuffer.isView(c) || c.buffer === v.buffer) stop('HARNESS', 'lane data.' + k + ': the per-copy copy shares the lane data\'s buffer (no copy made)');
     return c;
 }
+/** An own '__proto__' key (JSON.parse makes one) is STOP HARNESS: `out[k] = v` would set the copy's prototype, not a key. */
 function copyData(d) {
+    if (Object.keys(d).includes('__proto__')) stop('HARNESS', 'lane data.__proto__: a data key named __proto__ is refused (the per-copy copy cannot hold it)');
     const out = {};
     for (const k of Object.keys(d)) {
         const v = d[k];
@@ -720,8 +734,10 @@ const REALM_VIEWS = new Set(['DataView', 'Int8Array', 'Uint8Array', 'Uint8Clampe
     'Uint32Array', 'Float16Array', 'Float32Array', 'Float64Array', 'BigInt64Array', 'BigUint64Array']);
 const TA_TAG = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(Uint8Array.prototype), Symbol.toStringTag).get;
 /** The main-realm data encoder (allowlist): per lane.data key, in key order, [op, key, primitive] for the probe realm's
- *  p9; anything that is not an allowlisted view or a number / string / boolean is copyData's STOP HARNESS. */
+ *  p9; anything that is not an allowlisted view or a number / string / boolean is copyData's STOP HARNESS, and so is an own
+ *  '__proto__' key: copyData first runs after PROV start, this encoder runs pre-clock. */
 function realmData(d) {
+    if (Object.keys(d).includes('__proto__')) stop('HARNESS', 'lane data.__proto__: a data key named __proto__ is refused (the per-copy copy cannot hold it)');
     const out = [];
     for (const k of Object.keys(d)) {
         const v = d[k];
@@ -896,14 +912,16 @@ function sizeReps(e, n) {
     return reps;
 }
 const roundStart = (L, r) => Math.imul(r + 1, 39313) & (L.NQ - 1);
-/** C-59: a non-null workFloor reason must read "<KIND> <text>", hold no control character, '; ' or ']' (C-83), and must
- *  not start with a tool VOID kind (TOOL_VOID_KINDS, prefix match); else STOP HARNESS. Shared by floorSweep (pre-clock) and floorReason (the backstop). */
+/** C-59: a non-null workFloor reason must read "<KIND> <text>" (one space, then a non-space: the judge's VOID item grammar,
+ *  written here on its own), hold no control character, '; ' or ']' (C-83), and must not start with a tool VOID kind
+ *  (TOOL_VOID_KINDS, prefix match); else STOP HARNESS, the reason printed by show(), so a BigInt or cyclic one STOPs too.
+ *  Shared by floorSweep (pre-clock) and floorReason (the backstop). */
 function floorCheck(id, r, start, n) {
-    if (typeof r !== 'string' || !/^[A-Z][A-Z0-9-]* /.test(r)) stop('HARNESS', id + ': workFloor reason must be "<KIND> <text>", got ' + JSON.stringify(r));
+    if (typeof r !== 'string' || !/^[A-Z][A-Z0-9-]* \S/.test(r)) stop('HARNESS', id + ': workFloor reason must be "<KIND> <text>", got ' + show(r));
     // M8 / M12 / Q-FX2-BRACKET: the reason is one VOID line and one VOID=[...] item: no control character, '; ' or ']'
-    if (/[\x00-\x1f\x7f]/.test(r) || r.includes('; ') || r.includes(']')) stop('HARNESS', 'spec: ' + id + '.workFloor(' + start + ', ' + n + ') reason ' + JSON.stringify(r) + ' holds a control character, "; " or "]" (one VOID line, one VOID=[...] item)');
+    if (/[\x00-\x1f\x7f]/.test(r) || r.includes('; ') || r.includes(']')) stop('HARNESS', 'spec: ' + id + '.workFloor(' + start + ', ' + n + ') reason ' + show(r) + ' holds a control character, "; " or "]" (one VOID line, one VOID=[...] item)');
     const k = TOOL_VOID_KINDS.find((v) => r.startsWith(v));
-    if (k !== undefined) stop('HARNESS', 'spec: ' + id + '.workFloor(' + start + ', ' + n + ') reason ' + JSON.stringify(r) + ' starts with the tool VOID kind ' + k + ' (reserved, C-59)');
+    if (k !== undefined) stop('HARNESS', 'spec: ' + id + '.workFloor(' + start + ', ' + n + ') reason ' + show(r) + ' starts with the tool VOID kind ' + k + ' (reserved, C-59)');
 }
 function floorReason(L, starts, n) {
     if (ownOpt(L.spec, 'workFloor') === undefined) return null;
@@ -1221,13 +1239,13 @@ async function runLane(ctx, L, cols, K, inject) {
 // the C-75 tool-sha note). Two dialects (C-27):
 //   TOOL (dialect omitted): every check below, incl. the tool-only ones: the HEADER spec line (laneSha required, C-33),
 //     reps / AB / n-a (C-11), warm (RESULT warm=1, one WARM line per lane, RAW columns of exactly K values: C-12 / C-28;
-//     RAW AB / WARM AB/A exactly when reps differ and every RAW value a finite number: C-34; RESULT reps parsed once on
-//     every lane, gated or reported, else run shape: C-42; RESULT ab / B/AB / wordAB not n/a plus one bop AB entry exactly
+//     RAW AB / WARM AB/A exactly when reps differ and every RAW value a finite number, or NaN beside its VOID NAN item:
+//     C-34 / C-94 (7); RESULT reps parsed once on every lane, gated or reported, else run shape: C-42; RESULT ab / B/AB / wordAB not n/a plus one bop AB entry exactly
 //     when reps differ, all three n/a and no bop AB entry when equal, on every lane, else run shape: C-47; the RESULT reps
 //     AB part present with n = B reps exactly when reps differ, on every lane, else run shape: C-50; WARM columns exactly
-//     A/A B/A AA/A SLOW/A [AB/A] in that order, each value finite: C-40; RAW columns exactly B/A AA SLOW [AB], each once:
-//     C-41; RESULT ab / B/AB finite where not n/a, wordAB = the word its B/AB reads, one bop field of known keys and numeric
-//     values, on every lane, else run shape: C-51; the rest of the RESULT line (A, B, B/A, B-A, aa, slow grammar with NaN only
+//     A/A B/A AA/A SLOW/A [AB/A] in that order, each value finite (or that same NaN): C-40; RAW columns exactly
+//     B/A AA SLOW [AB], each once: C-41; RESULT ab / B/AB finite where not n/a (or that same NaN, wordAB then NONE), wordAB
+//     = the word its B/AB reads, one bop field of known keys and numeric values, on every lane, else run shape: C-51; the rest of the RESULT line (A, B, B/A, B-A, aa, slow grammar with NaN only
 //     beside its VOID NAN item, word = its B/A word, win / spin integers, the tag as the spec gates the lane): C-54; a negative
 //     bop value: C-55; exactly the producer's RESULT fields in its order, C-54 numbers finite: C-56; FX-3 (C-83): every
 //     RESULT field read from the text before ' VOID=[' (M12), win / spin / reps A, B canonical integers >= 1 with reps compared
@@ -1267,6 +1285,8 @@ const RESULT_NUMS = Object.freeze([['A', '', ['A']], ['B', '', ['B']], ['B/A', '
 // must print before PROV end (REPORTED / VERDICT follow it; harnessControls runs, and STOPs, before PROV end: C-76)
 const VOID_ITEM_RE = /^[A-Z][A-Z0-9-]* \S/;
 const VOID_LINE_RE = /^VOID [A-Z][A-Z0-9-]* lane=(\S+): \S/;
+// FX-6J (C-94 (2) #5b, C-84 Q-FX4-STRAY): a RESULT / RAW / WARM line (exact one-space head) with no `lane=<id> ` after it
+const STRAY_RE = /^(?:RESULT|RAW|WARM) (?!lane=\S+ )/;
 const JUDGED_HEADS = Object.freeze(['HEADER rung=', 'HEADER spec ', 'PROV start ', 'RESULT ', 'WARM ', 'RAW ', 'VOID ', 'HEADER frozen ', 'CONTROL ', 'SETTLE ', 'WINDOW ', 'HEADER GATED ']);
 // FX-4 (C-73, C-84): the producer's HEADER frozen / CONTROL gc-window / SETTLE / WINDOW lines as runGate, gcControl and
 // runLane print them (written here from those prints, never shared with them); integers canonical (0 | -?[1-9]\d*), so a
@@ -1291,21 +1311,23 @@ function judgeFail(msg) { throw new Error('judgeSpec: ' + msg); }
 const isPlain = (o) => o !== null && typeof o === 'object' && !Array.isArray(o) && (Object.getPrototypeOf(o) === Object.prototype || Object.getPrototypeOf(o) === null) && Object.getOwnPropertySymbols(o).length === 0;
 /** judgeSpec({ laneIds, gated, shape?, K?, C?, run?, laneSha, dialect? }) -> a frozen judging spec. Throws an Error naming
  *  the first bad input: a non-plain object or an unknown key (did-you-mean; the A/A band, SLOW and ALLOC limits are module
- *  constants AA_LO .. ALLOC_MAX, never keys), an unknown dialect, bad / duplicated lane ids, an empty gated map, a gated id
- *  not in laneIds, a gated word not FASTER / SLOWER / WITHIN, K / C outside C-19, a shape that is not [string, string]
- *  pairs, a bad run, and (TOOL dialect only, C-33) a laneSha that is not 64 lowercase hex. The legacy dialect ignores
- *  laneSha (its spec stores null). */
+ *  constants AA_LO .. ALLOC_MAX, never keys), an unknown dialect, bad / duplicated lane ids, the reserved lane id ALL (both
+ *  dialects), an empty gated map, a gated id not in laneIds, a gated word not FASTER / SLOWER / WITHIN, K / C outside
+ *  C-19, a shape that is not [string, string] pairs, a bad run, and (TOOL dialect only, C-33) a laneSha that is not 64 lowercase hex. The legacy dialect ignores
+ *  laneSha (its spec stores null). C-94 (3): every key, gated word and shape slot is read exactly once, so a getter cannot
+ *  pass one value to the check and another to the returned spec. */
 export function judgeSpec(o) {
     if (!isPlain(o)) judgeFail('the argument must be a plain object (own keys, no prototype or Symbol keys)');
     for (const k of Object.keys(o)) if (!JUDGE_KEYS.includes(k)) judgeFail('unknown key ' + k + didYouMean(k, JUDGE_KEYS) + ' (allowed: ' + JUDGE_KEYS.join(', ') + ')');
     // own keys only (r2: a key inherited through the prototype chain, e.g. a polluted Object.prototype.dialect, is never read)
     const own = (k) => (Object.hasOwn(o, k) ? o[k] : undefined);
     const dialect = own('dialect'), laneIds = own('laneIds'), gatedIn = own('gated'), Kin = own('K'), Cin = own('C'), shapeOwn = own('shape'), runIn = own('run'), shaIn = own('laneSha');
-    if (dialect !== undefined && dialect !== DIALECT_7E) judgeFail('unknown dialect ' + JSON.stringify(dialect) + ' (omit it for the tool dialect, or ' + JSON.stringify(DIALECT_7E) + ')');
+    if (dialect !== undefined && dialect !== DIALECT_7E) judgeFail('unknown dialect ' + show(dialect) + ' (omit it for the tool dialect, or ' + JSON.stringify(DIALECT_7E) + ')');
     if (!Array.isArray(laneIds) || laneIds.length === 0) judgeFail('laneIds must be a non-empty array of lane ids');
     const ids = [];
     for (const id of laneIds) {
-        if (typeof id !== 'string' || !LANE_ID_RE.test(id) || id === '__proto__' || ids.includes(id)) judgeFail('lane id ' + JSON.stringify(id) + ' bad or duplicated');
+        if (typeof id !== 'string' || !LANE_ID_RE.test(id) || id === '__proto__' || ids.includes(id)) judgeFail('lane id ' + show(id) + ' bad or duplicated');
+        if (id === 'ALL') judgeFail('lane id "ALL" is reserved (--run ALL selects every lane)');
         ids.push(id);
     }
     if (!isPlain(gatedIn)) judgeFail('gated must be a plain object { laneId: word }');
@@ -1314,55 +1336,63 @@ export function judgeSpec(o) {
     const gated = {};
     for (const id of gk) {
         if (!ids.includes(id)) judgeFail('gated lane ' + id + ' not in laneIds');
-        if (!WORDS.includes(gatedIn[id])) judgeFail('gated ' + id + ' word ' + String(gatedIn[id]) + ' (want ' + WORDS.join(', ') + ')');
-        gated[id] = gatedIn[id];
+        const w = gatedIn[id];   // C-94 (3): read once; the word checked is the word kept
+        if (!WORDS.includes(w)) judgeFail('gated ' + id + ' word ' + txt(w) + ' (want ' + WORDS.join(', ') + ')');
+        gated[id] = w;
     }
     const K = Kin === undefined ? K_ROUNDS : Kin, C = Cin === undefined ? C_COPIES : Cin;
-    if (!isInt(K) || K < K_ROUNDS || K > K_MAX) judgeFail('K ' + String(Kin) + ' must be an integer in [' + K_ROUNDS + ', ' + K_MAX + '] (C-4: never lower than the tool K)');
-    if (!isInt(C) || C < C_COPIES || C > C_MAX) judgeFail('C ' + String(Cin) + ' must be an integer in [' + C_COPIES + ', ' + C_MAX + '] (C-4: never lower than the tool C)');
+    if (!isInt(K) || K < K_ROUNDS || K > K_MAX) judgeFail('K ' + txt(Kin) + ' must be an integer in [' + K_ROUNDS + ', ' + K_MAX + '] (C-4: never lower than the tool K)');
+    if (!isInt(C) || C < C_COPIES || C > C_MAX) judgeFail('C ' + txt(Cin) + ' must be an integer in [' + C_COPIES + ', ' + C_MAX + '] (C-4: never lower than the tool C)');
     const shapeIn = shapeOwn === undefined ? [] : shapeOwn;
     if (!Array.isArray(shapeIn)) judgeFail('shape must be an array of [key, value] string pairs');
     const shape = [], keys = [];
     for (const kv of shapeIn) {
-        if (!Array.isArray(kv) || kv.length !== 2 || typeof kv[0] !== 'string' || typeof kv[1] !== 'string' || !SHAPE_KEY_RE.test(kv[0]) || !/^\S+$/.test(kv[1]) || keys.includes(kv[0])) {
-            judgeFail('bad shape entry ' + JSON.stringify(kv) + ' (want [key, value]: key letters / digits, value a string with no whitespace, keys unique)');
+        // C-94 (3): each slot of a 2-slot entry is read once; the pair checked is the pair kept (and the pair a refusal prints)
+        const two = Array.isArray(kv) && kv.length === 2, k = two ? kv[0] : undefined, v = two ? kv[1] : undefined;
+        if (typeof k !== 'string' || typeof v !== 'string' || !SHAPE_KEY_RE.test(k) || !/^\S+$/.test(v) || keys.includes(k)) {
+            judgeFail('bad shape entry ' + show(two ? [k, v] : kv) + ' (want [key, value]: key letters / digits, value a string with no whitespace, keys unique)');
         }
-        keys.push(kv[0]);
-        shape.push(Object.freeze([kv[0], kv[1]]));
+        keys.push(k);
+        shape.push(Object.freeze([k, v]));
     }
     const run = runIn === undefined ? 'ALL' : runIn;
     if (typeof run !== 'string' || !/^\S+$/.test(run)) judgeFail('run must be a string with no whitespace (default ALL)');
     let laneSha = null;
     if (dialect === undefined) {
-        if (typeof shaIn !== 'string' || !HEX64_RE.test(shaIn)) judgeFail('laneSha ' + (shaIn === undefined ? 'missing' : JSON.stringify(shaIn)) + ': the tool dialect requires the gate file sha256, 64 lowercase hex (C-33)');
+        if (typeof shaIn !== 'string' || !HEX64_RE.test(shaIn)) judgeFail('laneSha ' + (shaIn === undefined ? 'missing' : show(shaIn)) + ': the tool dialect requires the gate file sha256, 64 lowercase hex (C-33)');
         laneSha = shaIn;
     }
     return Object.freeze({ laneIds: Object.freeze(ids), gated: Object.freeze(gated), shape: Object.freeze(shape), K, C, run, laneSha, dialect });
 }
 /** The belt (C-14 / C-33): a spec object built WITHOUT judgeSpec is checked for the fail-open states, then (M15) its own
- *  JUDGE_KEYS go through judgeSpec itself; -> a reason string | the judgeSpec result verdictOf judges with. */
+ *  JUDGE_KEYS go through judgeSpec itself; -> a reason string | the judgeSpec result verdictOf judges with. C-94 (3): each
+ *  own JUDGE_KEYS value is copied once first and only that copy is judged; a getter that throws is a reason, never a throw. */
 const ownDialect = (sp) => (Object.hasOwn(sp, 'dialect') ? sp.dialect : undefined);   // r2: own keys only (never the prototype chain)
 const ownLaneSha = (sp) => (Object.hasOwn(sp, 'laneSha') ? sp.laneSha : undefined);
 function judgeBelt(sp) {
-    // C-84 Q-FX4B-HASOWN (a): every JUDGE_KEYS key is read through Object.hasOwn only (laneIds, shape and gated too)
-    const own = (k) => (Object.hasOwn(sp, k) ? sp[k] : undefined);
-    const dialect = ownDialect(sp), laneSha = ownLaneSha(sp), laneIds = own('laneIds'), shapeIn = own('shape'), gated = own('gated');
+    // C-84 Q-FX4B-HASOWN (a): every JUDGE_KEYS key is read through Object.hasOwn only (laneIds, shape and gated too), and
+    // (C-94 (3)) read once, here: every check below and judgeSpec see only the copy c
+    const c = {};
+    try {
+        for (const k of JUDGE_KEYS) if (Object.hasOwn(sp, k)) c[k] = sp[k];
+    } catch (e) { return 'judgeSpec refused it: ' + txt(e && e.message); }
+    const own = (k) => (Object.hasOwn(c, k) ? c[k] : undefined);
+    const dialect = ownDialect(c), laneSha = ownLaneSha(c), laneIds = own('laneIds'), shapeIn = own('shape'), gated = own('gated');
     // ... and a JUDGE_KEYS key present only on the prototype chain is an invalid judge spec, never its inherited value
     // (laneIds / shape / gated named here; an inherited laneSha keeps its C-33 text below; every other key after it)
     const inh = JUDGE_KEYS.filter((k) => !Object.hasOwn(sp, k) && k in sp);
     const inhTxt = 'judge spec key(s) ' + inh.join(', ') + ' only on the prototype chain (C-84 Q-FX4B-HASOWN: own keys only)';
-    if (dialect !== undefined && dialect !== DIALECT_7E) return 'unknown dialect ' + JSON.stringify(dialect);
+    if (dialect !== undefined && dialect !== DIALECT_7E) return 'unknown dialect ' + show(dialect);
     if (inh.includes('laneIds') || inh.includes('shape') || inh.includes('gated')) return inhTxt;
     if (!Array.isArray(laneIds) || !Array.isArray(shapeIn)) return 'laneIds / shape not arrays';
     if (gated === null || typeof gated !== 'object' || Object.keys(gated).length === 0) return 'gated is empty (C-14: never a PASS)';
     if (dialect === undefined && (typeof laneSha !== 'string' || !HEX64_RE.test(laneSha))) return 'laneSha is not 64 lowercase hex in the tool dialect (C-33)';
     if (inh.length > 0) return inhTxt;
-    // M15: every other refusal is judgeSpec's own, on sp's OWN JUDGE_KEYS (an inherited or a non-judge key is never read)
+    // M15: every other refusal is judgeSpec's own, on the copy of sp's OWN JUDGE_KEYS (an inherited or a non-judge key is
+    // never read)
     try {
-        const o = {};
-        for (const k of JUDGE_KEYS) if (Object.hasOwn(sp, k)) o[k] = sp[k];
-        return judgeSpec(o);
-    } catch (e) { return 'judgeSpec refused it: ' + String(e && e.message); }
+        return judgeSpec(c);
+    } catch (e) { return 'judgeSpec refused it: ' + txt(e && e.message); }
 }
 const escRe = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const headReOf = (shape) => new RegExp('^HEADER rung=(\\S+) (TIMED|ORACLE-ONLY \\(no clock\\)) node (\\S+)(?: arch (\\S+))? v8 (\\S+) cpu (.+) K=(\\S+) C=(\\S+)' +
@@ -1385,6 +1415,10 @@ function field(line, key) {
 }
 // FX-3 M12 (TOOL only): a RESULT line's field text, before its ' VOID=[' tail (a tail item never shadows a field)
 const preVoid = (l) => { const i = l.indexOf(' VOID=['); return i < 0 ? l : l.slice(0, i); };
+// FX-6J (C-94 (7), C-51 as amended; TOOL only): the columns a whole RESULT line's VOID tail names in `NAN <COL>` items, and
+// whether they license a NaN in a value computed from A and column c (B/A reads c = B; AA, SLOW and AB read themselves)
+const nanColsOf = (rL) => { const vt = rL.indexOf(' VOID=['); return vt < 0 ? [] : rL.slice(vt + 7).replace(/\]$/, '').split('; ').filter((v) => /^NAN [A-Z]+$/.test(v)).map((v) => v.slice(4)); };
+const nanFrom = (nanV, c) => nanV.includes('A') || nanV.includes(c === 'B/A' ? 'B' : c);
 function stat3(t) {
     const m = t === null ? null : /^([^[\]]*)\[([^[\]]*)\.\.([^[\]]*)\]$/.exec(t);
     return m === null ? { med: NaN, q1: NaN, q3: NaN } : { med: num(m[1]), q1: num(m[2]), q3: num(m[3]) };
@@ -1455,7 +1489,8 @@ function laneStateG(tool, id, line, voidKinds, winBytes) {
     return { id, word: printed, ratio, clean: why.length === 0, why };
 }
 /** TOOL only (C-12 / C-28 / C-34 / C-42): RESULT warm=1, exactly one WARM line and one RAW line per lane, every RAW column
- *  (B/A, AA, SLOW, and AB when printed) holding exactly K values, each a finite number (NUM_RE); RAW AB and WARM AB/A
+ *  (B/A, AA, SLOW, and AB when printed) holding exactly K values, each a finite number (NUM_RE) or, beside the lane's VOID
+ *  NAN item of a column it is computed from, NaN (C-94 (7): RAW, WARM, and RESULT ab / B/AB alike); RAW AB and WARM AB/A
  *  present exactly when that lane's RESULT reps differ (C-11 on every line family); a RESULT reps field unparsed or
  *  printed twice on any lane (C-42); RESULT ab / B/AB / wordAB and the bop AB entry against that lane's reps (C-47); the
  *  RESULT reps AB part against that lane's reps (C-50); the WARM column grammar and finite values (C-40); the RAW column
@@ -1465,7 +1500,7 @@ function laneStateG(tool, id, line, voidKinds, winBytes) {
  *  win / spin and the reps A / B parts canonical integers >= 1, reps compared as text (M10); a parsed VOID tail is not empty
  *  and every '; ' item reads <KIND> <text> (M11, Q-FX3-TAILKIND (a)). The RAW / WARM VALUES against RESULT (C-74: RAW
  *  vs the printed quartiles, quartile order, every value > 0) are statsShape's, run after this; warmShape checks only
- *  their grammar, count and finiteness. Appends run-shape reasons to `shape`. */
+ *  their grammar, count and finiteness (NaN rule included). Appends run-shape reasons to `shape`. */
 function warmShape(sp, lines, res, shape) {
     const ids = sp.laneIds;
     const warmBad = [];
@@ -1505,6 +1540,7 @@ function warmShape(sp, lines, res, shape) {
             shape.push('RESULT lane=' + id + ' reps ' + (nReps >= 2 ? 'printed ' + nReps + ' times' : rt + ' unparsed (want A:<n>,B:<n>[,AB:<n>])') + ' (C-42: the C-34 AB rule is unverifiable)');
         }
         const differ = rr === null ? null : rr[1] !== rr[2];
+        const nanV = rL === null ? [] : nanColsOf(rL);   // the lane's VOID NAN columns: C-51, C-54, C-40 and C-34 below read it
         // C-47: the same AB rule on the RESULT line of ANY lane, gated or reported (a reported lane's NOT-CLEAN label never
         // reaches the verdict): reps differ -> ab, B/AB and wordAB each present once (field() null = absent or printed
         // twice) and not n/a, and exactly one AB: entry over the line's bop fields; equal reps -> all three exactly n/a and
@@ -1526,13 +1562,18 @@ function warmShape(sp, lines, res, shape) {
             if (differ === false && rr[3] !== undefined) shape.push('RESULT lane=' + id + ' reps ' + rt + ' AB part with equal reps (C-50: want none)');
         }
         // C-51: the RESULT values' grammar on ANY lane, gated or reported: ab and B/AB finite where not n/a (when n/a is right
-        // is C-47's); the printed wordAB = the word its finite B/AB reads (the judge's own wordG); bop printed exactly once,
-        // each entry <KEY>:<NUM_RE finite> or <KEY>:Infinity (allocBop's disturbed-window value, an ALLOC outcome), keys A, B,
+        // is C-47's), except (Q-FX6J-NANAB (a)) NaN[NaN..NaN] beside a VOID NAN item of A or AB (ab), of B or AB (B/AB; its
+        // wordAB must then read NONE); the printed wordAB = the word its finite B/AB reads (the judge's own wordG); bop printed
+        // exactly once, each entry <KEY>:<NUM_RE finite> or <KEY>:Infinity (allocBop's disturbed-window value, an ALLOC outcome), keys A, B,
         // AA, SLOW once each plus AB (its count against reps is C-47's). Run shape. The outcomes stay laneStateG labels
         // (C-15): REPS-DRIFT, ALLOC bop >= 1/64 (Infinity included, C-55); a negative bop is grammar (C-55).
         if (rl !== null) {
             for (const k of ['ab', 'B/AB']) {
                 const v = field(rl, k);
+                if (v === 'NaN[NaN..NaN]' && (k === 'ab' ? nanFrom(nanV, 'AB') : nanV.includes('B') || nanV.includes('AB'))) {
+                    if (k === 'B/AB' && field(rl, 'wordAB') !== 'NONE') shape.push('RESULT lane=' + id + ' printed wordAB=' + field(rl, 'wordAB') + ' but B/AB ' + v + ' reads NONE (C-51)');
+                    continue;
+                }
                 if (v !== null && v !== 'n/a' && !fin3(stat3(v))) shape.push('RESULT lane=' + id + ' ' + k + '=' + v + ' not finite (C-51)');
             }
             const bab = stat3(field(rl, 'B/AB')), pAB = field(rl, 'wordAB');
@@ -1555,7 +1596,7 @@ function warmShape(sp, lines, res, shape) {
             // C-54: the rest of the RESULT line, any lane: A, B, B/A, B-A, aa, slow in fmtS grammar (NUM_RE[NUM_RE..NUM_RE] + unit),
             // NaN[NaN..NaN] only beside the VOID NAN item of a column that field is computed from; the printed word = the word its
             // B/A reads (wordG; NaN reads NONE, as runLane's wordP() prints); win and spin integers; the tag as the spec gates the lane.
-            const vt = rL.indexOf(' VOID=['), nanV = vt < 0 ? [] : rL.slice(vt + 7).replace(/\]$/, '').split('; ').filter((v) => /^NAN [A-Z]+$/.test(v)).map((v) => v.slice(4));
+            const vt = rL.indexOf(' VOID=[');
             for (const [k, sfx, deps] of RESULT_NUMS) {
                 const t = field(rl, k), x = t !== null && t.endsWith(sfx) ? t.slice(0, t.length - sfx.length) : null;
                 const ok = x !== null && ((STAT_RE.test(x) && fin3(stat3(x))) || (x === 'NaN[NaN..NaN]' && deps.some((c) => nanV.includes(c))));
@@ -1587,8 +1628,9 @@ function warmShape(sp, lines, res, shape) {
             const l = warm.get(id)[0], head = 'WARM lane=' + id + WARM_HEAD;
             if (!l.startsWith(head) || !WARM_COLS_RE.test(l.slice(head.length))) shape.push('WARM lane=' + id + ' line unparsed (C-40: want A/A B/A AA/A SLOW/A [AB/A] in that order)');
             else {
-                // C-40: every <COL>/A= value NUM_RE and finite, any lane (read per token, apart from the column grammar above)
-                const wnf = l.slice(head.length).split(' ').filter((t) => /^[A-Z]+\/A=/.test(t) && !Number.isFinite(num(t.slice(t.indexOf('=') + 1))));
+                // C-40: every <COL>/A= value NUM_RE and finite, any lane (read per token, apart from the column grammar above);
+                // C-94 (7): exactly NaN is legal beside a VOID NAN item of A or of that <COL>
+                const wnf = l.slice(head.length).split(' ').filter((t) => /^[A-Z]+\/A=/.test(t) && !Number.isFinite(num(t.slice(t.indexOf('=') + 1))) && !(t.endsWith('=NaN') && nanFrom(nanV, t.slice(0, t.indexOf('/')))));
                 if (wnf.length > 0) shape.push('WARM lane=' + id + ' value ' + wnf.join(' ') + ' not a finite number (C-40)');
                 if (differ !== null) {
                     const nWab = l.slice(head.length).split(' ').filter((t) => t.startsWith('AB/A=')).length;
@@ -1612,7 +1654,8 @@ function warmShape(sp, lines, res, shape) {
                 if (t === null) { if (c !== 'AB') shape.push('RAW lane=' + id + ' ' + c + ' column missing'); continue; }
                 const vs = t.split(',');
                 if (vs.length !== sp.K || vs.some((v) => v === '')) shape.push('RAW lane=' + id + ' ' + c + ' holds ' + vs.length + ' values (want K=' + sp.K + ')');
-                const nf = vs.find((v) => !Number.isFinite(num(v)));
+                // C-94 (7): exactly NaN is legal beside a VOID NAN item of a column this one is computed from; no other non-number is
+                const nf = vs.find((v) => !Number.isFinite(num(v)) && !(v === 'NaN' && nanFrom(nanV, c)));
                 if (nf !== undefined) shape.push('RAW lane=' + id + ' ' + c + ' value ' + JSON.stringify(nf) + ' not a finite number (C-34 / C-14)');
             }
         }
@@ -1727,13 +1770,15 @@ const rawOff = (a, b) => !(Math.abs(a - b) <= RAW_TOL + RAW_EPS);
 /** TOOL only, FX-4B (C-74, C-84 Q-FX4-NSOP (a)): per spec lane with one RESULT line (fields read before ' VOID=[', M12):
  *  every RAW token holds '='; med / q1 / q3 of RESULT B/A, aa, slow and ab each within 0.00055 of the same quantiles the
  *  judge re-derives from RAW B/A, AA, SLOW, AB (only where the field is a finite triple and the column holds exactly K
- *  finite values: every other case already carries a C-34 / C-47 / C-54 reason); q1 <= med <= q3 on A, B, B/A, B-A, aa,
- *  slow, ab, B/AB; med, q1 and q3 > 0 on A and B (ns/op), B/A, aa, slow, ab, B/AB; every finite RAW value and every
- *  finite WARM value > 0. A, B, B-A and B/AB are never re-derived (no RAW column holds them). Appends run-shape reasons
- *  to `shape`. */
+ *  finite values; a finite triple over a NaN its VOID NAN item allows is its own reason here, C-94 (7); a NaN triple beside
+ *  that item has nothing to compare; every other case already carries a C-34 / C-47 / C-51 / C-54 reason);
+ *  q1 <= med <= q3 on A, B, B/A, B-A, aa, slow, ab, B/AB; med, q1 and q3 > 0 on A and B (ns/op), B/A, aa, slow, ab, B/AB
+ *  (a B/A of 0 names the printed precision, C-94 (6)); every finite RAW value and every finite WARM value > 0. A, B, B-A
+ *  and B/AB are never re-derived (no RAW column holds them). Appends run-shape reasons to `shape`. */
 function statsShape(sp, lines, res, shape) {
     for (const id of sp.laneIds) {
         if (!res.has(id) || res.get(id).length !== 1) continue;
+        const nanV = nanColsOf(res.get(id)[0]);
         const rl = preVoid(res.get(id)[0]), rawHead = 'RAW lane=' + id + ' ', warmHead = 'WARM lane=' + id + WARM_HEAD;
         const raws = lines.filter((l) => l.startsWith(rawHead)), raw = raws.length === 1 ? raws[0] : null;
         const warms = lines.filter((l) => l.startsWith('WARM lane=' + id + ' ')), warm = warms.length === 1 ? warms[0] : null;
@@ -1741,6 +1786,8 @@ function statsShape(sp, lines, res, shape) {
         for (const [k, col] of STAT_RAW) {
             const t = field(rl, k), s = stat3(t), ct = raw === null ? null : field(raw, col);
             if (!fin3(s) || ct === null) continue;
+            // C-94 (7): summarize() prints NaN for a column with any non-finite round, so a finite triple over a NaN is not its print
+            if (ct.split(',').includes('NaN') && nanFrom(nanV, col)) shape.push('RESULT lane=' + id + ' ' + k + '=' + t + ' finite but RAW ' + col + ' holds a NaN round (C-74: want NaN[NaN..NaN])');
             const vs = ct.split(',').map(num);
             if (vs.length !== sp.K || !vs.every(Number.isFinite)) continue;
             const d = summ3G(vs);
@@ -1752,7 +1799,8 @@ function statsShape(sp, lines, res, shape) {
         }
         for (const k of STAT_POS) {
             const t = field(rl, k), s = stat3(t);
-            if (fin3(s) && !(s.med > 0 && s.q1 > 0 && s.q3 > 0)) shape.push('RESULT lane=' + id + ' ' + k + '=' + t + ' not > 0 (C-74)');
+            if (fin3(s) && !(s.med > 0 && s.q1 > 0 && s.q3 > 0)) shape.push('RESULT lane=' + id + ' ' + k + '=' + t + ' not > 0 (C-74)' +
+                (k === 'B/A' && s.med >= 0 && s.q1 >= 0 && s.q3 >= 0 ? ': below the printed precision (B/A prints 3 decimals; a ratio under 0.0005, B more than 2000x faster than A, prints 0.000)' : ''));   // C-94 (6)
         }
         if (raw !== null) {
             for (const col of RAW_COLS) {
@@ -1783,8 +1831,9 @@ const laneTxt = (s) => s.id + ' ' + s.word + ' ' + fmtS(s.ratio, 3);
  *  it: <msg>'); the log is then judged with that judgeSpec result only, never the caller's object. TOOL dialect (FX-3,
  *  C-83): a VOID line off 'VOID <KIND> lane=<id>: <text>' or on a lane not in the spec, a HEADER cpu holding K= / inject=,
  *  PROV end before PROV start, a HEADER rung= / HEADER spec / PROV start / RESULT / WARM / RAW / VOID line after PROV end,
- *  and a line holding a CR are run shape. FX-4 (C-73, C-84, TOOL dialect): not one SETTLE + one WINDOW line per lane or
- *  either unparsed, a SETTLE / WINDOW line off its lane=<id> head or before PROV start, a settled= word its pass-bytes
+ *  a line holding a CR, an element holding a LF (one log line per element, as the CLI splits it) and a RESULT / RAW / WARM
+ *  line with no `lane=<id> ` after its head (FX-6J, C-94) are run shape. FX-4 (C-73, C-84, TOOL
+ *  dialect): not one SETTLE + one WINDOW line per lane or either unparsed, a SETTLE / WINDOW line off its lane=<id> head or before PROV start, a settled= word its pass-bytes
  *  contradict, settled=no without VOID TIER-SETTLE, skipped without inject=no-settle, not one CONTROL gc-window ok
  *  line, not one HEADER frozen line per HEADER spec transform= entry (or one for another name, or unparsed), a HEADER
  *  frozen / CONTROL / SETTLE / WINDOW line after PROV end, and (VOIDXCHK, C-83) a RESULT VOID tail that is not its lane's
@@ -1797,10 +1846,14 @@ const laneTxt = (s) => s.id + ' ' + s.word + ' ' + fmtS(s.ratio, 3);
  *  are not the judging spec's gated map, and a HEADER spec line with no `| tool <path> sha256 <8 hex>` tail are run
  *  shape; a well-formed tool sha other than this judge's own is printed on the VERDICT tail
  *  (` | tool <log8> (judge <own8>: another build, provenance not checked, C-75)`), never refused.
- *  A non-object spec or a non-array lines throws a TypeError. */
+ *  FX-6J (C-94): a hand-built spec's own keys are each read once (judgeBelt); a B/A that prints 0.000 names the printed
+ *  precision; RAW, WARM, ab and B/AB may read NaN beside the lane's VOID NAN item of a column they are computed from.
+ *  A non-object spec, a non-array lines, or a hole / non-string element in lines (both dialects) throws a TypeError. */
 export function verdictOf(sp, lines) {
     if (sp === null || typeof sp !== 'object') throw new TypeError('verdictOf: spec must be a judgeSpec() result');
     if (!Array.isArray(lines)) throw new TypeError('verdictOf: lines must be an array of strings');
+    // C-94 (4): an index loop (some / every / filter skip a hole), before the belt, both dialects
+    for (let i = 0; i < lines.length; i++) if (typeof lines[i] !== 'string') throw new TypeError('verdictOf: lines must be an array of strings');
     const belt = judgeBelt(sp);
     if (typeof belt === 'string') return { code: 2, reported: 'REPORTED (never read by the verdict) none: the judging spec was refused', text: 'VERDICT NO VERDICT (judge spec) ' + belt };
     sp = belt;   // M15: from here on the judge reads only the judgeSpec result, never the caller's object
@@ -1880,6 +1933,9 @@ export function verdictOf(sp, lines) {
         }
         if (vBad.length > 0) shape.push(vBad.length + ' VOID line(s) off grammar ' + vBad.join(',') + ' (C-83: want VOID <KIND> lane=<id>: <text>)');
         if (vGhost.length > 0) shape.push('VOID line(s) for unknown lane(s) ' + vGhost.join(','));
+        // FX-6J (#5b): a RESULT / RAW / WARM line off its lane=<id> head is read by no other check, so it is refused here
+        const stray = lines.filter((l) => STRAY_RE.test(l)).map((l) => JSON.stringify(l.slice(0, 120)));
+        if (stray.length > 0) shape.push(stray.length + ' RESULT / RAW / WARM line(s) off grammar ' + stray.join(',') + ' (C-84 Q-FX4-STRAY: want <HEAD> lane=<id> <text>)');
         // M14-light: PROV end not before PROV start (both parsed above), and printed after every judged line family
         const ps = lines.filter((l) => l.startsWith('PROV start ')), pe = lines.filter((l) => l.startsWith('PROV end '));
         const pms = ps.length === 1 ? PROV_RE.exec(ps[0]) : null, pme = pe.length === 1 ? PROV_RE.exec(pe[0]) : null;
@@ -1891,6 +1947,9 @@ export function verdictOf(sp, lines) {
         }
         const nCR = lines.filter((l) => l.includes('\r')).length;
         if (nCR > 0) shape.push(nCR + ' line(s) hold a CR (the tool prints LF)');
+        // C-94 (4): API == CLI. The CLI splits a log at every LF, so an element holding one is not a log line
+        const nLF = lines.filter((l) => l.includes('\n')).length;
+        if (nLF > 0) shape.push(nLF + ' line(s) hold a LF (one log line per element, as the CLI splits it)');
         // FX-4 (C-73, C-84): the SETTLE / WINDOW / CONTROL / HEADER frozen lines, then VOIDXCHK (C-83); their reasons come last
         winBytes = windowShape(sp, lines, res, hInj, shape);
         voidXchk(sp, lines, res, shape);
@@ -1943,6 +2002,8 @@ export function verdictOf(sp, lines) {
 }
 
 // ---------------------------------------------------------------- provenance, CLI (ab-gate :1024-1068)
+/** One PROV line: load averages, the other node processes at >= 10% CPU, the quiet-lock host. A ps failure message can span
+ *  lines, so each run of control characters / U+2028 / U+2029 in the busy text prints as one space (PROV_RE reads one line). */
 function provenance(ctx, tag) {
     const la = os.loadavg().map((x) => x.toFixed(2)).join(' ');
     let busy = '';
@@ -1950,6 +2011,7 @@ function provenance(ctx, tag) {
         const out = execFileSync('ps', ['-Ao', 'pcpu=,pid=,comm='], { encoding: 'utf8' });
         busy = out.split('\n').map((l) => l.trim()).filter((l) => l && /(^|\/)node( |$)/.test(l.split(/\s+/).slice(2).join(' ')) && Number(l.split(/\s+/)[0]) >= 10 && Number(l.split(/\s+/)[1]) !== process.pid).join(' | ');
     } catch (e) { busy = 'ps failed: ' + e.message; }
+    busy = busy.replace(/[\x00-\x1f\x7f\u2028\u2029]+/g, ' ');
     say(ctx, 'PROV ' + tag + ' ' + new Date().toISOString() + ' load ' + la + ' busy-node [' + busy + '] quiet-lock ' + (process.env.QUIET_LOCK_HOST || 'none'));
 }
 function parseCli(argv) {
