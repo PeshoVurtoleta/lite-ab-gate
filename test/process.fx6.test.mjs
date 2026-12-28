@@ -37,6 +37,7 @@ function cleanEnv(extra) {
     delete e.GITHUB_ACTIONS;
     delete e.NODE_OPTIONS;
     delete e.NODE_TEST_CONTEXT;
+    for (const k of Object.keys(e)) if (k.startsWith('FX6_')) delete e[k];   // a row sets its own through `extra`
     return { ...e, ...extra };
 }
 function node(nodeArgs, env = {}) {
@@ -97,6 +98,12 @@ test('A3 pin: a late uncaught throw after a clean --oracle-only stays nonzero', 
     assert.ok(r.err.includes('fx6 hijack throw'), show(r));
     assert.ok(Number.isInteger(r.status) && r.status !== 0, show(r));
 });
+test('A3 pin: sink.gate --oracle-only: cli() rejects -> one CRASH stderr line, exit 1', () => {
+    const r = cli(fx6('sink'), ['--oracle-only']);
+    assert.equal(r.status, 1, show(r));
+    assert.equal(r.err.split('\n').filter((l) => l.startsWith('CRASH Error: fx6 sink')).length, 1, show(r));
+    assert.equal(r.err.includes(UNSETTLED), false, show(r));
+});
 test('A3 pin: the plain toy --oracle-only exits 0 with no STOP', () => {
     const r = cli(TOY, ['--oracle-only']);
     assert.equal(r.status, 0, show(r));
@@ -146,6 +153,14 @@ test('A5 harnessControls stop(): the STOP log holds no PROV end line in any pref
     assert.equal(r.lines.filter((l) => l === 'STOP HARNESS: fx6 hc stop').length, 1, r.lines.slice(-6).join('\n'));
     assert.equal(count(r.lines, 'PROV start '), 1);
     assert.equal(count(r.lines, 'PROV end '), 0, 'PROV end precedes the STOP');
+});
+
+test('A4 pin: hc.gate stop with --oracle-only exits 0: harnessControls never runs in oracle-only mode', () => {
+    const r = cli(fx6('hc'), ['--oracle-only'], { FX6_HC: 'stop' });
+    assert.equal(r.status, 0, show(r));
+    assert.equal(heads(r, 'ORACLE-ONLY ALL:').length, 1, show(r));
+    assert.equal(heads(r, 'STOP HARNESS').length, 0, show(r));
+    assert.equal(linesOf(r).filter((l) => l.includes('must be synchronous')).length, 0, show(r));
 });
 
 // ---- A5 judge control: a clean synthetic tool log (grammar as test/judge.rows.test.mjs writes it), one gated lane
