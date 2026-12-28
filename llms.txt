@@ -2,7 +2,7 @@
 
 The STATISTICAL timing A/B gate for zero-GC kernels. Compiles a frozen kernel (A) and a candidate (B) fresh,
 times them interleaved with an A/A noise twin and a SLOW control, and prints one fail-closed verdict: per lane
-FASTER / SLOWER / WITHIN / VOID, per run PASS / FINDING / NO VERDICT with exit 0 / 3 / 2 (1 = STOP or crash). Run once
+FASTER / SLOWER / WITHIN / VOID, per run PASS / FINDING / NO VERDICT with exit 0 / 3 / 2 (1 = STOP, crash, or a run that never settles). Run once
 per release candidate, never inside npm test. Single-file ESM (ABGate.js), hand-written types (ABGate.d.ts), zero
 runtime dependencies, Node >= 22 (npm test green on 22 / 24 / 26; timed claims node >= 26).
 
@@ -28,6 +28,10 @@ runtime dependencies, Node >= 22 (npm test green on 22 / 24 / 26; timed claims n
 
 - Gate file: default export = the spec. `{ name, frozen: [{ name, frozen, sha256, live? }], transform(name, text), gated: { laneId: word }, shape?, lanes, harnessControls?, K?, C? }`. Unknown keys fail closed.
 - Lane id: letters, digits, `: . _ -`; unique; not `__proto__`. Frozen name: non-empty, unique, not `__proto__`, no `:` `,` or whitespace (defineGate checks it before any frozen or live file is read). shape entry `[key, value]`: both strings, key a letter then letters / digits, unique, not a HEADER token (rung node arch v8 cpu K C inject ops minWindow), value non-empty, no whitespace. Optional keys (shape, harnessControls, K, C, workFloor, live) are read as own keys only (C-83).
+- `harnessControls(rows, stop)`: timed runs only, after the last lane, before PROV end, synchronous. Any return other than undefined is STOP HARNESS (`harnessControls must be synchronous`).
+- Exit codes (CLI): 0, 2 and 3 come only from a settled run. 1 = STOP, crash, or an exit before the run settles (an unsettled top-level await or a process.exit in the gate file), printed on stderr as `STOP HARNESS: the run never settled`. A settled nonzero code that a gate's beforeExit turns into 0 or a multiple of 256 is restored; a gate's own later exit listener, or removeAllListeners('exit') + process.exit(0), is not covered.
+- STOP FLAGS: a missing required flag, or a conflicting one: any execArgv entry of a required flag family (`-` or `--`, `_` read as `-`, optional `=value`, `no-` / `no` on the four boolean families) that is not one of the six REQUIRED_FLAGS literals (`STOP FLAGS: conflicting <entry>`). The `HEADER columns` line ends `; flags <process.execArgv>`.
+- STOP CLI: a repeated flag (`duplicate flag`); `--K` other than decimal digits 1..51; `--verdict-file` with AB_GATE_INJECT set to any value, the empty string included.
 - Data copy (C-83): Buffer -> fresh non-pool Buffer, DataView -> new DataView over a copy of its bytes, other typed arrays by slice(); a copy sharing the source ArrayBuffer is STOP HARNESS; scalars compared by Object.is (NaN equals NaN). A foldOf that is constant over every op while the ref records differ is STOP HARNESS (pre-clock); a constant fold over identical records is legal. make() runs twice per --oracle-only or timed run (fold probe + the run).
 - Lane: `{ id, ops (power of two >= 4), minWindow (1..ops/2), spin, recLen, A, B, bend: [from, to], make() -> { data, ref(op, out, off), foldOf(rec, off) }, workFloor?(start, n) -> reason | null }`.
 - Column: `{ source, anchor (unique text ending in '{'), setup, run, one }`, all SOURCE TEXT, compiled fresh per copy.
@@ -66,7 +70,7 @@ const code = await runGate("bench/ab.gate.mjs", { run: "ALL" });   // 0 PASS | 1
 
 ## Workflow template
 
-`templates/ab.yml` is the hosted release gate: copy it to `.github/workflows/ab.yml` and edit ONLY the two lines tagged PARAM (AB_GATE: your gate file, repo-relative; AB_NODE: the exact x.y.z verdict pin). It is dispatch-only (`gh workflow run ab.yml`), run once per release candidate, never on a schedule, never a required check. It pins the runner identity and the node version, installs with `npm ci --ignore-scripts`, runs `--selftest` and then `--run ALL` on ubuntu-latest and macos-latest, and uploads one log artifact per OS. The gate passes only when BOTH OS read PASS in the same dispatch. A harness failure on a runner is NO VERDICT, never host evidence. A NO VERDICT run gets ONE re-dispatch; a FINDING is never re-run to get the word back. The package dogfoods it against `examples/ab.gate.mjs`.
+`templates/ab.yml` is the hosted release gate: copy it to `.github/workflows/ab.yml` and edit ONLY the two lines tagged PARAM (AB_GATE: your gate file, repo-relative; AB_NODE: the exact x.y.z verdict pin). It is dispatch-only (`gh workflow run ab.yml`), run once per release candidate, never on a schedule, never a required check. It checks the runner identity (OS and arch) and pins the node version; the runner image is recorded in provenance.log, not pinned. The actions are pinned by full commit sha. It installs with `npm ci --ignore-scripts`, runs `--selftest` and then `--run ALL` on ubuntu-latest and macos-latest, and uploads one log artifact per OS. Exit 0 is a PASS only with exactly one `VERDICT PASS` line in the gate log; otherwise the step fails with exit 1 (NO VERDICT). The gate passes only when BOTH OS read PASS in the same dispatch. A harness failure on a runner is NO VERDICT, never host evidence. A NO VERDICT run gets ONE re-dispatch; a FINDING is never re-run to get the word back. The package dogfoods it against `examples/ab.gate.mjs`.
 
 ## Gates (deterministic unless stated)
 

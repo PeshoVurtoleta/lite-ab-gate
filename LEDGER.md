@@ -378,7 +378,7 @@ LitePerfGate path (`LitePerfGate/.handoff/research/timing-ab/<same relative path
 ### B2. Fail-closed workflow steps were checked by presence only, so `continue-on-error` / `|| true` / `set +e` / `|| echo` slipped through *(FOUND 2026-11-25, G-C B2 review r1 / r2; FIXED r3; REOPENED 2026-11-26 by FILL5 retry r3 probe P99, ruled C-57; FIXED 2026-11-26 burst 10 (FILL7, C-57); remainder (top-level keys + defaults block) FIXED burst 12 (FILL9, C-64))*
 - **What happened:** the docs.template test for templates/ab.yml and the ci.yml check asserted that the fail-closed
   steps were present. Review r1 REJECTED 2 LITERAL findings (presence-only fail-closed checks; ci concurrency on
-  main); r2 REJECTED 1 LITERAL (`|| echo` and `set +eo` still slipped); r3 APPROVED. The suite was then 13 checks / 60 mutants (now 13 checks / 96 mutants (M1..M96), see Gate) (M1..M60; was 37 at FILL3: U8 B3 added stopgate + M30..M33, FILL3 added M34..M37, the FILL5 retry added M38..M60; .handoff/COMMIT_MSG-U8B3.txt, COMMIT_MSG-FILL3.txt, B13).
+  main); r2 REJECTED 1 LITERAL (`|| echo` and `set +eo` still slipped); r3 APPROVED. The suite was then 13 checks / 60 mutants (now 13 checks / 110 mutants (M1..M110), see Gate) (M1..M60; was 37 at FILL3: U8 B3 added stopgate + M30..M33, FILL3 added M34..M37, the FILL5 retry added M38..M60; .handoff/COMMIT_MSG-U8B3.txt, COMMIT_MSG-FILL3.txt, B13).
 - **Root cause:** a check that a step exists does not see a neutralizer attached to it (`continue-on-error`, `|| true`,
   `set +e`, `|| echo`); the check passed on a workflow whose failure could not fail the job.
 - **Evidence:** .handoff/HISTORY.md (burst 3, G-C B2); .handoff/evidence/U4-GCB2-docs-template.log,
@@ -395,7 +395,9 @@ LitePerfGate path (`LitePerfGate/.handoff/research/timing-ab/<same relative path
   and a quoted `"shell": bash -c true {0}` under defaults pass every check; ruled C-64. FIXED burst 12 (FILL9, C-64):
   ci.yml top-level key set pinned (name, on, permissions, concurrency, defaults, jobs; quoted keys normalized) and the
   defaults block byte-exact; now 13 checks / 96 mutants (M1..M96), M87..M96 each caught by the citop row alone, 125
-  tests in the file (counted from test/docs.template.test.mjs: 96 mutant rows M1..M96, 125 tests by `node --test`).
+  tests in the file (counted from test/docs.template.test.mjs: 96 mutant rows M1..M96, 125 tests by `node --test`). FX-6
+  (C-81 / C-76, burst 47, f76f014) added M97..M110 (uses, gate-step rule, ci lines): 13 checks / 110 mutants (M1..M110),
+  155 tests in the file (.handoff/evidence/b47/b3/r2-new.log: 155 / 155).
 - **Reopens with:** a new way to neutralize a step's exit status that no mutant covers.
 
 ### B3. A d.ts gate outside the `npm test` glob and a test that skips when tsc is absent were vacuous passes *(FOUND 2026-11-25, G-A B3 review r1; FIXED r2)*
@@ -573,9 +575,9 @@ LitePerfGate path (`LitePerfGate/.handoff/research/timing-ab/<same relative path
   rows match unquoted keys only); ruled C-57 (A20, Q-STEPKEYS (a): pin every step's key set), implementing unit FILL7.
   Lesson (r3): a YAML line model fails open wherever YAML's grammar is wider than the model (quoted keys, CR / NEL,
   comments); pin exact key sets and bytes rather than deny-listing forms.
-- **Gate:** test/docs.template.test.mjs 6edd3c6f: 13 checks, 60 mutants (M1..M60; 96 since FILL9), 80 tests in the file, 5 controls (3 from FILL5: :624, :634, :643); npm test
+- **Gate:** test/docs.template.test.mjs 6edd3c6f: 13 checks, 60 mutants (M1..M60; 96 since FILL9, 110 since FX-6), 80 tests in the file, 5 controls (3 from FILL5: :624, :634, :643); npm test
   542 / 542 on HEAD + that file (.handoff/overlay-FILL5b/npm-test-head-r2.log). M55..M60 each fail exactly the failclosed
-  check (REVIEW-r3b.md). The "13 checks / 37 mutants" count in B2 above is updated (60 here; 96 after FILL9, see B2).
+  check (REVIEW-r3b.md). The "13 checks / 37 mutants" count in B2 above is updated (60 here; 96 after FILL9, 110 after FX-6, see B2).
 - **Evidence (fix):** .handoff/overlay-FILL5b/REVIEW-r3.md, REVIEW-r3b.md (r1 / r2 text: REVIEW-r1r2.md).
 - **Reopens with:** a sixth route to ImageOS ahead of the guard reopens it.
 
@@ -864,6 +866,10 @@ LitePerfGate path (`LitePerfGate/.handoff/research/timing-ab/<same relative path
 - **Evidence:** .handoff/audit-merge/extra-2026-12-03/TRIAGE.md (rows R2a-c, Q-RX-FLAGS); rerun-untimed-699cac7f.txt (same folder).
 - **Law:** law 4.
 - **Gate:** none yet (FX-RX).
+- **Status note (burst 48, FX-6, f76f014; B32):** C-78 now STOPs every non-literal spelling of the six required families
+  (a later or trailing entry, the `_` spelling, the negation, another `=value`). The last-wins walk in the Fix above is
+  superseded (Q-FX6-FLAGSEQ (a), SPEC A93: C-78 stays strict). Open remainder for FX-RX: `--semi-space-size` and
+  `--minor-ms` as refused families. Still OPEN.
 - **Reopens with:** (it is open) closes when FX-RX lands with its fails-on-old rows. Not probed: `v8.setFlagsFromString` at gate import leaves no execArgv trace (TRIAGE).
 
 ### B29. In-process swaps beyond C-90 (3) pass the identity check: performance.now (a false PASS in the report's probe), GCProfiler.prototype.start / .stop, globalThis.gc *(FOUND 2026-12-03, outside report, checked by the orchestrator (TRIAGE R3a-c); RULED Q-RX-IDENT (a), SPEC C-97 (FX-RX); status: OPEN, scheduled FX-RX)*
@@ -874,6 +880,54 @@ LitePerfGate path (`LitePerfGate/.handoff/research/timing-ab/<same relative path
 - **Law:** law 4.
 - **Gate:** none yet (FX-RX).
 - **Reopens with:** (it is open) closes when FX-RX lands; a preload swap before ABGate.js loads stays outside the check.
+
+### B30. The CLI exit code was not bound to a settled run: an unsettled top-level await or a process.exit in the gate file exited 0, and a beforeExit hook could turn a STOP into 0 *(FOUND 2026-11-27, D-XAUDIT-1 cross audit (MERGE M6); RULED Q-X-PROCESS (a), SPEC C-76; status: FIXED by FX-6 B1, committed f76f014, ABGate.js cea52e74)*
+- **What happened:** on the pre-FX-6 build (46a8dcda) a gate file with a never-settling top-level await, or a
+  `process.exit` at import, ended with a status that no verdict had produced (status 0 in the tla rows of the red run).
+  Review r1 of the fix then found the same class inside the fix: `Number(code) === 0` missed exit codes the OS reads as
+  0 (the status is `code & 255`), so a settled STOP plus a `beforeExit` setting `process.exitCode = 256` (or -256, '256',
+  `process.exit(256)`) ended with shell status 0 (4 of 4 spellings, on 31349e63).
+- **Root cause:** the code came from whatever set it last; nothing tied 0 to a settled `cli()`. The first fix compared the
+  number, not the byte the OS keeps.
+- **Fix:** under isMain the code starts as STOP and only the settled `cli()` sets it; an `exit` listener forces STOP and
+  prints `STOP HARNESS: the run never settled` before that, and restores a settled nonzero code when
+  `(Number(code) & 255) === 0`. Both ab.yml files also require exactly one `VERDICT PASS` line on exit 0 (C-76). Not
+  covered: a gate's own later `exit` listener, or removeAllListeners('exit') + process.exit(0).
+- **Evidence:** .handoff/audit-merge/MERGE.md (M6); .handoff/evidence/b47/b2/red-frozen.log; .handoff/evidence/b47/b1/
+  REVIEW-r1.md (the 256 catch) and REVIEW-r2.md; .handoff/evidence/b48/b4/equiv.log and REVIEW-r1.md (dropping
+  `settled !== EXIT.PASS &&` is equivalent on POSIX, shown by a run).
+- **Law:** law 4.
+- **Gate:** test/process.fx6.test.mjs A1 / A2 / A3 (code256 / exit256 rows, the sink.gate CRASH row);
+  test/docs.template.test.mjs (gate-step rows); mutants group `fx6-process`.
+- **Reopens with:** a way for a gate file to end the process with status 0 that no row covers.
+
+### B31. harnessControls ran after PROV end and was not synchronous: its STOP left a log that read complete, and an async stop() came after the verdict code *(FOUND 2026-11-27, D-XAUDIT-1 cross audit (MERGE M7); RULED Q-X-PROCESS (a), SPEC C-76; status: FIXED by FX-6 B1, committed f76f014, ABGate.js cea52e74)*
+- **What happened:** the pre-FX-6 producer printed PROV end before calling `harnessControls`, so a cut log could read PASS;
+  an async `stop()` left `VERDICT PASS` on stdout and `runGate` resolved a verdict code before the STOP surfaced as an
+  unhandled rejection (audit findings fable-9 / opus-5, as recorded in MERGE M7; not re-run here).
+- **Root cause:** the call sat after the run's closing line, and its return value was never looked at.
+- **Fix:** the call moved before `provenance(ctx, 'end')` (timed runs only); any return other than undefined is
+  `STOP HARNESS: harnessControls must be synchronous (...)`, a returned Promise first gets a no-op rejection handler; d.ts
+  `=> undefined`. A cross-realm Promise misses the `instanceof` test (review nit): the STOP still prints (FX-RX, A99).
+- **Evidence:** .handoff/audit-merge/MERGE.md (M7); .handoff/evidence/b47/b2/red-frozen.log (the A4 / A5 rows red on
+  46a8dcda); .handoff/evidence/b47/b1/REVIEW-r1.md.
+- **Law:** law 4.
+- **Gate:** test/process.fx6.test.mjs A4 / A5 (and the --oracle-only pin); mutants group `fx6-process`.
+- **Reopens with:** a gate hook that runs after PROV end, or one whose result the tool ignores.
+
+### B32. A conflicting V8 flag passed the presence check, and the HEADER printed the required list instead of the real one *(FOUND 2026-11-27, D-XAUDIT-1 cross audit (MERGE M19); RULED Q-X-FLAGS (a), SPEC C-78; status: FIXED by FX-6 B1, committed f76f014, ABGate.js cea52e74; remainder in B28)*
+- **What happened:** armNatives checked only that each required flag was present in execArgv. A later conflicting entry
+  wins in V8, so the run could proceed with other settings, and the HEADER printed the constant.
+- **Root cause:** presence of the string was checked, not the absence of a competing one; the HEADER echoed the
+  requirement, not the measurement.
+- **Fix:** `flagConflict` STOPs FLAGS on any entry of a required family that is not one of the six literals; the
+  `HEADER columns` line ends with process.execArgv (quoted where needed).
+- **Evidence:** .handoff/audit-merge/MERGE.md (M19); .handoff/evidence/b47/b1/REVIEW-r1.md (flag grid: only negated size
+  flags are not flagged, and node exits 9 on them).
+- **Law:** law 4.
+- **Gate:** test/process.fx6.test.mjs A6 / A7; mutants group `fx6-process`.
+- **Reopens with:** a new V8 spelling of a required family that node accepts; NODE_OPTIONS and other tier flags are not
+  covered (post-1.0 probe, C-78).
 
 ## C. Measurements (this package's own runs on ABGate.js)
 
@@ -1065,6 +1119,39 @@ not X.
 - **Reopens with:** a hosted leg that shows a Maglev compile or size change inside rounds 1..K of a drifting run (I6's
   probe; needs a dispatch), a size change in the TurboFan code of an A / AA / B copy, or a different V8.
 
+### C12. Measurement trap: the A1f ArrayBuffer row's per-op bytes are V8-version values, not a constant *(FOUND 2026-12-27, ci-fix lane, hosted CI run 52033352218; RULED Q-CIFIX-FX5B (c), SPEC A98; scope node v22.24.0 ubuntu + macOS vs node 26; FIXED test-only, committed d788c02)*
+- **What happened:** A1f pinned ab = 8.01171875 (= 8 + 96 / 8192) and ab-swap-ctl = 0.01171875, read on node 26.
+  Hosted node 22 read 8.0107421875 / 0.0107421875 (88 / 8192). macOS node 22 also read 0 where the f315b9fe PEAK table
+  wants Infinity in one A1d teeth cell (b64 s1=0 k=2).
+- **Root cause:** the fractional part is the ArrayBuffer object itself (96 B on node 26 per the c1 reviewer's probe,
+  88 B on node 22), not the reader. Its size is V8's. The PEAK table depends on heap layout per OS / V8.
+- **Rule:** an exact byte literal is a pin of one V8; elsewhere pin the invariant (ab - ctl === 8: the 8 B/op lane
+  payload) and the category.
+- **Evidence:** .handoff/ci-red-64a4cef/job-*.log; .handoff/ci-fix/evidence/repro1.txt R3 (old text red on LinuxRepro
+  node v22.23.5 arm64: the 3 A1f rows) and gate1-r1/ (new text green on node 22 / 24 / 26.8.2; frozen dd97de33 red on
+  ab and ab-swap under both pins; node 22 mutants 41 / 41).
+- **Law:** none new.
+- **Gate:** test/producer.fx5b.test.mjs A1f / A1d teeth (DETERMINISTIC, every node).
+- **Reopens with:** a node 26 minor that changes the ArrayBuffer object size (the node-26 literals then go red).
+
+### C13. Measurement trap: the C3 timedRounds re-check read STOP with identical code; the tool's own stdout line and process-level listeners move the trace *(FOUND 2026-12-27 burst 47, FX-6 B1 stop gate; RULED Q-FX6-C3FREQ (a), SPEC A97 / C-70; scope node v26.8.2 arm64 only)*
+- **What happened:** the re-check of build 31349e63 against the pre-FX-6 build 46a8dcda and the FX-TF reference (3 runs
+  each) read STOP in 6 of 9 comparisons, while opt / deopt, size 2772, inlined 4 and the normalized disassembly were
+  IDENTICAL in 9 of 9.
+- **Root cause:** (a) the tool's own `HEADER columns` stdout line holds the word "candidate" and now prints the flags
+  (C-78), so the trace filter picked it up; (b) two JSCall lines in node's wrappedFn inside the timedRounds bracket moved
+  `with frequency` 9.6551 -> 9.65532 (3 of 3), caused by process.exitCode / process.on('exit') before cli() (C-76 needs
+  both). The unchanged frozen build moves the same value (9.65694 / 9.65704) when only the gate file changes.
+- **Rule:** the 4th normalization (C-70): a `JSCall ... with frequency <x>` value reads F, and the tool's own stdout lines
+  outside every compile bracket are excluded; `- target:` lines are compared too.
+- **Result:** VERDICT PASS 9 of 9, and 6 of 6 must-fail controls STOP (7 control files, vi in 2 halves); 2026-12-27T06:15Z,
+  load1 10.20 (PRELIMINARY host; a text compare).
+- **Evidence:** .handoff/evidence/b47/b1/c3/ (compare.pre-C3FREQ.log, compare.log, c3freq.log, diag/diag.log).
+- **Law:** law 3.
+- **Gate:** none (a check); compare.mjs in the c3 folder is the reference implementation.
+- **Reopens with:** another trace value that moves with identical code, a different V8, or a tool stdout line inside a
+  compile bracket.
+
 ## D. Process lessons
 
 ### D1. A6 "no row changes" was asserted without grepping the oracle's API test *(FOUND 2026-11-25, U5 pre-coder / review r1; CORRECTED in SPEC A6; process)*
@@ -1210,3 +1297,36 @@ reader of these keys exists, so no defect was fixed).
 - **Gate:** none (process); no reader yet.
 - **Reopens with:** a provenance reader of hw.perflevelN.* (it then needs a row on the empty / exit 0 case), or a
   3-level or virtual host that behaves differently.
+
+### D17. A CI red that does not reproduce: fix the channel, not the guessed mechanism *(FOUND 2026-12-27, ci-fix lane; FIXED test-only, committed d788c02; process)*
+- **What happened:** on hosted ubuntu node 26 / 26.8.2, A6 realm-map's child exited 0, but no stdout+stderr line
+  started with its JSON (a different A6 row per run). On LinuxRepro the A6 rows are green. 104 / 104 direct child runs
+  (pipe, file, 4-way parallel; arm64 and x64r; v26.8.2 and v26.13.1) had the JSON at a line start. 60 / 60 maxBuffer
+  truncations returned status null / SIGTERM / ENOBUFS; status 0 + ENOBUFS needs a child that outlives SIGTERM (c2
+  reviewer probe), so truncation is not excluded.
+- **Root cause:** not diagnosed. Both named mechanisms (block-buffered interleave with V8's trace, maxBuffer truncation)
+  were not reproduced on the VMs (interleave refuted as block buffering; truncation shown only in the SIGTERM-outliving
+  case). By elimination the JSON reached fd 1 on CI. The trace rows still read stdout, so a torn trace line is not covered.
+- **Rule:** a child's machine-read result goes on its own channel (fd 3), never on a stream a V8 trace flag also
+  writes. The parent fails on any spawn error, and its failure messages carry the stream lengths and the error code,
+  so the next red names its mechanism.
+- **Evidence:** .handoff/ci-fix/FINDING-C2.md; evidence/probe-*.txt, x-probe-*.txt, maxbuf-*.txt; gate2-r1/
+  (teeth.mjs: old FAILs an injected partial-line interleave as on CI, new PASSes it, both FAIL truncation / no JSON /
+  two JSON lines).
+- **Law:** none new.
+- **Gate:** test/producer.fx5.test.mjs A6 rows (node 26 only, A53); proven green only by the next hosted ubuntu node
+  26 run.
+- **Reopens with:** a hosted red on A6 after this fix (its diag line then names the mechanism).
+
+### D18. A spawned-child row must prove the child ran, and must not inherit NODE_OPTIONS *(FOUND 2026-12-27 burst 47, FX-6 B2 + B3 review r1 (REJECTED, 3 LITERAL, test-only); FIXED, review r2 APPROVED, committed f76f014; process)*
+- **What happened:** a sliced child() row passed with the child spawning a missing binary: it accepted status null from a
+  child that never started (VACUOUS-ROW). process.fx6's cleanEnv kept an inherited NODE_OPTIONS, so with
+  `--unhandled-rejections=warn` the async harnessControls row was green on a build with the rejection handler deleted
+  (ENV-LEAK). (The third blocker was two docs.template rows with no control.)
+- **Root cause:** the rows asserted an outcome a failed spawn also produces, and the child env was not fully stripped.
+- **Rule:** a spawned-child row asserts that the child ran (its spawn error or timeout code, its status, a line it printed)
+  and deletes NODE_OPTIONS and NODE_TEST_CONTEXT from the child env.
+- **Evidence:** .handoff/evidence/b47/b23/REVIEW-r1.md and REVIEW-r2.md.
+- **Law:** law 4.
+- **Gate:** test/process.fx6.test.mjs (cleanEnv; the A11 sliced child() rows assert ETIMEDOUT).
+- **Reopens with:** a new spawned-child row without a proof that the child ran.
